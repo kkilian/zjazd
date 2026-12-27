@@ -33,16 +33,23 @@ buf, opis = b'', []
 def dodaj(n, arr):
     global buf
     buf += b'\0'*(-len(buf) % 4); opis.append(dict(n=n, o=len(buf), t=str(arr.dtype), k=list(arr.shape))); buf += arr.tobytes()
-zak = []
+opis_las = np.load(B+K['teren']+'/las.npz').files if os.path.exists(B+K['teren']+'/las.npz') else []; zak = []
 for n, (H, ox, oz, d) in enumerate(SIATKI):
-    mn, mx = float(H.min()), float(H.max()); dodaj(f'h{n}', np.round((H-mn)/(mx-mn)*65535).astype('<u2')); v, ao = swiatlo(H, ox, oz, d, 2 if n == 0 else 1)
-    dodaj(f'l{n}', np.dstack([v*255, ao*255]).astype(np.uint8)); zak.append(dict(x=ox, z=oz, d=d, nx=H.shape[1], nz=H.shape[0], mn=mn, mx=mx))
+    mn, mx = float(H.min()), float(H.max()); h16 = np.round((H-mn)/(mx-mn)*65535).astype(np.uint16)
+    if 'drzewa' in np.load(B+K['teren']+'/las.npz').files if os.path.exists(B+K['teren']+'/las.npz') else False:
+        if n == 0: h16 = (h16//4)*4 if (mx-mn)/65535*4 < .035 else h16
+        r_ = h16.astype(np.int64); r_[1:, 1:] = h16.astype(np.int64)[1:, 1:]-h16.astype(np.int64)[1:, :-1]-h16.astype(np.int64)[:-1, 1:]+h16.astype(np.int64)[:-1, :-1]; r_[0, 1:] = np.diff(h16[0].astype(np.int64)); r_[1:, 0] = np.diff(h16[:, 0].astype(np.int64)); z_ = r_.astype(np.int16).astype(np.int32); z_ = ((z_ << 1) ^ (z_ >> 15)) & 0xffff; dodaj(f'r{n}', np.concatenate([(z_ >> 8).astype(np.uint8).ravel(), (z_ & 255).astype(np.uint8).ravel()]))
+    else: dodaj(f'h{n}', h16.astype('<u2'))
+    v, ao = swiatlo(H, ox, oz, d, 2 if n == 0 else 1)
+    dodaj(f'l{n}', (np.dstack([v*255, ao*255]).astype(np.uint8)//(8 if 'drzewa' in opis_las else 1))*(8 if 'drzewa' in opis_las else 1)); zak.append(dict(x=ox, z=oz, d=d, nx=H.shape[1], nz=H.shape[0], mn=mn, mx=mx))
     if n: w = widac(H, ox, oz, d); print('siatka', n, 'widoczne %.0f%%' % (w.mean()*100)); dodaj(f'w{n}', w.astype(np.uint8))
 e8 = np.clip(T['e']*4+20, 0, 255).astype(np.uint8); dodaj('e0', e8)
 dodaj('droga', np.c_[R, T['th'], T['k'], T['hw'], T['bank']].astype('<f4'))
 dod = {}
 if os.path.exists(B+K['teren']+'/las.npz'):
-    q = np.load(B+K['teren']+'/las.npz'); dodaj('las', q['M'].astype(np.uint8)); dod = dict(las=dict(x=float(x0), z=float(z0), d=float(q['KR']), nx=q['M'].shape[1], nz=q['M'].shape[0]), bud=[dict(s=b['s'], pkt=b['pkt']) for b in json.load(open(B+K['teren']+'/budynki.json'))])
+    q = np.load(B+K['teren']+'/las.npz'); dodaj('las', q['M'].astype(np.uint8)); dod = dict(las=dict(x=float(x0), z=float(z0), d=float(q['KR']), nx=q['M'].shape[1], nz=q['M'].shape[0]), bud=[dict(s=b['s'], pkt=b['pkt'], **({'h': b['h']} if 'h' in b else {})) for b in json.load(open(B+K['teren']+'/budynki.json'))])
+if os.path.exists(B+K['teren']+'/dod.json'):
+    dod.update(json.load(open(B+K['teren']+'/dod.json'))); dodaj('drzewa', q['drzewa'].astype('<u2')); dodaj('woda', q['woda'])
 j = dict(**dod, siatki=zak, sun=sun.tolist(), S=float(S), meta=float(L), agrafki=[int(q) for q in T['ap']], dane=opis)
 h = json.dumps(j).encode(); h += b' '*(-len(h) % 4); raw = np.uint32(len(h)).tobytes()+h+buf
 open(B+'gra/'+K['dat'], 'wb').write(gzip.compress(raw, 9)); print(K['dat'], os.path.getsize(B+'gra/'+K['dat'])//1024, 'KB')

@@ -1,0 +1,29 @@
+// Dół Równicy: wiadukt nad Wisłą, rzeka, tory i słupy. Miejsca z OpenStreetMap, wysokości z pomiaru terenu.
+import * as THREE from 'three';
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const geo = (P, I) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
+const beton = new THREE.MeshStandardMaterial({ color: 0xa7a39a, roughness: .92, side: THREE.DoubleSide }), stal = new THREE.MeshStandardMaterial({ color: 0x55697c, roughness: .5, metalness: .4 });
+export function most(T, scena, a, b) {
+  const dr = T.droga, p = {}, P = [], I = [], prof = q => { const w = q.hw; return [[-w - 1.5, -1.25], [-w - 1.5, .2], [-w - .12, .2], [-w - .02, -.02], [-w - .02, -.25], [w + .02, -.25], [w + .02, -.02], [w + .12, .2], [w + 1.5, .2], [w + 1.5, -1.25]]; }; let n = 0; const N = 10;
+  for (let s = Math.floor(a) - 2; s <= Math.ceil(b) + 2; s++, n++) { dr.wez(s, p); for (const [o, h] of prof(p)) P.push(p.x - Math.sin(p.th) * o, p.y + h, p.z + Math.cos(p.th) * o); if (n) for (let k = 0; k < N; k++) { if (k === 4) continue; const u = (n - 1) * N + k, v = (n - 1) * N + (k + 1) % N; I.push(u, v, u + N, v, v + N, u + N); } }
+  const pl = new THREE.Mesh(geo(P, I).toNonIndexed(), beton); pl.geometry.computeVertexNormals(); pl.castShadow = pl.receiveShadow = true; scena.add(pl);
+  // balustrada
+  const co = 2, ile = Math.floor((b - a) / co) + 1, sl = new THREE.InstancedMesh(new THREE.BoxGeometry(.06, 1.1, .06), stal, ile * 2), pr = new THREE.InstancedMesh(new THREE.BoxGeometry(co + .02, .05, .05), stal, ile * 8), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), J = V(1, 1, 1); let i = 0, k = 0;
+  for (let n = 0; n < ile; n++) for (const st of [-1, 1]) { const s = a + n * co; dr.wez(s, p); const o = st * (p.hw + 1.35), x = p.x - Math.sin(p.th) * o, z = p.z + Math.cos(p.th) * o; Q.setFromEuler(E.set(0, -p.th, Math.atan(p.spadek))); sl.setMatrixAt(i++, M.compose(V(x, p.y + .75, z), Q, J)); for (const h of [.45, .72, .99, 1.3]) pr.setMatrixAt(k++, M.compose(V(x + Math.cos(p.th) * co / 2, p.y + h + p.spadek * co / 2, z + Math.sin(p.th) * co / 2), Q, J)); }
+  for (const m of [sl, pr]) { m.castShadow = true; m.frustumCulled = false; scena.add(m); }
+  // filary
+  for (let s = a + 24; s < b - 12; s += 27) { dr.wez(s, p); const d = T.wys(p.x, p.z) - 1, h = p.y - 1.1 - d; if (h < 1.5) continue; const f = new THREE.Mesh(new THREE.BoxGeometry(1.3, h, p.hw * 1.5), beton); f.position.set(p.x, d + h / 2, p.z); f.rotation.y = -p.th; f.castShadow = f.receiveShadow = true; scena.add(f); }
+}
+export function woda(T, scena) {
+  const g = T.j.siatki[0], W = T.d.woda, H = T.H[0], P = [], I = [], nr = new Map(), v = (i, q) => { const o = i * g.nx + q; let k = nr.get(o); if (k === undefined) { nr.set(o, k = P.length / 3); P.push(g.x + q * g.d, H[o] + .14, g.z + i * g.d); } return k; };
+  for (let i = 0; i < g.nz - 1; i++) for (let q = 0; q < g.nx - 1; q++) if (W[i * g.nx + q]) { const a = v(i, q), b = v(i + 1, q), c = v(i, q + 1), d = v(i + 1, q + 1); I.push(a, b, d, a, d, c); }
+  if (!I.length) return; const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(P.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); G.setIndex(I); const m = new THREE.Mesh(G, new THREE.MeshStandardMaterial({ color: 0x33514c, roughness: .14, metalness: .1 })); m.receiveShadow = true; scena.add(m);
+}
+function wstega(T, pkt, o, h, w, mat, scena) { // pas wzdłuż łamanej, przyklejony do terenu
+  const P = [], I = []; let n = 0; for (let i = 1; i < pkt.length; i++) { const [ax, az] = pkt[i - 1], [bx, bz] = pkt[i], l = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / l, tz = (bz - az) / l; for (let d = 0; d < l; d += 4) { const x = ax + tx * d, z = az + tz * d, y = T.wys(x, z) + h; for (const s of [-1, 1]) P.push(x - tz * (o + s * w), y, z + tx * (o + s * w)); if (n++) { const k = (n - 2) * 2; I.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); } } }
+  if (n < 2) return; const m = new THREE.Mesh(geo(P, I), mat); m.receiveShadow = true; scena.add(m);
+}
+export function tory(T, scena) { const g = T.j.siatki[0], tl = new THREE.MeshStandardMaterial({ color: 0x6b6157, roughness: 1, side: THREE.DoubleSide }), sz = new THREE.MeshStandardMaterial({ color: 0x6f5a4c, roughness: .45, metalness: .7, side: THREE.DoubleSide }); for (const t of T.j.tory) { const p = t.filter(([x, z]) => x > g.x + 5 && z > g.z + 5 && x < g.x + (g.nx - 5) * g.d && z < g.z + (g.nz - 5) * g.d); if (p.length < 2) continue; wstega(T, p, 0, .12, 1.7, tl, scena); for (const o of [-.72, .72]) wstega(T, p, o, .30, .05, sz, scena); } }
+export function slupy(T, scena) { const l = T.j.slupy; if (!l.length) return; const m = new THREE.InstancedMesh(new THREE.CylinderGeometry(.11, .16, 9, 8).translate(0, 4.2, 0), new THREE.MeshStandardMaterial({ color: 0x8c8578, roughness: .95 }), l.length), M = new THREE.Matrix4(), P = []; l.forEach(([x, z], i) => m.setMatrixAt(i, M.makeTranslation(x, T.wys(x, z), z))); m.castShadow = true; m.frustumCulled = false; scena.add(m);
+  for (let i = 0; i < l.length; i++) for (let k = i + 1; k < l.length; k++) { const d = Math.hypot(l[i][0] - l[k][0], l[i][1] - l[k][1]); if (d < 15 || d > 62) continue; const a = V(l[i][0], T.wys(...l[i]) + 8.4, l[i][1]), b = V(l[k][0], T.wys(...l[k]) + 8.4, l[k][1]); for (let u = 0; u < 8; u++) for (const w of [u / 8, (u + 1) / 8]) { const q = a.clone().lerp(b, w); P.push(q.x, q.y - 4 * w * (1 - w) * .9, q.z); } }
+  if (P.length) scena.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(P, 3)), new THREE.LineBasicMaterial({ color: 0x20242a, transparent: true, opacity: .7 }))); }

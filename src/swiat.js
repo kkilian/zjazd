@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { Droga } from './fizyka.js';
+import { most, woda, tory, slupy } from './dolina.js';
 const C = THREE.ShaderChunk;
 C.fog_fragment = `#ifdef USE_FOG
   float fogFactor = 1.0 - exp( - fogDensity * vFogDepth );
@@ -33,7 +34,7 @@ export class Teren {
   }
   constructor(j, d) {
     this.j = j; this.d = d; this.sun = new THREE.Vector3(...j.sun); this.S = j.S;
-    this.H = j.siatki.map((g, i) => { const u = d['h' + i], h = new Float32Array(u.length), k = (g.mx - g.mn) / 65535; for (let a = 0; a < u.length; a++) h[a] = g.mn + u[a] * k; return h; });
+    this.H = j.siatki.map((g, i) => { const h = new Float32Array(g.nx * g.nz), k = (g.mx - g.mn) / 65535; let u = d['h' + i]; if (!u) { const r = d['r' + i], n = h.length, nx = g.nx; u = new Uint16Array(n); for (let a = 0; a < n; a++) { const z = r[a] << 8 | r[n + a], q = (z >>> 1) ^ -(z & 1), x = a % nx; u[a] = q + (x ? u[a - 1] : 0) + (a >= nx ? u[a - nx] - (x ? u[a - nx - 1] : 0) : 0); } } for (let a = 0; a < u.length; a++) h[a] = g.mn + u[a] * k; return h; });
     this.droga = new Droga(d.droga, j.meta, j.agrafki);
   }
   wys(x, z) {
@@ -129,7 +130,7 @@ export function budujSwiat(T, tex, scena, opcje) {
   // ---------- asfalt ----------
   const matDroga = wypiecz(new THREE.MeshStandardMaterial({ roughness: .86 }), '\nvW = position; vNW = normal; vD = aD;', {
     deklV: 'attribute vec3 aD; varying vec3 vD; varying vec3 vW; varying vec3 vNW;',
-    dekl: 'varying vec3 vD; varying vec3 vW; varying vec3 vNW; uniform sampler2D tAsf,nAsf,tPiarg,nPiarg; vec3 gN; float gR;' + SZUM + LAS,
+    dekl: 'varying vec3 vD; varying vec3 vW; varying vec3 vNW; uniform sampler2D tAsf,nAsf,tPiarg,nPiarg; uniform float uLin; vec3 gN; float gR;' + SZUM + LAS,
     kolor: `
       float off = vD.x, s = vD.y, hw = vD.z, ao = abs(off), dl = vFogDepth; vec2 uv = vW.xz;
       vec3 a = texture2D(tAsf, uv*.36).rgb, b = texture2D(tAsf, uv*.057+.4).rgb; float g = dot(a,vec3(.333)), gb = dot(b,vec3(.333));
@@ -143,14 +144,14 @@ export function budujSwiat(T, tex, scena, opcje) {
       // linie
       float zuz = smoothstep(.28,.52, fb(uv*2.6)+.12), aa = fwidth(off)*.8+.008;
       float kr = 1.-smoothstep(.055,.055+aa, abs(ao-(hw-.30))); float sr = (1.-smoothstep(.05,.05+aa, ao))*step(fract(s/7.5),.42);
-      kol = mix(kol, vec3(.74,.735,.71), max(kr,sr)*zuz*.92);
+      kol = mix(kol, vec3(.74,.735,.71), max(kr,sr)*zuz*.92*step(uLin, s));
       // postrzępiony brzeg w żwir
       float kraw = smoothstep(-.16,.10, ao-hw+(fb(uv*3.1)-.5)*.55); vec3 zw = texture2D(tPiarg, uv*.33).rgb; zw = mix(zw, vec3(dot(zw,vec3(.333))), .6)*1.5; kol = mix(kol, zw*vec3(1.,.97,.92), kraw);
       if (uLas > .5) { float wl = lasM(uv), li = wl*smoothstep(-1.2,-.1,ao-hw)*smoothstep(.54,.62,fb(uv*5.)); kol = mix(kol, vec3(.17,.105,.05)*(.7+.6*g), li*.8); kol *= mix(vec3(1.), vec3(.66,.58,.46), kraw*wl); gAo = 1.-.30*wl; gCien = mix(1., .16+.84*smoothstep(.50,.72,fb(uv*.26)), wl*smoothstep(38.,58.,dl)); }
       vec3 n1 = nm(texture2D(nAsf, uv*.36)), n2 = nm(texture2D(nPiarg, uv*.33)); vec2 np = mix(n1.xy*.9, n2.xy*1.1, kraw)*(1.-smoothstep(20.,70.,dl));
       diffuseColor.rgb = kol; gN = normalize(normalize(vNW)+vec3(np.x,0.,np.y));`,
     normalna: 'normal = normalize((viewMatrix*vec4(gN,0.)).xyz);',
-  }, { tAsf: { value: tex.asfalt }, nAsf: { value: tex.asfaltN }, tPiarg: uT.tPiarg, nPiarg: uT.nPiarg, ...uL }, 'droga');
+  }, { uLin: { value: j.linie ?? -1 }, tAsf: { value: tex.asfalt }, nAsf: { value: tex.asfaltN }, tPiarg: uT.tPiarg, nPiarg: uT.nPiarg, ...uL }, 'droga');
   { const pr = h => [-h - 1.35, -h - .5, -h, -h / 2, 0, h / 2, h, h + .5, h + 1.35], n = 9, KW = 60, p = {};
     for (let s0 = 0; s0 < dr.n - 2; s0 += KW) {
       const m = Math.min(KW, dr.n - 2 - s0) + 1, P = new Float32Array(m * n * 3), N = new Float32Array(m * n * 3), L = new Uint8Array(m * n * 2), D = new Float32Array(m * n * 3), I = [];
@@ -174,6 +175,7 @@ export function budujSwiat(T, tex, scena, opcje) {
   };
   for (const st of [-1, 1]) {
     const pot = new Uint8Array(dr.n); for (let s = 0; s < dr.n - 2; s++) { const q = dr.punkt(s, 0, p), o = st * (q.hw + 8), y = T.wys(q.x - Math.sin(q.th) * o, q.z + Math.cos(q.th) * o); pot[s] = q.y - y > 1.5 ? 1 : 0; }
+    for (const [a, b] of j.mosty || []) pot.fill(0, Math.floor(a) - 1, Math.ceil(b) + 2);
     for (let s = 1, z = -99; s < dr.n; s++) if (pot[s]) { if (s - z < 16) pot.fill(1, z, s); z = s; }
     for (let s = 0; s < dr.n - 3;) { if (!pot[s]) { s++; continue; } let e = s; while (e < dr.n - 3 && pot[e]) e++;
       if (e - s > 9) for (let a = s; a < e;) { const agr = dr.agrafki.some(q => Math.abs(q - a) < 34), dl = agr ? 34 : 45 + ((a * 7919) % 60), b = Math.min(e, a + dl), mur = tr.murki && (agr || ((a * 31) % 100) < 48);
@@ -184,6 +186,8 @@ export function budujSwiat(T, tex, scena, opcje) {
       s = e + 1; }
   }
   { const g = new THREE.BoxGeometry(.09, .95, .12), m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x8d9294, roughness: .6, metalness: .5 }), slupki.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), e1 = new THREE.Vector3(1, 1, 1); slupki.forEach(([s, st], i) => { dr.wez(s, p); const o = st * (p.hw + .74); M.compose(new THREE.Vector3(p.x - Math.sin(p.th) * o, p.y + p.bank * o + .3, p.z + Math.cos(p.th) * o), Q.setFromAxisAngle(Y, -p.th), e1); m.setMatrixAt(i, M); }); m.castShadow = true; m.frustumCulled = false; scena.add(m); }
+  for (const [a, b] of j.mosty || []) { for (const st of [-1, 1]) brzeg[st].fill(2, Math.floor(a), Math.ceil(b)); most(T, scena, a, b); }
+  if (T.d.woda) woda(T, scena); if (j.tory) tory(T, scena); if (j.slupy) slupy(T, scena);
   swiat.brzeg = brzeg;
 
   // ---------- tablice z numerem agrafki ----------

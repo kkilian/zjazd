@@ -15,7 +15,7 @@ if __name__ == '__main__':
         if os.path.exists(f) and os.path.getsize(f) > 9999: return z, 'jest', os.path.getsize(f)
         u = f'https://mapy.geoportal.gov.pl/wss/service/PZGIK/{s}?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID={c}&FORMAT={fm}&SUBSET=x({e},{e+D})&SUBSET=y({n},{n+D})&SCALESIZE=x({D}),y({D})&SUBSETTINGCRS=http://www.opengis.net/def/crs/EPSG/0/2180'
         for p in range(3):
-            r_ = subprocess.run(['curl', '-sS', '-g', '-m', '50', '-A', 'terrain-fetch/1.0', u], capture_output=True); b = r_.stdout or r_.stderr # curl: serwer GUGiK nie wysyła pełnego łańcucha certyfikatów
+            r_ = subprocess.run(['curl', '-sS', '-g', '-m', '110', '-A', 'terrain-fetch/1.0', u], capture_output=True); b = r_.stdout if r_.returncode == 0 else r_.stderr # curl: serwer GUGiK nie wysyła pełnego łańcucha certyfikatów
             if len(b) > 9999: break
         if len(b) < 9999: return z, b[:300], 0
         open(f, 'wb').write(b); return z, 'ok', len(b)
