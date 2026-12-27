@@ -66,7 +66,7 @@ export class EkranWyscigu {
     for (const w of this.win) { w.e.classList.toggle('jest', !!wol); if (wol) { w.e.classList.toggle('ciagnie', !!W.ciagnie); w.u.forEach((u, i) => u.classList.toggle('pelna', i < W.zostalo)); napisz(w.s, W.ciagnie ? String(Math.ceil(W.sek || 0)) : ''); } }
     const m = wyscig.miejsce; this.nowe = m === this.kand ? this.nowe + 1 : 0; this.kand = m; if (m !== this.m && (!this.m || this.nowe >= 3)) { // koło w koło miejsce miga: pokazuje się dopiero ustalone
       napisz(this.ja.b, m + '.'); napisz(this.ja.s, 'z ' + wyscig.jada.filter(r => !r.pomocnik).length); if (this.m) { const c = m < this.m ? 'awans' : 'spadek', e = this.ja.e; e.classList.remove('awans', 'spadek'); void e.offsetWidth; e.classList.add(c); } this.m = m; }
-    this.sasiad(this.p, wyscig.przod, 'droga wolna'); this.sasiad(this.t, wyscig.tyl, 'pusto za Tobą');
+    if (m === this.m) { this.sasiad(this.p, wyscig.przod, 'droga wolna'); this.sasiad(this.t, wyscig.tyl, 'pusto za Tobą'); } // sąsiedzi razem z miejscem, inaczej pod „6. z 6” ktoś jeszcze jedzie
     { const p = wyscig.peloton, z = p.zlapal; napisz(this.pel.b, z ? 'peleton Cię ma' : 'peleton'); napisz(this.pel.s, z ? '' : sek(p.sek)); this.pel.e.classList.toggle('blisko', z || p.sek < 10); }
     if (W?.ciagnie) this.zna('winda'); this.naK = kolo ? (this.naK || 0) + .12 : 0; if (this.rT > 0) return; const pod = document.body.classList.contains('podjazd');
     const rada = n < .08 && !gl && !cal ? 'puste' : this.naK > .9 && pod ? 'kolo' : pod && wol && (this.jazda > 14 && n < .7 || this.jazda > 28) ? 'winda' : null; if (rada && !this.zna(rada)) { const [k, d] = RADY[rada]; return this.mow(d && document.body.classList.contains('dotyk') ? d : k, true, 4.5); }

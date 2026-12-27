@@ -13,7 +13,7 @@ export class PelotonWidok {
   }
   buduj() {
     const n = this.k.length, zrob = (nazwa, ile, cien) => {
-      const w = siatkaLekka(nazwa), g = new THREE.BufferGeometry(); g.setIndex(w.index); for (const a in w.attributes) g.setAttribute(a, w.attributes[a]); const A = { iR: 4, iA: 3, iB: 3, iN: 1 }, t = {}; for (const a in A) { t[a] = new THREE.InstancedBufferAttribute(new Float32Array(ile * A[a]), A[a]); t[a].setUsage(THREE.DynamicDrawUsage); g.setAttribute(a, t[a]); }
+      const w = siatkaLekka(nazwa) || siatkaLekka('bliski'), g = new THREE.BufferGeometry(); g.setIndex(w.index); for (const a in w.attributes) g.setAttribute(a, w.attributes[a]); const A = { iR: 4, iA: 3, iB: 3, iN: 1 }, t = {}; for (const a in A) { t[a] = new THREE.InstancedBufferAttribute(new Float32Array(ile * A[a]), A[a]); t[a].setUsage(THREE.DynamicDrawUsage); g.setAttribute(a, t[a]); }
       const { m, g: gl } = materialLekki(), o = new THREE.InstancedMesh(g, m, ile); o.customDepthMaterial = gl; o.castShadow = cien; o.receiveShadow = cien; o.frustumCulled = false; o.count = 0; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.scena.add(o); return { o, t, n: 0 };
     };
     this.bl = zrob('bliski', BLISKO, true); this.da = zrob('daleki', n, false);

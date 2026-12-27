@@ -1,0 +1,126 @@
+// Rower szosowy i kolarz ze szkieletem: jeden plik m/szosa.dat, jeden obraz stroju, kości liczone na żywo w szkielet.js.
+// Gracz ok. 44 tys. trójkątów w dwóch rysowaniach, rywal ok. 9 tys. w jednym, peleton instancjami z tych samych póz.
+import * as THREE from 'three';
+import { Szkielet, POSTAWY } from './szkielet.js';
+import { maluj } from './stroj.js';
+const { sin, cos, min, max, abs, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), lerp = (a, b, t) => a + (b - a) * t, gladko = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const obraz = async n => { const i = new Image(); i.src = `t/${n}.webp`; await i.decode(); return i; };
+let W = null, czeka = null; // wspólne dane: siatki, szkielet, znaki
+export const wczytajSzose = () => czeka ??= (async () => {
+  const [b, plecy, rower, kask] = await Promise.all([fetch('m/szosa.dat' + new URL(import.meta.url).search).then(r => { if (!r.ok) throw new Error('szosa.dat ' + r.status); return r.arrayBuffer(); }), obraz('znak-plecy'), obraz('znak-rower'), obraz('znak-kask')]);
+  const n = new DataView(b).getUint32(0, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), T = { Int16: Int16Array, Uint16: Uint16Array, Uint8: Uint8Array, Int8: Int8Array }, buf = q => { const [o, l, t] = j.bufory[q]; return new T[t](b.slice(4 + n + o, 4 + n + o + l * T[t].BYTES_PER_ELEMENT)); };
+  const siatki = j.siatki.map((s, i) => { const G = new THREE.BufferGeometry(), p = buf('poz' + i), P = new Float32Array(p.length), A = (n, a, k, norm = true) => G.setAttribute(n, new THREE.BufferAttribute(a, k, norm)); for (let q = 0; q < p.length; q++) P[q] = p[q] / 32000 + (q % 3 === 1 ? .85 : 0); A('position', P, 3, false); A('normal', buf('nor' + i), 3); A('uv', buf('uv' + i), 2); A('skinIndex', buf('ki' + i), 4, false); A('skinWeight', buf('kw' + i), 4); A('aM', buf('mat' + i), 3); G.setIndex(new THREE.BufferAttribute(buf('ix' + i), 1)); G.userData = s; G.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .85, -.13), 1.25); return G; });
+  return W = { j, siatki, sz: new Szkielet(j), plecy, rower, kask };
+})();
+const wycinek = (G, a, n) => { const g = new THREE.BufferGeometry(); for (const k in G.attributes) g.setAttribute(k, G.attributes[k]); g.setIndex(G.index); g.setDrawRange(a, n); g.boundingSphere = G.boundingSphere; return g; };
+
+// --- stroje ---
+const TRAGUARDO = { A: '#c3c0b8', B: '#17213d', C: '#c3c0b8', akcent: '#c8587e', lakier: '#16254c', kask: '#cbc8c0', buty: '#cbc8c0', skarpety: '#cbc8c0', spodenki: '#11141d', rekawiczka: '#151b2e', szklo: '#3a5f96', wzor: 0 };
+const hex = c => '#' + new THREE.Color(c).getHexString(), jasny = c => { const h = {}; new THREE.Color(c).getHSL(h); return h.l; };
+const kanwa = (c, sr = true) => { const t = new THREE.CanvasTexture(c); t.flipY = false; if (sr) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+export const NUMERY = [11, 24, 37, 52, 68, 73, 81, 95, 102, 115, 126, 133, 141, 154, 162, 177, 183, 191, 204, 213, 12, 25, 38, 53, 69, 74, 82, 96, 103, 116, 127, 0];
+let kolejny = 0;
+function strojRywala(stroj, drugi, numer) { const i = kolejny++, A = hex(stroj), l = jasny(stroj), B = drugi === null || drugi === undefined ? (l > .55 ? '#15171d' : '#cfccc3') : hex(drugi); return { A, B, C: l > .55 ? '#15171d' : '#cfccc3', akcent: A, lakier: l > .3 ? A : '#1a1c22', kask: i % 2 ? '#cbc8c0' : '#15171d', buty: i % 3 ? '#cbc8c0' : '#17181d', skarpety: i % 2 ? '#cbc8c0' : '#15171d', skora: ['#a87a5c', '#b58a6c', '#976a4d', '#bd9274'][i % 4], szklo: ['#33507c', '#7c3a2c', '#2c6a52', '#6b5a24'][i % 4], wzor: 1 + i % 5, numer: numer || NUMERY[i % 10], ziarno: i + 2 }; }
+
+// --- materiał: jeden dla całego kolarza z rowerem; aM = cień zagłębień, szorstkość, metal ---
+function doMaterialu(m, dodaj) {
+  m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aM; varying vec3 vM;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvM = aM;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vM;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= vM.x;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vM.y;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vM.z;').replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= vM.x; reflectedLight.directSpecular *= vM.x;'); dodaj?.(s); };
+  m.customProgramCacheKey = () => 'szosa' + (dodaj ? '-i' : ''); return m;
+}
+const material = map => doMaterialu(new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 1 }));
+const PUSTY = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // nic nie rysuje, ale siatka dalej rzuca cień
+class Kosci extends THREE.Skeleton { // macierze liczy Szkielet, więc nie ma drzewa kości ani przeliczania w rendererze
+  constructor(ile) { super(Array.from({ length: ile }, () => new THREE.Bone()), Array.from({ length: ile }, () => new THREE.Matrix4())); this.poza = new Float32Array(ile * 16); }
+  update() {} wyslij() { this.boneMatrices.set(this.poza); if (this.boneTexture) this.boneTexture.needsUpdate = true; }
+}
+function siatka(G, m, sk) { const o = new THREE.SkinnedMesh(G, m); o.bind(sk, new THREE.Matrix4()); o.bindMode = 'detached'; o.boundingSphere = G.boundingSphere; o.castShadow = o.receiveShadow = true; return o; }
+
+// --- co kolarz robi: z prędkości, mocy i hamulców powstaje płynna postawa ---
+export class Krok {
+  constructor(ziarno = Math.random()) { Object.assign(this, { z: ziarno, f: ziarno * 6.2832, k: 0, t: ziarno * 40, sto: 0, dolny: 0, tuck: 0, luz: 0, wiwat: 0, zg: 0, ster: 0, hp: 0, ht: 0, wys: .3, odd: ziarno * 6, kr: 1, zm: 0, glowa: [0, 0, 0], przech: 0, garb: 0 }); }
+  // s: rower albo rywal; czytane pola mogą nie istnieć
+  klatka(dt, v, spadek, s = {}) {
+    if (!(dt > 0)) dt = 0; this.t += dt; const fi = s.fi || 0, d = (n, cel, t) => this[n] += (cel - this[n]) * (1 - Math.exp(-dt * t)), slaby = s.slaby || s.bomba > 0, hamP = +s.przod || 0, hamT = +s.tyl || 0;
+    // korba: kąt z fizyki prowadzi przyrostami, bez niego kadencja wynika z prędkości; bez pedałowania korby poziomo, w zakręcie zewnętrzna noga w dół
+    let kr, dk = 0; if (typeof s.korba === 'number') { dk = s.korba - (this.kb ?? s.korba); this.kb = s.korba; if (dk < 0 || dk > 2) dk = 0; kr = dk > 1e-5; } else { kr = s.pedal ?? (v > .4 && (spadek > -.012 || v < 6 || s.atak && v < 13) && abs(fi) < .3 && hamP + hamT < .1); if (kr) dk = dt * 6.283 * clamp(v / 3.5 * (slaby ? .8 : 1), .75, 1.75); }
+    if (dt) d('kr', kr ? 1 : 0, kr ? 9 : 5);
+    if (kr) this.f += dk; else if (dt) { const cel = abs(fi) > .22 && v > 3 ? (fi > 0 ? PI / 2 : -PI / 2) : 0, okr = cel ? 2 * PI : PI, r = this.f - cel, e = r - Math.round(r / okr) * okr; this.f -= e * (1 - Math.exp(-dt * 4.5)); }
+    this.k = (this.k + v / .34 * dt) % 6.2832; if (abs(this.f) > 628.3185) this.f -= 628.3185 * Math.sign(this.f);
+    const zryw = s.stoi === undefined && kr && spadek > .035 && !slaby && sin(this.t * .34 + this.z * 20) > .72; // na stromym co jakiś czas każdy na chwilę wstaje
+    d('sto', !kr && !(s.stoi > .5) ? 0 : s.stoi ?? (s.atak && spadek > -.02 ? 1 : zryw ? .85 : 0), 4.2); d('tuck', s.tuck || (s.atak && !kr && v > 14 ? .8 : 0), 5); d('luz', s.luz || 0, 2.2); d('wiwat', s.wiwat || 0, 3);
+    if (dt) { const szybko = v > (this.zjazd ? 7 : 9) && spadek < -.012 || hamP + hamT > .12 && v > 6.5; this.zjazd = szybko; const p = this.dolny; d('dolny', szybko ? 1 : 0, 4); this.zm = 4 * this.dolny * (1 - this.dolny); }
+    d('hp', hamP, 14); d('ht', hamT, 14); d('zg', clamp(fi * 2.2, -1, 1), 6); d('ster', s.sterKier ?? clamp(9.81 * Math.tan(fi) / max(v * v, 9) * .9, -.42, .42) * .16 + (s.ster || 0) * .035, 12);
+    const wysilek = clamp(max((s.moc || (s.atak ? 420 : kr && spadek > .02 ? 260 : 120)) / 520, s.glebia || 0, slaby ? .9 : 0, v < .3 && s.luz ? .9 : 0), .15, 1); d('wys', wysilek, .6); this.odd += dt * (1.6 + 3.4 * this.wys);
+    d('garb', slaby ? .055 : (s.glebia || 0) * .05 + this.sto * .02, 2);
+    // głowa patrzy w zakręt i trzyma poziom; na całość pracuje, w kryzysie opada
+    const g = this.glowa, a = 1 - Math.exp(-dt * 5); g[0] += (-fi * .95 - g[0]) * a; g[1] += ((slaby ? 13 + 5 * sin(this.t * .9) : (s.glebia || 0) * 12) + this.sto * 3 - g[1]) * a; g[2] += (fi * .55 - g[2]) * a;
+    this.przech = (.004 + .110 * this.sto) * sin(this.f + 4.712389 - .25) * (.25 + .75 * this.kr) * (this.sto > .03 ? 1 : 0); this.slaby = slaby; return this;
+  }
+  get w() { return this.przech; }
+  get st() { return this.sto > .02 ? this.sto : -this.dolny - this.tuck; } // jedna liczba dla peletonu: 1 stoi, 0 siedzi, -1 dolny chwyt, -2 schowany
+  // liczby dla szkieletu
+  poza(siodlo = 0) {
+    const m = (a, b, t) => a.map((x, i) => lerp(x, b[i], t)); let q = m(POSTAWY.siedzi, POSTAWY.dolny, this.dolny); q = m(q, POSTAWY.schowany, this.tuck); q = m(q, POSTAWY.stojka, this.sto); q = m(q, POSTAWY.luz, this.luz); q = m(q, POSTAWY.triumf, this.wiwat); if (this.slaby) q[4] += 2;
+    const dol = max(this.dolny * (1 - this.sto), this.tuck) * (1 - this.luz) * (1 - this.wiwat), gora = this.luz * (1 - this.wiwat), wi = this.wiwat;
+    return { postawa: q, chwyt: { klamki: max(0, 1 - dol - gora - wi), dolny: dol, gora, wiwat: wi }, lukChwytu: 4 * dol * (1 - dol), f: this.f, kolo: -this.k, kol: this.kr, przech: this.przech, ster: -this.ster, ham: [this.hp, this.ht], stoi: this.sto, zg: this.zg, bok: this.zg * .022, glowa: [this.glowa[0], this.glowa[1], this.glowa[2]], garb: this.garb * sin(this.odd * .5), oddech: sin(this.odd) * (.5 + 1.9 * this.wys), siodlo };
+  }
+}
+
+// Z siodła oko gry siedzi wyżej i dalej niż prawdziwa głowa: barki i nogi podchodzą pod nie, żeby było widać własne ręce i kolana.
+const OKO = { barki: [0, 1.235, .045], nogi: [0, .085, -.190], nogiSt: [0, .03, -.07] };
+const pomoc = new THREE.Vector3();
+// stroj: kolor koszulki rywala, bez niego Traguardo; lekki: uproszczony; numer startowy i drugi kolor dla rywali
+export function zrobKolarza(rodzic, stroj = null, { lekki = false, numer = 0, drugi = null, rozmiar = 0 } = {}) {
+  const gracz = stroj === null, telefon = matchMedia('(pointer: coarse)').matches, bok = rozmiar || (gracz ? telefon ? 1024 : 2048 : telefon ? 512 : 1024), spec = gracz ? { ...TRAGUARDO, logo: W } : strojRywala(stroj, drugi, numer);
+  const map = kanwa(maluj(W.j, bok, bok, spec)), m = material(map), sk = new Kosci(W.sz.ile), g = new THREE.Group(), kr = new Krok(gracz ? 0 : Math.random()), pelny = W.siatki[lekki ? 1 : 0], gr = pelny.userData.gr * 3; rodzic.add(g); if (gracz) kr.f = 0;
+  const siatki = gracz ? [siatka(wycinek(pelny, 0, gr), m, sk), siatka(wycinek(pelny, gr, pelny.index.count - gr), m, sk)] : [siatka(pelny, m, sk)]; g.add(...siatki);
+  let za = true, odl = 0; if (lekki) siatki[0].onBeforeRender = (r, sc, kam) => { odl = pomoc.setFromMatrixPosition(g.matrixWorld).distanceTo(kam.position); };
+  const oko = { p: 0, x: 0, y: 0, z: 0, pochyl: 0, fov: 80 }, kier = W.sz.nr.kier * 16;
+  return { g, krok: kr, oko, material: m, siatki, szkielet: sk,
+    zMna(t) { za = t; if (siatki[1]) siatki[1].material = t ? m : PUSTY; },
+    klatka(dt, s, pod = false) {
+      const sp = s.spadek ?? s.p?.spadek ?? 0; kr.klatka(dt, s.v || 0, sp, s); if (!g.visible) return; if (lekki) { const G = W.siatki[odl > 42 ? 2 : 1]; if (siatki[0].geometry !== G) siatki[0].geometry = G; }
+      const p = kr.poza(gracz && !za ? 1 : 0); if (p.siodlo) { const w = kr.przech, st = kr.sto; p.oko = [OKO.barki[0] - w * .25, OKO.barki[1] + .05 * st - .09 * kr.tuck, OKO.barki[2] - .09 * st - .06 * kr.tuck]; p.nogi = OKO.nogi.map((x, i) => lerp(x, OKO.nogiSt[i], st)); p.nogi[2] -= .02 * oko.p; }
+      W.sz.licz(p, sk.poza); sk.wyslij(); const l = rodzic.userData.licznik; if (l && gracz) l.matrix.fromArray(sk.poza, kier);
+      // na podjeździe oko siada wyżej i patrzy trochę w dół, żeby było widać kolana; w stójce kołysze się przeciwnie do ramy
+      oko.p += ((pod ? 1 : 0) - oko.p) * (1 - Math.exp(-dt * 1.8)); const e = oko.p, w = kr.przech; oko.x = -w * .22; oko.y = .09 * e + .05 * kr.sto; oko.z = -.12 * e + .08 * kr.sto; oko.pochyl = -.19 * e;
+    } };
+}
+
+// --- to, co main.js zna jako rower z siodła: grupa w świecie, licznik i kilka uchwytów, które dziś liczy szkielet ---
+export function budujRower(scena) {
+  const g = new THREE.Group(), st = new THREE.Group(), O = () => new THREE.Object3D(); g.rotation.order = 'YXZ'; scena.add(g); const klamki = [O(), O()], kolo = O();
+  const c = document.createElement('canvas'); c.width = 240; c.height = 336; const x = c.getContext('2d'), tx = kanwa(c), l = new THREE.Group(); l.matrixAutoUpdate = false; const ek = new THREE.Mesh(new THREE.PlaneGeometry(.0445, .0665), new THREE.MeshBasicMaterial({ map: tx, toneMapped: false })); tx.flipY = true; ek.position.set(0, .9716, -.5760); ek.rotation.x = -PI / 2 + .30; ek.name = 'licznik'; l.add(ek); g.add(l); g.userData.licznik = l;
+  let ost = 0; const cz = (r, t, a, b) => { x.font = `${r > 60 ? 700 : 600} ${r}px "Barlow Condensed", sans-serif`; x.fillText(t, a, b); };
+  return { g, st, klamki, kolo, dlonie: { zegnij() {} }, zOczu() {}, lic: { rysuj(t, r, S) { if (t - ost < .2) return; ost = t; x.fillStyle = '#dfe5dc'; x.fillRect(0, 0, 240, 336); x.fillStyle = '#10140f'; x.textAlign = 'center'; cz(156, Math.round(r.v * 3.6), 120, 138); cz(30, 'km/h', 120, 172); x.fillRect(16, 190, 208, 2); cz(66, (r.spadek * 100).toFixed(0) + '%', 62, 258); cz(66, Math.round(r.y / S), 172, 258); cz(27, 'spadek', 62, 294); cz(27, 'm n.p.m.', 172, 294); tx.needsUpdate = true; } } };
+}
+
+// --- peleton: te same pozy zapisane w obrazie (32 kąty korby, 4 postawy), instancje czytają je w shaderze ---
+const FAZ = 32, POST = 4; let pozy = null, maski = null, numery = null;
+function obrazPoz() {
+  if (pozy) return pozy; const { sz } = W, n = sz.ile, D = new Float32Array(n * 3 * 4 * FAZ * POST), o = new Float32Array(n * 16), kr = new Krok(0);
+  for (let q = 0; q < POST; q++) for (let i = 0; i < FAZ; i++) { Object.assign(kr, { f: i / FAZ * 2 * PI, sto: q === 3 ? 1 : 0, dolny: q < 2 ? 1 : 0, tuck: q === 0 ? 1 : 0, k: 0, kr: 1, glowa: [0, 0, 0] }); kr.przech = (.004 + .110 * kr.sto) * sin(kr.f + 4.712389 - .25); const p = kr.poza(); p.oddech = 0; sz.licz(p, o); for (let b = 0; b < n; b++) for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) D[((q * FAZ + i) * n * 3 + b * 3 + r) * 4 + k] = o[b * 16 + k * 4 + r]; }
+  pozy = new THREE.DataTexture(D, n * 3, FAZ * POST, THREE.RGBAFormat, THREE.FloatType); pozy.needsUpdate = true; return pozy;
+}
+function obrazNumerow() { if (numery) return numery; const c = document.createElement('canvas'); c.width = 1024; c.height = 384; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; NUMERY.forEach((n, i) => { const u = i % 8 * 128, v = Math.floor(i / 8) * 96; x.fillStyle = '#d8d5cb'; x.fillRect(u, v, 128, 96); x.fillStyle = '#12151c'; x.font = '700 92px "Barlow Condensed", sans-serif'; if (n) x.fillText(n, u + 64, v + 53, 112); }); numery = kanwa(c); return numery; }
+const RUCH = () => { const n = W.sz.nr, w = [[.34, -.629], [.34, .37]].map(a => `vec2(${a.map(x => x.toFixed(3))})`); return `
+attribute vec4 iR, skinIndex, skinWeight; uniform sampler2D tP;
+mat4 kosc(float b, int w){ int x = int(b+.5)*3; vec4 r0 = texelFetch(tP, ivec2(x,w), 0), r1 = texelFetch(tP, ivec2(x+1,w), 0), r2 = texelFetch(tP, ivec2(x+2,w), 0); return mat4(r0.x,r1.x,r2.x,0., r0.y,r1.y,r2.y,0., r0.z,r1.z,r2.z,0., r0.w,r1.w,r2.w,1.); }
+// iR: kąt korby, postawa (-2 schowany, -1 dolny chwyt, 0 siedzi, 1 stoi), kąt koła, przechył ciała
+void ruch(inout vec3 p, inout vec3 n){
+  float b = skinIndex.x; if (b > ${n.przod - .5} && b < ${n.tyl + .5}) { vec2 o = b < ${n.przod + .5} ? ${w[0]} : ${w[1]}; float c = cos(iR.z), s = -sin(iR.z); mat2 M = mat2(c,s,-s,c); p.yz = o + M*(p.yz-o); n.yz = M*n.yz; }
+  int f = int(floor(fract(iR.x/6.2831853)*${FAZ}.+.5)) % ${FAZ}; float q = clamp(iR.y+2., 0., 2.999); int w = int(q)*${FAZ}+f; float t = q-floor(q);
+  mat4 A = kosc(b,w)*skinWeight.x, B = kosc(b,w+${FAZ})*skinWeight.x; if (skinWeight.y > .01) { A += kosc(skinIndex.y,w)*skinWeight.y; B += kosc(skinIndex.y,w+${FAZ})*skinWeight.y; } if (skinWeight.z > .01) { A += kosc(skinIndex.z,w)*skinWeight.z; B += kosc(skinIndex.z,w+${FAZ})*skinWeight.z; } if (skinWeight.w > .01) { A += kosc(skinIndex.w,w)*skinWeight.w; B += kosc(skinIndex.w,w+${FAZ})*skinWeight.w; }
+  A = A*(1.-t)+B*t; float g = step(b, ${W.j.kosci.length - .5})*smoothstep(.95,1.5,p.y); p = (A*vec4(p,1.)).xyz; n = mat3(A)*n; p.x += g*iR.w*.03;
+}`; };
+export const wczytajLekkiego = wczytajSzose, siatkaLekka = n => W.siatki[n === 'bliski' ? 1 : 2];
+export function materialLekki(uni = {}) {
+  if (!maski) { const s = { A: '#f00', B: '#0f0', C: '#cbc8c0', akcent: '#25272d', lakier: '#17191f', kask: '#cbc8c0', buty: '#cbc8c0', wzor: 4 }; maski = ['baza', 'maska'].map(tryb => kanwa(maluj(W.j, 512, 512, { ...s, tryb }), tryb === 'baza')); }
+  const U = { tP: { value: obrazPoz() }, tN: { value: obrazNumerow() }, tK: { value: maski[1] }, ...uni }, inst = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + RUCH()); }, t = W.j.karty.tyl, nx = (t[0] + t[2] / 2) / W.j.szer, ny = 56.4 / W.j.wys;
+  const m = doMaterialu(new THREE.MeshStandardMaterial({ map: maski[0], roughness: 1, metalness: 1 }), s => { inst(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 iA, iB; attribute float iN; varying vec3 vA, vB; varying float vN;').replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal, pozR = position; ruch(pozR, objectNormal); vA = iA; vB = iB; vN = iN;').replace('#include <begin_vertex>', 'vec3 transformed = pozR;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vA, vB; varying float vN; uniform sampler2D tK, tN;').replace('#include <map_fragment>', `#include <map_fragment>
+      { vec2 ms = texture2D(tK, vMapUv).rg; ms *= ms; diffuseColor.rgb += vA*ms.r + vB*ms.g; vec2 q = vec2(abs(vMapUv.x-${nx.toFixed(5)})-${(7.2 / W.j.szer).toFixed(5)}, vMapUv.y-${ny.toFixed(5)})/vec2(${(10.5 / W.j.szer).toFixed(5)}, ${(8.4 / W.j.wys).toFixed(5)}); if (vMapUv.x < ${(nx).toFixed(5)}) q.x = -q.x; q += .5; if (vN < 30.5 && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { float i = floor(vN+.5); diffuseColor.rgb = texture2D(tN, (vec2(mod(i,8.), floor(i/8.))+q)/vec2(8.,4.)).rgb; } }`); });
+  const g = new THREE.MeshDepthMaterial(); g.onBeforeCompile = s => { inst(s); s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position, nieN = vec3(0.,1.,0.); ruch(transformed, nieN);'); }; g.customProgramCacheKey = () => 'szosa-cien-i'; return { m, g };
+}
+export async function wczytajKolarza() { const w = await wczytajSzose(); return { plecy: w.plecy, rower: w.rower, kask: w.kask }; }
