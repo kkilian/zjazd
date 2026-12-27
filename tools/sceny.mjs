@@ -5,7 +5,7 @@ const srv = http.createServer((q, r) => { const f = path.join(D, decodeURICompon
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'], defaultViewport: { width: 1280, height: 720 } });
 try {
   const p = await b.newPage(); p.on('console', m => { if (m.type() === 'error' || m.type() === 'warn') console.log('[' + m.type() + ']', m.text().slice(0, 500)); }); p.on('pageerror', e => console.log('[wyjątek]', String(e.stack).slice(0, 600)));
-  await p.goto(`http://127.0.0.1:${srv.address().port}/?dpr=1&bot=1`); await p.waitForFunction('window.__gotowe||window.__blad', { timeout: 40000 }); const zr = async (n, ms) => { await new Promise(o => setTimeout(o, ms)); await p.screenshot({ path: `build/sc-${n}.jpg`, type: 'jpeg', quality: 85 }); };
+  await p.goto(`http://127.0.0.1:${srv.address().port}/?dpr=1&bot=1&trasa=stelvio`); await p.waitForFunction('window.__gotowe||window.__blad', { timeout: 40000 }); const zr = async (n, ms) => { await new Promise(o => setTimeout(o, ms)); await p.screenshot({ path: `build/sc-${n}.jpg`, type: 'jpeg', quality: 85 }); };
   const chce = process.argv.slice(2), ma = n => !chce.length || chce.includes(n);
   if (ma('krowy')) { console.log('krowy', await p.evaluate(() => { const z = __gra.prz.zwierz.find(z => z.rod === 'krowa'); __gra.ustaw(z.s - 17, 3); return Math.round(z.s); })); await zr('krowy', 900); }
   if (ma('kozy')) { await p.evaluate(() => { const z = __gra.prz.zwierz.find(z => z.rod === 'koza'); __gra.ustaw(z.s - 15, 3); }); await zr('kozy', 900); }

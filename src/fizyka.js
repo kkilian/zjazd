@@ -26,7 +26,7 @@ export class Droga {
 export class Rower {
   constructor(droga) { this.dr = droga; this.p = {}; this.reset(4); }
   reset(s, off = 1.4) {
-    const p = this.dr.punkt(s, off, this.p); Object.assign(this, { x: p.px, y: p.py, z: p.pz, th: p.th, s, off, v: 2, fi: 0, dfi: 0, przod: 0, tyl: 0, tuck: 0, nogi: 1, puls: 96, poslizg: 0, uniesienie: 0, trzesie: 0, korba: 0, moc: 0, upadek: null, spadek: -.05, blokTyl: false, ax: 0, otarcie: 0 });
+    const p = this.dr.punkt(s, off, this.p); Object.assign(this, { x: p.px, y: p.py, z: p.pz, th: p.th, s, off, v: 2, fi: 0, dfi: 0, przod: 0, tyl: 0, tuck: 0, nogi: 1, puls: 96, poslizg: 0, uniesienie: 0, trzesie: 0, korba: 0, moc: 0, upadek: null, spadek: -.05, blokTyl: false, granP: .7, granT: .9, ax: 0, otarcie: 0 });
   }
   // we: { skret -1..1, przod 0..1, tyl 0..1, pedal 0..1, tuck bool }
   krok(dt, we) {
@@ -61,6 +61,9 @@ export class Rower {
     const prog = 5.5 * cs + G * Math.sin(nach) * .45 + 1.7 * this.tyl, mom = aP - prog;
     this.uniesienie = clamp(this.uniesienie + (mom > 0 ? mom * .75 : mom * .9 - 1.2) * dt, 0, 1.2);
     if (this.uniesienie > .62 && v > 2) return this.padnij('Przez kierownicę', 'Za mocno przednim. Dołóż tylny i puść w porę.');
+
+    // ile wolno ścisnąć w tej chwili (0..1), dla wskaźników: te same progi, które wyżej i niżej kończą się upadkiem
+    this.granP = Math.min(prog / 7.8, Math.abs(this.fi) > .26 ? limP / 7.8 : 1.2); this.granT = limT / 4.6;
 
     // --- w poprzek ---
     const maxFi = Math.atan(mu * 1.02), kD = p.k, kAuto = Math.atan(v * v * kD / G) * .62;   // rower sam trochę „patrzy” w zakręt

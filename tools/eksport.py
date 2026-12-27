@@ -40,6 +40,9 @@ for n, (H, ox, oz, d) in enumerate(SIATKI):
     if n: w = widac(H, ox, oz, d); print('siatka', n, 'widoczne %.0f%%' % (w.mean()*100)); dodaj(f'w{n}', w.astype(np.uint8))
 e8 = np.clip(T['e']*4+20, 0, 255).astype(np.uint8); dodaj('e0', e8)
 dodaj('droga', np.c_[R, T['th'], T['k'], T['hw'], T['bank']].astype('<f4'))
-j = dict(siatki=zak, sun=sun.tolist(), S=float(S), meta=float(L), agrafki=[int(q) for q in T['ap']], dane=opis)
+dod = {}
+if os.path.exists(B+K['teren']+'/las.npz'):
+    q = np.load(B+K['teren']+'/las.npz'); dodaj('las', q['M'].astype(np.uint8)); dod = dict(las=dict(x=float(x0), z=float(z0), d=float(q['KR']), nx=q['M'].shape[1], nz=q['M'].shape[0]), bud=[dict(s=b['s'], pkt=b['pkt']) for b in json.load(open(B+K['teren']+'/budynki.json'))])
+j = dict(**dod, siatki=zak, sun=sun.tolist(), S=float(S), meta=float(L), agrafki=[int(q) for q in T['ap']], dane=opis)
 h = json.dumps(j).encode(); h += b' '*(-len(h) % 4); raw = np.uint32(len(h)).tobytes()+h+buf
 open(B+'gra/'+K['dat'], 'wb').write(gzip.compress(raw, 9)); print(K['dat'], os.path.getsize(B+'gra/'+K['dat'])//1024, 'KB')

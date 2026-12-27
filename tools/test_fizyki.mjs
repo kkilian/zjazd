@@ -1,7 +1,8 @@
 // Boty jeżdżą trasą w samym Node. „Człowiek” = klawisze 0/1, opóźnienie reakcji, błąd oceny.
-import fs from 'fs'; import { Droga, Rower, vBezp, G } from '../src/fizyka.js';
-const B = process.env.HOME + '/zjazd/build/', j = JSON.parse(fs.readFileSync(B + 'droga.json')), b = fs.readFileSync(B + 'droga.bin');
-const dr = new Droga(new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), j.meta, j.agrafki);
+import fs from 'fs'; import zlib from 'zlib'; import { Droga, Rower, vBezp, G } from '../src/fizyka.js';
+// TRASA=rownica zmienia trasę; droga prosto z pliku, który wczytuje gra
+const b = zlib.gunzipSync(fs.readFileSync(process.env.HOME + '/zjazd/build/gra/' + (process.env.TRASA === 'rownica' ? 'teren-rownica.dat' : 'teren.dat'))), nh = b.readUInt32LE(0), j = JSON.parse(b.subarray(4, 4 + nh)), dd = j.dane.find(q => q.n === 'droga'), p0 = 4 + nh + dd.o;
+const dr = new Droga(new Float32Array(b.buffer.slice(b.byteOffset + p0, b.byteOffset + p0 + dd.k[0] * dd.k[1] * 4)), j.meta, j.agrafki);
 function jazda({ opoz = .2, zapas = 1, klawisze = true, hamP = true, hamT = true, tuck = true, ziarno = 1 }) {
   let r = ziarno; const los = () => (r = (r * 16807) % 2147483647) / 2147483647, bike = new Rower(dr), dt = 1 / 120, kol = []; let t = 0, up = [], vmax = 0, fimax = 0, otar = 0, bl = 1, ost = -1, start = 0;
   const we = { skret: 0, przod: 0, tyl: 0, pedal: 0, tuck: false }, q = {};

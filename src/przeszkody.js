@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const los = (a, b) => a + Math.random() * (b - a), wyb = t => t[Math.floor(Math.random() * t.length)], clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const MODELE = { krowa1: 1, krowa2: 0, krowa3: 1, krowa4: 1, koza: 1, owca: 1, sedan: 1, peugeot: 1, autobus: 1 }; // 1 = obrócić o 180 stopni
-export async function wczytajModele(postep) {
+const MODELE = { krowa1: 1, krowa2: 0, krowa3: 1, krowa4: 1, koza: 1, owca: 1, sedan: 1, peugeot: 1, autobus: 1, jelen: 1 }; // 1 = obrócić o 180 stopni
+export async function wczytajModele(postep, lista) {
   const L = new GLTFLoader(), o = {};
-  await Promise.all(Object.entries(MODELE).map(async ([n, obr]) => { const g = await L.loadAsync(`m/${n}.glb`); g.scene.updateMatrixWorld(true); const cz = []; g.scene.traverse(m => { if (!m.isMesh) return; const ge = m.geometry.clone().applyMatrix4(m.matrixWorld); if (obr) ge.rotateY(Math.PI); m.material.metalness = Math.min(m.material.metalness, .3); m.material.envMapIntensity = 1; cz.push([ge, m.material]); }); o[n] = cz; postep?.(); }));
+  await Promise.all(Object.entries(MODELE).filter(([n]) => lista.includes(n)).map(async ([n, obr]) => { const g = await L.loadAsync(`m/${n}.glb`); g.scene.updateMatrixWorld(true); const cz = []; g.scene.traverse(m => { if (!m.isMesh) return; const ge = m.geometry.clone().applyMatrix4(m.matrixWorld); if (obr) ge.rotateY(Math.PI); m.material.metalness = Math.min(m.material.metalness, .3); m.material.envMapIntensity = 1; cz.push([ge, m.material]); }); o[n] = cz; postep?.(); }));
   return o;
 }
 const chod = { value: 0 };
@@ -16,11 +16,11 @@ function nogi(mat, h) { // machanie nogami bez szkieletu: im niżej wierzchołek
     float gl = smoothstep(${(-h * .42).toFixed(3)},${(-h * .8).toFixed(3)},position.z); transformed.y += sin(uF*2.)*gl*uA*.03;`); }; m.customProgramCacheKey = () => 'nogi' + h; m.userData.u = u; return m;
 }
 const AUTA = { sedan: { L: 4.1, W: 1.65, v: 10.5, dz: 'silnik', nazwa: 'Czołówka z autem' }, peugeot: { L: 3.9, W: 1.75, v: 12, dz: 'silnik', nazwa: 'Czołówka z autem' }, autobus: { L: 9.2, W: 2.5, v: 7.5, dz: 'autobus', nazwa: 'Czołówka z autobusem' } };
-const ZW = { krowa: { mod: ['krowa1', 'krowa2', 'krowa3', 'krowa4'], h: 1.4, L: 2.3, W: .75, v: .75, dz: ['muu1', 'muu2'], co: 'Krowa', rada: 'Słyszysz dzwonki? Zwolnij.' }, koza: { mod: ['koza'], h: .86, L: 1.2, W: .4, v: 2.3, dz: ['koza'], co: 'Koza', rada: 'Kozy biegają. Patrz, dokąd idą.' }, owca: { mod: ['owca'], h: .76, L: 1.2, W: .5, v: .9, dz: ['owca'], co: 'Owca', rada: 'Omijaj stado od tyłu.' } };
+const ZW = { krowa: { mod: ['krowa1', 'krowa2', 'krowa3', 'krowa4'], h: 1.4, L: 2.3, W: .75, v: .75, dz: ['muu1', 'muu2'], co: 'Krowa', rada: 'Słyszysz dzwonki? Zwolnij.' }, koza: { mod: ['koza'], h: .86, L: 1.2, W: .4, v: 2.3, dz: ['koza'], co: 'Koza', rada: 'Kozy biegają. Patrz, dokąd idą.' }, owca: { mod: ['owca'], h: .76, L: 1.2, W: .5, v: .9, dz: ['owca'], co: 'Owca', rada: 'Omijaj stado od tyłu.' }, jelen: { mod: ['jelen'], h: 1.2, L: 1.5, W: .45, v: 3, dz: [], co: 'Jeleń', rada: 'Za pierwszym zwykle biegnie drugi.' } };
 
 export class Przeszkody {
-  constructor(T, scena, modele, tex, dz, telefon, brzeg) {
-    Object.assign(this, { brzeg, T, dr: T.droga, scena, modele, dz, telefon, auta: [], zwierz: [], kam: [], strefy: [], pyl: [], q: {}, tA: 0 });
+  constructor(T, scena, modele, tex, dz, telefon, brzeg, tr) {
+    Object.assign(this, { tr, brzeg, T, dr: T.droga, scena, modele, dz, telefon, auta: [], zwierz: [], kam: [], strefy: [], pyl: [], q: {}, tA: 0 });
     const g = this.geoK = [0, 1, 2].map(n => { const i = new THREE.IcosahedronGeometry(1, 3), p = i.attributes.position, v = new THREE.Vector3(), a = [...Array(9)].map(() => new THREE.Vector3(los(-1, 1), los(-1, 1), los(-1, 1)).normalize()); for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k).normalize(); let r = 1; for (const c of a) r = Math.min(r, (.66 + n * .05) / Math.max(.2, v.dot(c))); p.setXYZ(k, v.x * r, v.y * r * .8, v.z * r); } i.computeVertexNormals(); return i; });
     this.matK = new THREE.MeshStandardMaterial({ map: tex.skala, normalMap: tex.skalaN, roughness: .95 }); this.matK.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float sg = dot(diffuseColor.rgb, vec3(.333)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(sg)*vec3(1.03,1.,.95), .7)*1.75;'); };
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c);
@@ -30,9 +30,9 @@ export class Przeszkody {
   grunt(x, z, s) { const r = this.dr.rzut(x, z, s, 16), q = this.dr.wez(r.s, this.q); return { off: r.off, s: r.s, y: Math.abs(r.off) < q.hw + .7 ? q.y + q.bank * r.off : this.T.wys(x, z), hw: q.hw }; }
   prosto(s, d = 26) { let m = 0; for (let i = -d; i <= d; i += 4) m = Math.max(m, Math.abs(this.dr.wez(s + i, this.q).k)); return m < .03; }
   nowaGra() {
-    for (const l of [this.auta, this.zwierz, this.kam]) { for (const o of l) { this.scena.remove(o.g); o.gl?.stop(); } l.length = 0; } this.strefy.length = 0; this.tA = 4;
+    for (const l of [this.auta, this.zwierz, this.kam]) { for (const o of l) { this.scena.remove(o.g); o.gl?.stop(); } l.length = 0; } this.strefy.length = 0; this.tA = 4; if (this.tr.pusto) return;
     // stada: rozłożone po trasie, zawsze na prostej, żeby dało się je zobaczyć i wyhamować
-    const M = this.dr.meta, plan = ['krowa', 'koza', 'krowa', 'owca', 'krowa', 'krowa']; plan.forEach((r, i) => { const a = 240 + (M - 420) * i / plan.length, b = a + (M - 420) / plan.length - 60; let s = los(a, b); for (let n = 0; n < 40 && !this.prosto(s, 34); n++) s = los(a, b); const ile = r === 'krowa' ? 2 + Math.floor(Math.random() * 3) : 4; for (let n = 0; n < ile; n++) this.dodajZw(r, s + los(-9, 9), n); });
+    const M = this.dr.meta, plan = this.tr.stada; plan.forEach((r, i) => { const a = 240 + (M - 420) * i / plan.length, b = a + (M - 420) / plan.length - 60; let s = los(a, b); for (let n = 0; n < 40 && !this.prosto(s, 34); n++) s = los(a, b); const ile = r === 'krowa' ? 2 + Math.floor(Math.random() * 3) : r === 'jelen' ? 2 + Math.floor(Math.random() * 2) : 4; for (let n = 0; n < ile; n++) this.dodajZw(r, s + los(-9, 9), n); });
     // kamienie: tam, gdzie nad drogą jest skała
     const kand = []; for (let s = 160; s < M - 120; s += 12) for (const st of [-1, 1]) { const q = this.dr.wez(s, this.q), o = st * (q.hw + 9); if (this.T.wys(q.x - Math.sin(q.th) * o, q.z + Math.cos(q.th) * o) - q.y > 5.5 && this.prosto(s, 16)) kand.push([s, st]); }
     for (let i = 0; i < 6 && kand.length; i++) { const k = wyb(kand); if (this.strefy.every(z => Math.abs(z.s - k[0]) > 260) && this.zwierz.every(z => Math.abs(z.s0 - k[0]) > 60)) this.strefy.push({ s: k[0], st: k[1], poszlo: false }); }
@@ -43,9 +43,10 @@ export class Przeszkody {
   limZw(z, hw) { return this.brzeg[Math.sign(z.off) || 1][Math.floor(z.s)] ? hw + .45 - z.R.L / 2 : hw + 1.1; }
   dodajZw(rod, s, n) { const R = ZW[rod], { g, us } = this.bryla(wyb(R.mod), R.h), st = Math.random() < .5 ? -1 : 1, q = this.dr.wez(s, this.q); const mx = this.brzeg[st][Math.floor(s)] ? q.hw + .4 - R.L / 2 : q.hw + 1.4; this.zwierz.push({ g, us, R, rod, s0: s, s, off: st * los(q.hw * .1, mx), kier: -st, v: 0, vc: 0, f: los(0, 6), tz: los(0, 3), rusz: false, obr: los(-.5, .5), dzw: los(0, 5) }); }
   dodajAuto(b, kam, fw) {
+    if (this.tr.pusto) return;
     const wDol = this.auta.filter(a => a.kier > 0).length === 0 && Math.random() < .28, s = b.s + (wDol ? los(190, 320) : los(330, 640)); if (s > this.dr.meta - 90 || s < 130 || this.auta.some(a => Math.abs(a.s - s) < 45)) return;
     const q = this.dr.wez(s, {}), dx = q.x - kam.position.x, dz = q.z - kam.position.z, d = Math.hypot(dx, dz); if (d < 260 && (dx * fw.x + dz * fw.z) / d > .3) return;
-    const typ = Math.random() < .26 ? 'autobus' : wyb(['sedan', 'peugeot', 'sedan']), A = AUTA[typ], { g } = this.bryla(typ); if (typ !== 'autobus') { const kol = wyb([0xffffff, 0xffe9c9, 0xf3a49a, 0xbfe0c4, 0xffffff]); g.children.forEach(m => { m.material = m.material.clone(); m.material.color.multiply(new THREE.Color(kol)); }); }
+    const typ = Math.random() < this.tr.autobus ? 'autobus' : wyb(['sedan', 'peugeot', 'sedan']), A = AUTA[typ], { g } = this.bryla(typ); if (typ !== 'autobus') { const kol = wyb([0xffffff, 0xffe9c9, 0xf3a49a, 0xbfe0c4, 0xffffff]); g.children.forEach(m => { m.material = m.material.clone(); m.material.color.multiply(new THREE.Color(kol)); }); }
     this.auta.push({ g, A, s, kier: wDol ? 1 : -1, v: A.v * .8, gl: this.dz.petla(A.dz), tk: 0 });
   }
   uderz(b, x, z, kat, L, W) { const dx = b.x - x, dz = b.z - z, c = Math.cos(kat), s = Math.sin(kat), a = dx * c + dz * s, p = -dx * s + dz * c; return Math.abs(a) < L / 2 + .45 && Math.abs(p) < W / 2 + .24; }
@@ -99,8 +100,8 @@ export class Przeszkody {
     for (let s0 = 0; s0 < dr.n - KR; s0 += KR) {
       const srod = dr.wez(s0 + KR / 2, {}), tr = new THREE.InstancedMesh(g, mat, ile), sk = gK.map(k => new THREE.InstancedMesh(k, this.matK, 26)); let n = 0; const nk = [0, 0, 0];
       const daj = (min, max, poz) => { const s = s0 + Math.random() * KR, q = dr.wez(s, this.q), st = Math.random() < .5 ? -1 : 1, d = min + (max - min) * Math.random() ** 1.8, o = st * (q.hw + d), X = q.x - Math.sin(q.th) * o, Z = q.z + Math.cos(q.th) * o; const r = dr.rzut(X, Z, s, 60); if (Math.abs(r.off) < min + dr.wez(r.s, this.q).hw - .2) return false; for (const a of dr.agrafki) if (Math.abs(a - s) < 160) { const w = dr.rzut(X, Z, 2 * a - s, 40), h = dr.wez(w.s, this.q); if (Math.hypot(h.x - X, h.z - Z) < h.hw + min) return false; } const y = T.wys(X, Z), e = .8, nx = T.wys(X + e, Z) - T.wys(X - e, Z), nz = T.wys(X, Z + e) - T.wys(X, Z - e); p.set(X, y, Z); return poz(Math.hypot(nx, nz) / (2 * e), T.swiatlo(X, Z)); };
-      for (let i = 0; i < ile * 2 && n < ile; i++) daj(1.15, 15, (st, sw) => { if (st > .95 || (st > .6 && Math.random() < .6)) return; const h = los(.28, .72); M.compose(p, Q.setFromEuler(E.set(los(-.15, .15), los(0, 6.3), los(-.15, .15))), S.set(h * los(.9, 1.6), h, h * los(.9, 1.6))); tr.setMatrixAt(n, M); const j = (.45 + .55 * sw[0] / 255) * los(.8, 1.15); tr.setColorAt(n++, K.setRGB(j * los(.9, 1.15), j, j * .85)); });
-      for (let i = 0; i < 90; i++) daj(1.3, 20, (st, sw) => { const v = i % 3; if (nk[v] >= 26 || st > .75) return; const r = Math.random() ** 3 * 1.1 + .1; p.y -= r * .25; M.compose(p, Q.random(), S.setScalar(r)); sk[v].setMatrixAt(nk[v], M); const j = .4 + .6 * sw[0] / 255; sk[v].setColorAt(nk[v]++, K.setRGB(j, j * .985, j * .96)); });
+      for (let i = 0; i < ile * 2 && n < ile; i++) daj(1.15, 15, (st, sw) => { if (st > .95 || (st > .6 && Math.random() < .6)) return; const h = los(.28, .72); M.compose(p, Q.setFromEuler(E.set(los(-.15, .15), los(0, 6.3), los(-.15, .15))), S.set(h * los(.9, 1.6), h, h * los(.9, 1.6))); tr.setMatrixAt(n, M); const j = (.45 + .55 * sw[0] / 255) * los(.8, 1.15); tr.setColorAt(n++, this.tr.las ? K.setRGB(j * los(.50, .68), j * .68, j * .44) : K.setRGB(j * los(.9, 1.15), j, j * .85)); });
+      for (let i = 0; i < 90; i++) daj(1.3, 20, (st, sw) => { const v = i % 3; if (nk[v] >= 26 || st > .75) return; const r = Math.random() ** 3 * 1.1 + .1; p.y -= r * .25; M.compose(p, Q.random(), S.setScalar(r)); sk[v].setMatrixAt(nk[v], M); const j = .4 + .6 * sw[0] / 255; sk[v].setColorAt(nk[v]++, this.tr.las ? K.setRGB(j * .60, j * .60, j * .50) : K.setRGB(j, j * .985, j * .96)); });
       tr.count = n; sk.forEach((m, i) => { m.count = nk[i]; m.castShadow = true; }); for (const m of [tr, ...sk]) { m.receiveShadow = true; m.userData = { s: s0 + KR / 2, c: new THREE.Vector3(srod.x, srod.y, srod.z) }; m.computeBoundingSphere(); m.visible = false; this.scena.add(m); this.kepy.push(m); }
     }
   }
