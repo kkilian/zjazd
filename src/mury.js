@@ -1,0 +1,54 @@
+// Stelvio: kamienne bloki z przerwami dokładnie tam, gdzie stoją (odczytane ze zdjęcia lotniczego), mury oporowe i tablice na agrafkach.
+import * as THREE from 'three';
+const los = a => { const x = Math.sin(a * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+// Pasy ścian wzdłuż drogi, sklejone w kawałki po 240 m, żeby było mało rysowań.
+class Zbior {
+  constructor(T, mat, kolory) { this.T = T; this.dr = T.droga; this.mat = mat; this.kolory = kolory; this.k = new Map(); }
+  kub(s) { const n = Math.floor(s / 240); if (!this.k.has(n)) this.k.set(n, { P: [], N: [], L: [], U: [], C: [], I: [] }); return this.k.get(n); }
+  // przekrój od A do B, obie jako [odległość od hw, wysokość nad drogą] albo funkcje numeru próbki; lista to miejsca wzdłuż drogi
+  pas(lista, st, A, B, jas = 1, min = 0) {
+    const G = this.kub(lista[0]), p = {}, baza = G.P.length / 3, r = []; for (let i = 0; i < lista.length; i++) { const s = lista[i]; this.dr.wez(s, p); const w = [A, B].map(q => typeof q === 'function' ? q(i, p) : q), X = w.map(([o, h, y]) => { const q = st * (p.hw + o); return [p.x - Math.sin(p.th) * q, y ?? p.y + p.bank * st * (p.hw + Math.min(o, .5)) + h, p.z + Math.cos(p.th) * q]; }); r.push(X); const l = this.T.swiatlo(p.x - Math.sin(p.th) * st * p.hw, p.z + Math.cos(p.th) * st * p.hw), g = Math.hypot(X[1][0] - X[0][0], X[1][1] - X[0][1], X[1][2] - X[0][2]);
+      const hn = (X[1][0] - X[0][0]) * -Math.sin(p.th) * st + (X[1][2] - X[0][2]) * Math.cos(p.th) * st, vn = X[1][1] - X[0][1], d = Math.hypot(hn, vn) || 1; for (let q = 0; q < 2; q++) { G.P.push(...X[q]); G.N.push(-Math.sin(p.th) * st * vn / d, -hn / d, Math.cos(p.th) * st * vn / d); G.L.push(l[0], Math.max(l[1], 120)); G.U.push(s * .42, (q ? g : 0) * .42 + (w[0][1] || 0) * .42); G.C.push(jas, jas, jas * .99); } }
+    for (let i = 0; i < lista.length - 1; i++) { const k = baza + i * 2; if (st > 0) G.I.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); else G.I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+  }
+  bok(s, st, przod, o0, o1, h0, h1, jas) { // ścianka na końcu bloku
+    const G = this.kub(s), p = this.dr.wez(s, {}), k = G.P.length / 3, l = this.T.swiatlo(p.x, p.z), z = przod ? 1 : -1; for (const [o, h] of [[o0, h0], [o1, h0], [o0, h1], [o1, h1]]) { const q = st * (p.hw + o); G.P.push(p.x - Math.sin(p.th) * q, p.y + p.bank * st * (p.hw + .5) + h, p.z + Math.cos(p.th) * q); G.N.push(Math.cos(p.th) * z, 0, Math.sin(p.th) * z); G.L.push(l[0], Math.max(l[1], 120)); G.U.push(o * .42, h * .42); G.C.push(jas, jas, jas); }
+    if (st * z > 0) G.I.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); else G.I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+  }
+  gotowe(scena, cien = true) {
+    for (const G of this.k.values()) { const g = new THREE.BufferGeometry(), f = (n, a, i, z) => g.setAttribute(n, new THREE.BufferAttribute(a, i, z)); f('position', new Float32Array(G.P), 3); f('normal', new Float32Array(G.N), 3); f('aL', new Uint8Array(G.L), 2, true); f('uv', new Float32Array(G.U), 2); if (this.kolory) f('color', new Float32Array(G.C), 3); g.setIndex(G.I); g.computeBoundingSphere(); const m = new THREE.Mesh(g, this.mat); m.castShadow = cien; m.receiveShadow = true; m.matrixAutoUpdate = false; scena.add(m); }
+  }
+}
+const co = (a, b, krok) => { const n = Math.max(1, Math.ceil((b - a) / krok)); return Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n); };
+
+export function brzegStelvio(T) { // 0 zbocze, 1 murek, 3 mur oporowy
+  const n = T.droga.n, b = { '-1': new Uint8Array(n), '1': new Uint8Array(n) }; for (const [st, a, c] of T.j.opor) b[st].fill(3, a, c + 1); for (const [st, a, c] of T.j.mury) b[st].fill(1, Math.max(0, Math.floor(a) - 1), Math.ceil(c) + 1); return b;
+}
+
+export function murki(T, scena, matMur, matTeren) {
+  const dr = T.droga, M = new Zbior(T, matMur, true), Z = new Zbior(T, matTeren, false), ost = { '-1': null, '1': null }, ciagi = [];
+  for (const [st, a, b] of T.j.mury) {
+    if (b > dr.n - 3) continue; const j = .9 + .2 * los(a), h = .76 + .07 * los(a + 7), L = co(a, b, 1.3);
+    M.pas(L, st, [.60, h], [.55, -.3], j * .96); M.pas(L, st, [.54, h + .11], [.54, h], j * 1.3); M.pas(L, st, [1.06, h + .11], [.54, h + .11], j * 1.3); M.pas(L, st, [1.06, h], [1.06, h + .11], j * 1.25); M.pas(L, st, [1.08, -.1], [1.02, h], j);
+    for (const [s, p] of [[a, false], [b, true]]) M.bok(s, st, p, .55, 1.06, -.05, h + .11, j * 1.05);
+    const c = ost[st]; if (c && a - c[2] < 1.6) c[2] = b; else ciagi.push(ost[st] = [st, a, b]);
+  }
+  // pod blokami jeden ciągły mur aż do ziemi: to on trzyma drogę nad niższą nitką
+  for (const [st, a, b] of ciagi) { const L = co(a, b, 1.25); const dno = (i, p) => { const o = st * (p.hw + 1.75), y = T.wys(p.x - Math.sin(p.th) * o, p.z + Math.cos(p.th) * o), gora = p.y + p.bank * st * (p.hw + .5), g = Math.max(.5, gora - y + .5); return [1.09 + Math.min(.55, g * .1), 0, gora - g]; }; M.pas(L, st, dno, [1.09, .01], .93); M.pas(L, st, [1.09, .01], [.48, .005], 1.1); }
+  // od strony zbocza: mur trzyma ziemię nad drogą, za nim od razu trawa
+  for (const [st, a, b, H] of T.j.opor) {
+    const L = H.map((_, i) => a + i); if (L.length < 3 || b > dr.n - 3) continue; const hh = i => Math.max(.25, H[i] * Math.min(1, (i + .5) / 3, (H.length - .5 - i) / 3)), g = i => .62 + .13 * hh(i);
+    M.pas(L, st, i => [g(i), hh(i)], [.62, -.3], .95); M.pas(L, st, i => [g(i) + .38, hh(i) + .03], i => [g(i), hh(i)], 1.25);
+    Z.pas(L, st, (i, p) => { const o = st * (p.hw + 3.3); return [3.3, 0, T.wys(p.x - Math.sin(p.th) * o, p.z + Math.cos(p.th) * o) + .03]; }, i => [g(i) + .38, hh(i) + .02]);
+  }
+  M.gotowe(scena); Z.gotowe(scena, false);
+}
+
+export function tablice(T, scena) { // na Stelvio: czarna tablica z białą strzałką i numer, 1 na samej górze
+  const dr = T.droga, rys = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.MeshStandardMaterial({ map: t, roughness: .5 }); };
+  const tyl = new THREE.MeshStandardMaterial({ color: 0x8f9290, roughness: .6, metalness: .3 }), rura = new THREE.CylinderGeometry(.03, .03, 1, 8), str = {};
+  for (const w of [-1, 1]) str[w] = rys(128, 128, x => { x.fillStyle = '#15181d'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#f2f2ee'; x.beginPath(); for (const [u, v] of [[30, 8], [68, 8], [112, 64], [68, 120], [30, 120], [74, 64]]) x.lineTo(w > 0 ? u : 128 - u, v); x.fill(); });
+  dr.agrafki.forEach((a, i) => { if (a > dr.meta) return; const w = Math.sign(dr.wez(a, {}).k), th = dr.wez(a - 15, {}).th, nr = rys(192, 224, x => { x.fillStyle = '#f3f2ec'; x.fillRect(0, 0, 192, 224); x.fillStyle = '#14161a'; x.textAlign = 'center'; x.font = '700 124px "Barlow Condensed", sans-serif'; x.fillText(T.j.numery + i + '°', 100, 112); x.font = '600 42px "Barlow Condensed", sans-serif'; x.fillText('Kehre', 96, 160); x.fillText('tornante', 96, 202); });
+    for (const [s, m, W, H, y] of [[a - 9, str[w], .8, .8, 1.5], [a - 3.5, str[w], .8, .8, 1.5], [a + 2, str[w], .8, .8, 1.5], [a - 14, nr, .62, .72, 1.75]]) { const o = T.j.opor.find(o => o[0] === -w && s >= o[1] && s <= o[2]), h = o ? o[3][Math.floor(s) - o[1]] || 0 : 0, q = dr.punkt(s, -w * (dr.wez(s, {}).hw + (h ? .95 : 1.45)), {}), g = new THREE.Group(), t = new THREE.Mesh(new THREE.BoxGeometry(W, H, .03), [tyl, tyl, tyl, tyl, m, tyl]), z = Math.max(.6, q.py - T.wys(q.px, q.pz) + .3), r = new THREE.Mesh(rura, tyl); const Y = h ? h + .75 : y; t.position.y = Y; r.scale.y = h ? .9 : y + z; r.position.set(0, h ? h + .4 : (y - z) / 2, -.04); g.add(t, r); g.position.set(q.px, q.py, q.pz); g.rotation.y = -th - Math.PI / 2; g.traverse(o => { o.castShadow = true; }); scena.add(g); } });
+}

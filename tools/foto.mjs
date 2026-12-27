@@ -6,6 +6,7 @@ const [w, h] = (process.env.OKNO || '1440x810').split('x').map(Number), b = awai
 try {
   const p = await b.newPage(); p.on('console', m => { if (['error', 'warn'].includes(m.type())) console.log('[' + m.type() + ']', m.text().slice(0, 700)); }); p.on('pageerror', e => console.log('[wyjątek]', String(e.stack || e).slice(0, 700)));
   const t0 = Date.now(); await p.goto(`http://127.0.0.1:${srv.address().port}/?dpr=1${zap ? '&' + zap : ''}`); await p.waitForFunction('window.__gotowe||window.__blad', { timeout: 45000 }); const bl = await p.evaluate('window.__blad'); if (bl) throw new Error(bl); console.log('wczytane w', ((Date.now() - t0) / 1000).toFixed(1), 's'); await new Promise(o => setTimeout(o, 900));
+  if (process.env.BEZ) await p.addStyleTag({ content: '#start{display:none!important}' });
   if (!ss.length) await p.screenshot({ path: `build/${naz}.jpg`, quality: 86, type: 'jpeg' });
   for (const s of ss) { const [m, v = 8] = s.split(':').map(Number); await p.evaluate((m, v) => __gra.ustaw(m, v), m, v); await new Promise(o => setTimeout(o, 1100)); await p.screenshot({ path: `build/${naz}-${m}.jpg`, quality: 86, type: 'jpeg' }); }
   console.log(JSON.stringify(await p.evaluate(() => ({ s: Math.round(__gra.bike.s), v: +(__gra.bike.v * 3.6).toFixed(0), fps: +__gra.pom.fps.toFixed(0), rys: __gra.R.info.render.calls, tr: __gra.R.info.render.triangles, upadki: __gra.upadki, gpu: (() => { const g = __gra.R.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e && g.getParameter(e.UNMASKED_RENDERER_WEBGL); })() }))));

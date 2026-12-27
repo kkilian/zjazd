@@ -1,6 +1,6 @@
-# Zjazd: Stelvio
+# Zjazd: Równica i Stelvio
 
-Gra w przeglądarce: zjazd rowerem szosowym z przełęczy Stelvio, widok z kierownicy, osobny hamulec przedni i tylny.
+Gra w przeglądarce: zjazd rowerem szosowym prawdziwą drogą, widok z kierownicy, osobny hamulec przedni i tylny. Trasę wybiera się na ekranie startowym.
 
 Graj: https://kkilian.github.io/zjazd/
 
@@ -10,12 +10,15 @@ Sterowanie: strzałki w bok pochylają, spacja to hamulec przedni, strzałka w d
 
 - Przebieg drogi: © autorzy OpenStreetMap, licencja ODbL, https://www.openstreetmap.org/copyright
 - Wysokości: Terrain Tiles (Mapzen), AWS Open Data, https://registry.opendata.aws/terrain-tiles/
+- Stelvio, rzeźba: Digital Terrain Model i Digital Surface Model 2,5 m z lidaru, Provincia autonoma di Bolzano – Alto Adige, CC0 1.0, https://geonetwork1.civis.bz.it
+- Stelvio, kolory ziemi, szerokość drogi i murki: ortofoto 2023 co 20 cm, © Provincia autonoma di Bolzano – Alto Adige, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), przerobione: zmniejszone, zdjęta droga i cienie, wyrównana jasność
+- Równica: teren, drzewa i zdjęcia lotnicze z danych GUGiK, https://www.geoportal.gov.pl
 - Tekstury i niebo: Poly Haven, CC0
 - Silnik: three.js, MIT. Czcionka: Barlow Condensed, OFL
 
 ## Budowanie
 
-`npm install && npm run build` składa stronę do `docs/`. Teren i tekstury przygotowują skrypty w `tools/`.
+`npm install && npm run build` składa stronę do `docs/`. Teren i tekstury przygotowują skrypty w `tools/`: całe trasy odtwarzają `tools/rownica.sh` i `tools/stelvio.sh`.
 
 ## Modele
 
@@ -24,6 +27,10 @@ Wszystkie na CC BY 4.0, uproszczone i przeskalowane: [Cow](https://sketchfab.com
 ## Trasy
 
 - Równica, Ustroń (domyślna): las i budynki z OpenStreetMap, punkty pomiaru, porównanie z rekordem, ślad ostatniej jazdy. Wyniki zostają w przeglądarce.
-- Stelvio: `?trasa=stelvio`.
+- Stelvio (`?trasa=stelvio`): górne 4,4 km strony trafojskiej, od 2751 do 2379 m, agrafki od 1 do 14 z 48.
+
+### Dokładność Stelvio
+
+Lidar co pół metra obejmuje w Południowym Tyrolu tylko okolice miejscowości, więc na tej drodze najdokładniejszy otwarty pomiar rzeźby ma oczko 2,5 m (na Równicy 1 m). Oś i szerokość asfaltu pochodzą ze zdjęcia co 20 cm. Do mety stoi 911 bloków murka: większość odczytana ze zdjęcia pojedynczo, reszta, tam gdzie cień był za słaby, dostawiona w tym samym rytmie. Mury oporowe od strony zbocza stoją według OpenStreetMap i tam, gdzie zbocze jest prawie pionowe. Poza granicą prowincji (na zachód i południe od przełęczy) rzeźba pochodzi z Terrain Tiles.
 
 Model jelenia: [Deer](https://sketchfab.com/3d-models/01f33919650c421e91666908db8c421e), aeonfitzgerald, CC BY 4.0, zmniejszony i obrócony.

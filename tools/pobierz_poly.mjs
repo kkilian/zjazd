@@ -1,7 +1,7 @@
 // Poly Haven (CC0): tekstury, niebo i modele skał. Pomija to, co już jest na dysku.
 import fs from 'fs'; import path from 'path';
 const D = process.env.HOME + '/zjazd/dane/poly/', H = { headers: { 'User-Agent': 'asset-fetch/1.0' } };
-const TEX = { aerial_grass_rock: '2k', rock_face_03: '2k', rock_boulder_dry: '2k', rocks_ground_05: '1k', rocky_trail: '1k', asphalt_01: '2k', stone_wall_04: '1k' };
+const TEX = { aerial_grass_rock: '2k', rock_face_03: '2k', rock_boulder_dry: '2k', rocks_ground_05: '1k', rocky_trail: '1k', asphalt_01: '2k', castle_wall_slates: '1k' };
 const MOD = ['rock_face_01', 'rock_face_02', 'namaqualand_cliff_01', 'namaqualand_boulder_05', 'boulder_01', 'rock_moss_set_01', 'grass_medium_01'];
 const zad = [];
 const api = async id => (await fetch('https://api.polyhaven.com/files/' + id, H)).json();
