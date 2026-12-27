@@ -29,7 +29,7 @@ export function maluj(j, w, h, spec) {
     falda(1, .9, [-19, 36], [-14, 38, -10, 35.5]); falda(1, .9, [19, 35], [14, 37.4, 10, 35]); falda(.8, .8, [-20, 41], [-14, 43, -9, 40]); falda(.8, .8, [20, 41], [15, 42.6, 9, 39.6]); falda(.9, 1, [-19, 12], [-14, 17, -13, 23]); falda(.9, 1, [19, 12], [14, 17, 13, 23]);
     // spodenki
     const dol = t ? 56.4 : 55.2; pr(spod, -L, dol, s, wy); x.save(); x.globalAlpha = .55; pr('#000', -L, dol - .35, s, .5); x.restore(); if (spec.akcent) pr(spec.akcent, -L, dol + .1, s, .42); if (t) { x.save(); x.globalAlpha = .35; lin('#000', .5, [0, dol + 2], [0, 70]); for (const z of [-1, 1]) lin('#fff', .07, [z * 9.5, dol], [z * 8, 63, z * 3, 69]); x.restore(); }
-    if (logo && t) { znak(logo.plecy, '#16181e', 0, 19.5, 30); znak(logo.plecy, '#e4e2da', 0, 61.0, 13); } if (logo && !t) znak(logo.plecy, '#16181e', 0, 24, 25);
+    if (logo && t) { const kolo = document.createElement('canvas'); kolo.width = kolo.height = 130; kolo.getContext('2d').drawImage(logo.plecy, 0, 0); znak(kolo, B, 0, 25.5, 14.5); znak(logo.rower, B, 0, 38, 42); /* duży znak: ma być czytelny z kamery zza pleców */ znak(logo.plecy, '#e4e2da', 0, 61.0, 13); } if (logo && !t) znak(logo.plecy, '#16181e', 0, 24, 25);
     if (!logo && t) { nr(-7.2, 49.4, 10.5); nr(7.2, 49.4, 10.5); }
     x.restore(); x.save(); x.globalAlpha = .3; lin('#000', .5, [-7.4, .9], [0, t ? .3 : 6.2, 7.4, .9]); x.restore();
   };

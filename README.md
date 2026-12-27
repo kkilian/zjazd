@@ -16,6 +16,7 @@ Sterowanie: strzałki w bok pochylają, spacja to hamulec przedni, strzałka w d
 - Równica: teren, drzewa i zdjęcia lotnicze z danych GUGiK, https://www.geoportal.gov.pl
 - Tekstury i niebo: Poly Haven, CC0
 - Kibice: postacie i animacje z [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, MIT, przerobione (uproszczone, wspólny atlas); treść licencji w `docs/m/kibice-LICENCJA.txt`
+- Sylwetka kolarza: MakeHuman, CC0 1.0; rower, kask i strój własne
 - Silnik: three.js, MIT. Czcionka: Barlow Condensed, OFL
 
 ## Budowanie
@@ -30,7 +31,7 @@ Wszystkie na CC BY 4.0, uproszczone i przeskalowane: [Cow](https://sketchfab.com
 
 - Równica, Ustroń (domyślna): las i budynki z OpenStreetMap, punkty pomiaru, porównanie z rekordem, ślad ostatniej jazdy. Wyniki zostają w przeglądarce.
 - Stelvio (`?trasa=stelvio`): górne 4,4 km strony trafojskiej, od 2751 do 2379 m, agrafki od 1 do 14 z 48.
-- Ucieczka (`?trasa=ucieczka`, w budowie): wyścig sześciu kolarzy z goniącym peletonem. Kilometr podjazdu na Stelvio od strony Bormio, premia górska na przełęczy i ten sam zjazd. Trzy typy kolarza do wyboru, pasek nóg.
+- Ucieczka (`?trasa=ucieczka`): wyścig sześciu kolarzy z goniącym peletonem. Kilometr podjazdu na Stelvio od strony Bormio, premia górska na przełęczy i ten sam zjazd. Trzy typy kolarza do wyboru, pasek nóg.
 
 ### Dokładność Stelvio
 

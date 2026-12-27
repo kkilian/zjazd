@@ -9,10 +9,10 @@ const Ro = (o, k) => { const c = cos(k), s = sin(k), t = 1 - c, [x, y, z] = o; r
 const rama = (o, b) => { o = jd(o); b = jd(dod(b, o, -il(b, o))); return [...o, ...b, ...we(o, b)]; };
 // Postawy: biodra y z · pochylenie miednicy, brzucha, klatki, karku, głowy względem siedzenia na klamkach (stopnie) · łokieć w bok, w dół, w tył · kolana w bok · barki do przodu
 export const POSTAWY = {
-  siedzi:   [1.070, .168,   0,   0,   0,   0,   0, .75, -.66, .10, -.02, 0],
-  dolny:    [1.066, .179,   9,  13,  15,   5,  -2, .70, -.66, .16, -.02, 2],
+  siedzi:   [1.070, .168,   2,   3,   3,  -3,  -7, .75, -.66, .10, -.02, 0],
+  dolny:    [1.066, .179,  10,  15,  17,   3,  -7, .70, -.66, .16, -.02, 2],
   schowany: [1.058, .206,  21,  28,  29,  10,  -4, .34, -.90, .20, -.10, 5],
-  stojka:   [1.118, -.055, -3,  -6,  -8,  -1,   2, .84, -.50, .22, -.03, 0],
+  stojka:   [1.118, -.055, -1,  -3,  -4,  -4,  -5, .84, -.50, .22, -.03, 0],
   luz:      [1.070, .174,  -4,  -7, -11, -11,  -5, .62, -.75, .10,  .10, -3],
   triumf:   [1.070, .176, -16, -28, -40, -30, -10, .60, -.30, .60,  .06, -8],
 };
@@ -36,11 +36,12 @@ export class Szkielet {
     const fala = sin(aP - .35), kol = p.kol ?? 1, H = [(p.bok || 0) * .5 - (.004 + .020 * st) * fala * kol, q[0] + .010 * st * cos(2 * aP) * kol, q[1]], Am = mm(Ry((.016 + .05 * st) * fala * kol), mm(Rz((-.018 - .035 * st) * fala * kol - (p.zg || 0) * .03), Rx(-q[2] * ST)));
     let oM = dod(H, mv(Am, od(o0[nr.miednica], this.bio0))); const dz = (n, A, r, Ar, or) => dod(or, mv(Ar, od(o0[nr[n]], o0[nr[r]]))), od_ = p.oddech || 0, zg = p.zg || 0;
     const Ab = mm(Rz(-zg * .045), Rx(-(q[3] + od_ * .6) * ST)), Ak = mm(Ry(-(.012 + .035 * st) * fala * kol - zg * .05), mm(Rz(-zg * .07 + (p.garb || 0) * fala), Rx(-(q[4] - od_) * ST)));
-    let oB = dz('brzuch', Ab, 'miednica', Am, oM), oK = dz('klatka', Ak, 'brzuch', Ab, oB), ox = null; const g = p.glowa || [0, 0, 0], Asz = mm(Ry(g[0] * .45), mm(Rz(g[2] * .5), Rx(-(q[5] + g[1] * .45) * ST))), Agl = mm(Ry(g[0]), mm(Rz(g[2]), Rx(-(q[6] + g[1]) * ST)));
+    let oB = dz('brzuch', Ab, 'miednica', Am, oM), oK = dz('klatka', Ak, 'brzuch', Ab, oB); const g = p.glowa || [0, 0, 0], Asz = mm(Ry(g[0] * .45), mm(Rz(g[2] * .5), Rx(-(q[5] + g[1] * .45) * ST))), Agl = mm(Ry(g[0]), mm(Rz(g[2]), Rx(-(q[6] + g[1]) * ST)));
     const barki = {}; for (const s of 'LP') { const Ao = mm(Ak, Ry(B[s].x * (q[11] + od_ * .5) * ST)), oO = dz('obojczyk' + s, Ao, 'klatka', Ak, oK); barki[s] = { Ao, oO, S: dod(oO, mv(Ao, od(o0[nr['ramie' + s]], o0[nr['obojczyk' + s]]))) }; }
-    if (si) { // z siodła oko gry siedzi za plecami prawdziwego kolarza, więc cały tułów cofa się pod oko; ręce i nogi zostają na klamkach i pedałach
-      const m = mix(barki.L.S, barki.P.S, .5), c = p.oko || [0, 1.225, .035]; ox = [(c[0] - m[0] * .4) * si, (c[1] - m[1]) * si, (c[2] - m[2]) * si]; oM = dod(oM, ox); oB = dod(oB, ox); oK = dod(oK, ox); for (const s of 'LP') { barki[s].oO = dod(barki[s].oO, ox); barki[s].S = dod(barki[s].S, ox); } }
-    K('miednica', Am, oM); K('brzuch', Ab, oB); K('klatka', Ak, oK); const oS = dz('szyja', Asz, 'klatka', Ak, oK); K('szyja', Asz, oS); K('glowa', Agl, dz('glowa', Agl, 'szyja', Asz, oS)); this.okoS = dod(oS, mv(Agl, od([0, 1.515, -.46], o0[nr.szyja])));
+    let As_ = Asz, Ag_ = Agl, Ak_ = Ak; const no = (p.nogi || [0, 0, 0]).map(v => v * si);
+    if (si) { // z siodła barki stoją pod okiem i obracają się ze wzrokiem, żeby skraj rękawa nigdy nie wszedł w kadr; biodra i brzuch zostają na siodle, za kadrem
+      const m = mix(barki.L.S, barki.P.S, .5), c = mix(m, p.oko, si), Y = Ry(-(p.wzrok || 0) * si), prz = v => dod(c, mv(Y, od(v, m))); oK = prz(oK); Ak_ = mm(Y, Ak); As_ = mm(Y, Asz); Ag_ = mm(Y, Agl); for (const s of 'LP') { barki[s].oO = prz(barki[s].oO); barki[s].S = prz(barki[s].S); barki[s].Ao = mm(Y, barki[s].Ao); } const bi_ = p.biodra || [0, 0, 0]; oM = dod(oM, bi_, si); oB = dod(oB, bi_, si); }
+    K('miednica', Am, oM); K('brzuch', Ab, oB); K('klatka', Ak_, oK); const oS = dz('szyja', As_, 'klatka', Ak_, oK); K('szyja', As_, oS); K('glowa', Ag_, dz('glowa', Ag_, 'szyja', As_, oS)); this.okoS = dod(oS, mv(Ag_, od([0, 1.515, -.46], o0[nr.szyja])));
     for (const s of 'LP') {
       // ręka
       const { x, r1, r2, u1, u2, dl } = B[s], { Ao, oO, S: Sb } = barki[s]; K('obojczyk' + s, Ao, oO); let W = [0, 0, 0], o = [0, 0, 0], bo = [0, 0, 0], w1 = 0, w2 = 0, p1 = 0, p2 = 0;
@@ -52,8 +53,8 @@ export class Szkielet {
       K('dlon' + s, Ad, W); const hm = p.ham ? p.ham[x > 0 ? 1 : 0] : 0; for (const [a, b, k1, k2] of [['wsk1', 'wsk2', w1 + hm * 10, w2 + hm * 16], ['pal1', 'pal2', p1, p2]]) { const i1 = nr[a + s], i2 = nr[b + s], Aa = mm(Ad, Ro(this.F0[i1].slice(3, 6), -x * k1 * ST)), oa = dod(W, mv(Ad, od(o0[i1], o0[nr['dlon' + s]]))), Ac = mm(Aa, Ro(this.F0[i2].slice(3, 6), -x * k2 * ST)); K(a + s, Aa, oa); K(b + s, Ac, dod(oa, mv(Aa, od(o0[i2], o0[i1])))); }
       // noga: stopa pochyla się z kątem korby, kolano wynika z długości uda i podudzia
       const a = p.f + (x > 0 ? 4.712389 : 1.570796), pal = (19 - 11 * cos(a - 1.4) + 5 * st * sin(a) + (p.pieta || 0)) * ST, As = mm(S, Rx(-(pal - .0997))), pe = mv(S, dod(BB, [x * .127, KOR * cos(a), -KOR * sin(a)])), Wk = dod(pe, mv(As, [-x * .009, .108, .118])); K('stopa' + s, As, Wk); { const e0 = [x * .0705, BB[1], BB[2] - x * KOR]; R('pedal' + s, As, mv(S, dod(BB, [x * .0705, KOR * cos(a), -KOR * sin(a)])), e0); }
-      let Hb = dod(oM, mv(Am, od(o0[nr['udo' + s]], o0[nr.miednica]))); if (si) Hb = dod(dod(Hb, ox, -1), p.nogi || [0, .05, -.15], si); d = od(Wk, Hb); if (si && p.nogi) { /* z siodła podudzia tylko się skracają na ekranie, stopy są poza kadrem */ } l = hypot(...d); const sn = max(1, l / ((u1 + u2) * .992)), b1 = u1 * sn, b2 = u2 * sn; d = jd(d); const en = (b1 * b1 - b2 * b2 + l * l) / (2 * l), hn = sqrt(max(0, b1 * b1 - en * en)), bk = [x * q[10] - zg * .10 * (x * zg > 0 ? 1.6 : .3), .4, -1], pn = jd(dod(bk, d, -il(bk, d))), Kn = dod(dod(Hb, d, en), pn, hn); let zk = we(pn, d); if (zk[0] < 0) zk = zk.map(v => -v);
-      K('udo' + s, mm(rama(od(Kn, Hb), zk), this.F0t[nr['udo' + s]]), Hb); K('podudzie' + s, mm(rama(od(Wk, Kn), zk), this.F0t[nr['podudzie' + s]]), Kn); if (p.diag) (p.diag[s] = { kolano: Kn, biodro: Hb, lokiec: E, bark: Sb, nadg: W, sn, sk, zgK: 180 - Math.acos(max(-1, min(1, il(jd(od(Hb, Kn)), jd(od(Wk, Kn)))))) / ST, zgL: 180 - Math.acos(max(-1, min(1, il(jd(od(Sb, E)), jd(od(W, E)))))) / ST });
+      const Hb = dod(oM, mv(Am, od(o0[nr['udo' + s]], o0[nr.miednica]))); d = od(Wk, Hb); l = hypot(...d); const sn = max(1, l / ((u1 + u2) * .992)), b1 = u1 * sn, b2 = u2 * sn; d = jd(d); const en = (b1 * b1 - b2 * b2 + l * l) / (2 * l), hn = sqrt(max(0, b1 * b1 - en * en)), bk = [x * q[10] - zg * .10 * (x * zg > 0 ? 1.6 : .3), .4, -1], pn = jd(dod(bk, d, -il(bk, d))), Kn = dod(dod(dod(Hb, d, en), pn, hn), no); let zk = we(pn, d); if (zk[0] < 0) zk = zk.map(v => -v);
+      const noga = (n, A, C, u) => K(n + s, mm(rama(od(C, A), zk).map((v, i) => i < 3 && si ? v * hypot(...od(C, A)) / u : v), this.F0t[nr[n + s]]), A); noga('udo', Hb, Kn, u1); noga('podudzie', Kn, Wk, u2); // z siodła kolana są bliżej kierownicy, więc uda się wydłużają if (p.diag) (p.diag[s] = { kolano: Kn, biodro: Hb, lokiec: E, bark: Sb, nadg: W, sn, sk, zgK: 180 - Math.acos(max(-1, min(1, il(jd(od(Hb, Kn)), jd(od(Wk, Kn)))))) / ST, zgL: 180 - Math.acos(max(-1, min(1, il(jd(od(Sb, E)), jd(od(W, E)))))) / ST });
     }
     return out;
   }

@@ -43,22 +43,22 @@ export class Krok {
   klatka(dt, v, spadek, s = {}) {
     if (!(dt > 0)) dt = 0; this.t += dt; const fi = s.fi || 0, d = (n, cel, t) => this[n] += (cel - this[n]) * (1 - Math.exp(-dt * t)), slaby = s.slaby || s.bomba > 0, hamP = +s.przod || 0, hamT = +s.tyl || 0;
     // korba: kąt z fizyki prowadzi przyrostami, bez niego kadencja wynika z prędkości; bez pedałowania korby poziomo, w zakręcie zewnętrzna noga w dół
-    let kr, dk = 0; if (typeof s.korba === 'number') { dk = s.korba - (this.kb ?? s.korba); this.kb = s.korba; if (dk < 0 || dk > 2) dk = 0; kr = dk > 1e-5; } else { kr = s.pedal ?? (v > .4 && (spadek > -.012 || v < 6 || s.atak && v < 13) && abs(fi) < .3 && hamP + hamT < .1); if (kr) dk = dt * 6.283 * clamp(v / 3.5 * (slaby ? .8 : 1), .75, 1.75); }
+    let kr, dk = 0; if (typeof s.korba === 'number') { dk = s.korba - (this.kb ?? s.korba); this.kb = s.korba; if (dk < 0 || dk > 2) dk = 0; kr = dk > dt * 2.5; } else { kr = s.pedal ?? (v > .4 && (spadek > -.012 || v < 6 || s.atak && v < 13) && abs(fi) < .3 && hamP + hamT < .1); if (kr) dk = dt * 6.283 * clamp(v / 3.5 * (slaby ? .8 : 1), .75, 1.75); }
     if (dt) d('kr', kr ? 1 : 0, kr ? 9 : 5);
     if (kr) this.f += dk; else if (dt) { const cel = abs(fi) > .22 && v > 3 ? (fi > 0 ? PI / 2 : -PI / 2) : 0, okr = cel ? 2 * PI : PI, r = this.f - cel, e = r - Math.round(r / okr) * okr; this.f -= e * (1 - Math.exp(-dt * 4.5)); }
     this.k = (this.k + v / .34 * dt) % 6.2832; if (abs(this.f) > 628.3185) this.f -= 628.3185 * Math.sign(this.f);
     const zryw = s.stoi === undefined && kr && spadek > .035 && !slaby && sin(this.t * .34 + this.z * 20) > .72; // na stromym co jakiś czas każdy na chwilę wstaje
-    d('sto', !kr && !(s.stoi > .5) ? 0 : s.stoi ?? (s.atak && spadek > -.02 ? 1 : zryw ? .85 : 0), 4.2); d('tuck', s.tuck || (s.atak && !kr && v > 14 ? .8 : 0), 5); d('luz', s.luz || 0, 2.2); d('wiwat', s.wiwat || 0, 3);
+    d('sto', !kr && !(s.stoi > .5) ? 0 : s.stoi ?? (s.atak && spadek > -.02 ? 1 : zryw ? .85 : 0), 4.2); d('tuck', clamp(s.tuck || 0, 0, 1) || (s.atak && !kr && v > 14 ? .8 : 0), 5); d('luz', clamp(s.relaks || 0, 0, 1), 2.2); d('wiwat', clamp(s.wiwat || 0, 0, 1), 3);
     if (dt) { const szybko = v > (this.zjazd ? 7 : 9) && spadek < -.012 || hamP + hamT > .12 && v > 6.5; this.zjazd = szybko; const p = this.dolny; d('dolny', szybko ? 1 : 0, 4); this.zm = 4 * this.dolny * (1 - this.dolny); }
     d('hp', hamP, 14); d('ht', hamT, 14); d('zg', clamp(fi * 2.2, -1, 1), 6); d('ster', s.sterKier ?? clamp(9.81 * Math.tan(fi) / max(v * v, 9) * .9, -.42, .42) * .16 + (s.ster || 0) * .035, 12);
-    const wysilek = clamp(max((s.moc || (s.atak ? 420 : kr && spadek > .02 ? 260 : 120)) / 520, s.glebia || 0, slaby ? .9 : 0, v < .3 && s.luz ? .9 : 0), .15, 1); d('wys', wysilek, .6); this.odd += dt * (1.6 + 3.4 * this.wys);
+    const wysilek = clamp(max((s.moc || (s.atak ? 420 : kr && spadek > .02 ? 260 : 120)) / 520, s.glebia || 0, slaby ? .9 : 0, v < .3 && s.relaks ? .9 : 0), .15, 1); d('wys', wysilek, .6); this.odd += dt * (1.6 + 3.4 * this.wys);
     d('garb', slaby ? .055 : (s.glebia || 0) * .05 + this.sto * .02, 2);
     // głowa patrzy w zakręt i trzyma poziom; na całość pracuje, w kryzysie opada
     const g = this.glowa, a = 1 - Math.exp(-dt * 5); g[0] += (-fi * .95 - g[0]) * a; g[1] += ((slaby ? 13 + 5 * sin(this.t * .9) : (s.glebia || 0) * 12) + this.sto * 3 - g[1]) * a; g[2] += (fi * .55 - g[2]) * a;
     this.przech = (.004 + .110 * this.sto) * sin(this.f + 4.712389 - .25) * (.25 + .75 * this.kr) * (this.sto > .03 ? 1 : 0); this.slaby = slaby; return this;
   }
   get w() { return this.przech; }
-  get st() { return this.sto > .02 ? this.sto : -this.dolny - this.tuck; } // jedna liczba dla peletonu: 1 stoi, 0 siedzi, -1 dolny chwyt, -2 schowany
+  get st() { return this.sto - (1 - this.sto) * min(2, this.dolny + this.tuck); } // jedna liczba dla peletonu: 1 stoi, 0 siedzi, -1 dolny chwyt, -2 schowany
   // liczby dla szkieletu
   poza(siodlo = 0) {
     const m = (a, b, t) => a.map((x, i) => lerp(x, b[i], t)); let q = m(POSTAWY.siedzi, POSTAWY.dolny, this.dolny); q = m(q, POSTAWY.schowany, this.tuck); q = m(q, POSTAWY.stojka, this.sto); q = m(q, POSTAWY.luz, this.luz); q = m(q, POSTAWY.triumf, this.wiwat); if (this.slaby) q[4] += 2;
@@ -67,33 +67,42 @@ export class Krok {
   }
 }
 
-// Z siodła oko gry siedzi wyżej i dalej niż prawdziwa głowa: barki i nogi podchodzą pod nie, żeby było widać własne ręce i kolana.
-const OKO = { barki: [0, 1.235, .045], nogi: [0, .085, -.190], nogiSt: [0, .03, -.07] };
-const pomoc = new THREE.Vector3();
+// Z siodła oko gry siedzi za plecami prawdziwego kolarza. Barki podchodzą pod oko i patrzą razem z nim, nogi trochę do przodu, żeby było widać kolana.
+export const OKO = { dol: .165, tyl: .105, biodra: [-.10, .10], nogi: [0, .030, -.060], nogiSt: [0, .02, -.04] }; const CIECIE = .9, pomoc = new THREE.Vector3(), okoW = new THREE.Vector3(), odw = new THREE.Matrix4();
 // stroj: kolor koszulki rywala, bez niego Traguardo; lekki: uproszczony; numer startowy i drugi kolor dla rywali
 export function zrobKolarza(rodzic, stroj = null, { lekki = false, numer = 0, drugi = null, rozmiar = 0 } = {}) {
   const gracz = stroj === null, telefon = matchMedia('(pointer: coarse)').matches, bok = rozmiar || (gracz ? telefon ? 1024 : 2048 : telefon ? 512 : 1024), spec = gracz ? { ...TRAGUARDO, logo: W } : strojRywala(stroj, drugi, numer);
-  const map = kanwa(maluj(W.j, bok, bok, spec)), m = material(map), sk = new Kosci(W.sz.ile), g = new THREE.Group(), kr = new Krok(gracz ? 0 : Math.random()), pelny = W.siatki[lekki ? 1 : 0], gr = pelny.userData.gr * 3; rodzic.add(g); if (gracz) kr.f = 0;
-  const siatki = gracz ? [siatka(wycinek(pelny, 0, gr), m, sk), siatka(wycinek(pelny, gr, pelny.index.count - gr), m, sk)] : [siatka(pelny, m, sk)]; g.add(...siatki);
-  let za = true, odl = 0; if (lekki) siatki[0].onBeforeRender = (r, sc, kam) => { odl = pomoc.setFromMatrixPosition(g.matrixWorld).distanceTo(kam.position); };
-  const oko = { p: 0, x: 0, y: 0, z: 0, pochyl: 0, fov: 80 }, kier = W.sz.nr.kier * 16;
+  const map = kanwa(maluj(W.j, bok, bok, spec)), m = material(map), sk = new Kosci(W.sz.ile), g = new THREE.Group(), kr = new Krok(gracz ? 0 : Math.random()), pelny = W.siatki[lekki ? 1 : 0], [nR, nK, nT] = pelny.userData.cz.map(x => x * 3); rodzic.add(g); if (gracz) kr.f = 0;
+  const siatki = (gracz ? [wycinek(pelny, 0, nR + nK), wycinek(pelny, nR + nK, nT)] : [pelny]).map(G => siatka(G, m, sk)); g.add(...siatki);
+  let odl = 0; if (!gracz) siatki[0].onBeforeRender = (r, sc, kam) => { odl = pomoc.setFromMatrixPosition(g.matrixWorld).distanceTo(kam.position); };
+  const oko = { p: 0, x: 0, y: 0, z: 0, pochyl: 0 }, kier = W.sz.nr.kier * 16, gdzie = { z: 9, oko: [0, 1.36, -.02], wzrok: 0, gleba: false }; let zewn = false; // z: ile metrów od siodła jest kamera
+  const przelicz = () => {
+    const p = kr.poza(gracz && !gdzie.z ? 1 : 0);
+    if (gracz) { siatki[1].material = gdzie.z ? m : PUSTY; siatki[0].geometry.setDrawRange(0, gdzie.gleba ? nR : nR + nK); }
+    if (p.siodlo) { const e = gdzie.oko, w = gdzie.wzrok, st = kr.sto; p.wzrok = w; p.oko = [e[0] - sin(w) * OKO.tyl, e[1] - OKO.dol, e[2] + cos(w) * OKO.tyl]; p.nogi = OKO.nogi.map((x, i) => lerp(x, OKO.nogiSt[i], st) * (1 - .8 * kr.tuck) * (1 - .6 * abs(kr.zg))); p.nogi[1] += .085 * oko.p * (1 - .5 * st) - .17 * kr.tuck; p.nogi[2] -= .09 * oko.p * (1 - .5 * st); p.biodra = [0, OKO.biodra[0], OKO.biodra[1] + .05 * oko.p + .20 * st]; }
+    W.sz.licz(p, sk.poza); sk.wyslij(); const l = rodzic.userData.licznik; if (l && gracz) l.matrix.fromArray(sk.poza, kier);
+  };
   return { g, krok: kr, oko, material: m, siatki, szkielet: sk,
-    zMna(t) { za = t; if (siatki[1]) siatki[1].material = t ? m : PUSTY; },
+    zMna(t) { if (!zewn && gdzie.z !== (t ? 9 : 0)) { gdzie.z = t ? 9 : 0; przelicz(); } }, // dla podglądów: cały kolarz albo widok z siodła
+    // kam: gotowa kamera; siodlo i wzrok: gdzie stałaby i jak patrzyła z siodła. Ostatni metr dolotu jest cięciem, jak w filmie:
+    // bliżej niż CIECIE kamera staje od razu w siodle, więc nigdy nie przelatuje przez głowę ani nie pokazuje ciała bez tułowia.
+    widok(kam, siodlo, wzrok, gleba = false) {
+      zewn = true; gdzie.z = kam.position.distanceTo(siodlo); if (gleba || gdzie.z < CIECIE) gdzie.z = 0; gdzie.gleba = !!gleba; if (!gdzie.z && !gleba) { kam.position.copy(siodlo); kam.quaternion.copy(wzrok); }
+      rodzic.updateMatrixWorld(); odw.copy(g.matrixWorld).invert(); gdzie.oko = okoW.copy(siodlo).applyMatrix4(odw).toArray(); pomoc.set(0, 0, -1).applyQuaternion(kam.quaternion).transformDirection(odw); gdzie.wzrok = clamp(Math.atan2(pomoc.x, -pomoc.z), -1.2, 1.2); przelicz();
+    },
     klatka(dt, s, pod = false) {
-      const sp = s.spadek ?? s.p?.spadek ?? 0; kr.klatka(dt, s.v || 0, sp, s); if (!g.visible) return; if (lekki) { const G = W.siatki[odl > 42 ? 2 : 1]; if (siatki[0].geometry !== G) siatki[0].geometry = G; }
-      const p = kr.poza(gracz && !za ? 1 : 0); if (p.siodlo) { const w = kr.przech, st = kr.sto; p.oko = [OKO.barki[0] - w * .25, OKO.barki[1] + .05 * st - .09 * kr.tuck, OKO.barki[2] - .09 * st - .06 * kr.tuck]; p.nogi = OKO.nogi.map((x, i) => lerp(x, OKO.nogiSt[i], st)); p.nogi[2] -= .02 * oko.p; }
-      W.sz.licz(p, sk.poza); sk.wyslij(); const l = rodzic.userData.licznik; if (l && gracz) l.matrix.fromArray(sk.poza, kier);
+      kr.klatka(dt, s.v || 0, s.spadek ?? s.p?.spadek ?? 0, s); if (!g.visible) return; if (!gracz) { const G = W.siatki[odl > 42 ? 2 : lekki || odl > 14 ? 1 : 0]; if (siatki[0].geometry !== G) siatki[0].geometry = G; } if (!zewn) przelicz();
       // na podjeździe oko siada wyżej i patrzy trochę w dół, żeby było widać kolana; w stójce kołysze się przeciwnie do ramy
-      oko.p += ((pod ? 1 : 0) - oko.p) * (1 - Math.exp(-dt * 1.8)); const e = oko.p, w = kr.przech; oko.x = -w * .22; oko.y = .09 * e + .05 * kr.sto; oko.z = -.12 * e + .08 * kr.sto; oko.pochyl = -.19 * e;
+      oko.p += ((pod ? 1 : 0) - oko.p) * (1 - Math.exp(-dt * 1.8)); const e = oko.p, w = kr.przech; oko.x = -w * .22; oko.y = .09 * e + .05 * kr.sto; oko.z = -.12 * e + .08 * kr.sto; oko.pochyl = -.215 * e;
     } };
 }
 
 // --- to, co main.js zna jako rower z siodła: grupa w świecie, licznik i kilka uchwytów, które dziś liczy szkielet ---
 export function budujRower(scena) {
   const g = new THREE.Group(), st = new THREE.Group(), O = () => new THREE.Object3D(); g.rotation.order = 'YXZ'; scena.add(g); const klamki = [O(), O()], kolo = O();
-  const c = document.createElement('canvas'); c.width = 240; c.height = 336; const x = c.getContext('2d'), tx = kanwa(c), l = new THREE.Group(); l.matrixAutoUpdate = false; const ek = new THREE.Mesh(new THREE.PlaneGeometry(.0445, .0665), new THREE.MeshBasicMaterial({ map: tx, toneMapped: false })); tx.flipY = true; ek.position.set(0, .9716, -.5760); ek.rotation.x = -PI / 2 + .30; ek.name = 'licznik'; l.add(ek); g.add(l); g.userData.licznik = l;
+  const c = document.createElement('canvas'); c.width = 240; c.height = 384; const x = c.getContext('2d'), tx = kanwa(c), l = new THREE.Group(); l.matrixAutoUpdate = false; const ek = new THREE.Mesh(new THREE.PlaneGeometry(.0530, .0850), new THREE.MeshBasicMaterial({ map: tx, toneMapped: false })); tx.flipY = true; ek.position.set(0, .9727 + .0010, -.5797); ek.rotation.x = -PI / 2 + .34; ek.name = 'licznik'; l.add(ek); g.add(l); g.userData.licznik = l;
   let ost = 0; const cz = (r, t, a, b) => { x.font = `${r > 60 ? 700 : 600} ${r}px "Barlow Condensed", sans-serif`; x.fillText(t, a, b); };
-  return { g, st, klamki, kolo, dlonie: { zegnij() {} }, zOczu() {}, lic: { rysuj(t, r, S) { if (t - ost < .2) return; ost = t; x.fillStyle = '#dfe5dc'; x.fillRect(0, 0, 240, 336); x.fillStyle = '#10140f'; x.textAlign = 'center'; cz(156, Math.round(r.v * 3.6), 120, 138); cz(30, 'km/h', 120, 172); x.fillRect(16, 190, 208, 2); cz(66, (r.spadek * 100).toFixed(0) + '%', 62, 258); cz(66, Math.round(r.y / S), 172, 258); cz(27, 'spadek', 62, 294); cz(27, 'm n.p.m.', 172, 294); tx.needsUpdate = true; } } };
+  return { g, st, klamki, kolo, dlonie: { zegnij() {} }, zOczu() {}, lic: { rysuj(t, r, S) { if (t - ost < .2) return; ost = t; x.fillStyle = '#dfe5dc'; x.fillRect(0, 0, 240, 384); x.fillStyle = '#10140f'; x.textAlign = 'center'; cz(204, Math.round(r.v * 3.6), 120, 168); cz(34, 'km/h', 120, 204); x.fillRect(14, 218, 212, 3); cz(88, (r.spadek * 100).toFixed(0).replace('-', '\u2212') + '%', 120, 296); cz(62, Math.round(r.y / S) + ' m', 120, 362); tx.needsUpdate = true; } } };
 }
 
 // --- peleton: te same pozy zapisane w obrazie (32 kąty korby, 4 postawy), instancje czytają je w shaderze ---
