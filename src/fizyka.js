@@ -26,7 +26,7 @@ export class Droga {
 export class Rower {
   constructor(droga) { this.dr = droga; this.p = {}; this.reset(4); }
   reset(s, off = 1.4) {
-    const p = this.dr.punkt(s, off, this.p); Object.assign(this, { x: p.px, y: p.py, z: p.pz, th: p.th, s, off, v: 2, fi: 0, dfi: 0, przod: 0, tyl: 0, tuck: 0, nogi: 1, puls: 96, poslizg: 0, uniesienie: 0, trzesie: 0, korba: 0, moc: 0, upadek: null, spadek: p.spadek, blokTyl: false, granP: .7, granT: .9, oslona: 0, ax: 0, otarcie: 0 });
+    const p = this.dr.punkt(s, off, this.p); Object.assign(this, { x: p.px, y: p.py, z: p.pz, th: p.th, s, off, v: 2, fi: 0, dfi: 0, przod: 0, tyl: 0, tuck: 0, nogi: 1, puls: 96, poslizg: 0, uniesienie: 0, trzesie: 0, korba: 0, moc: 0, upadek: null, spadek: p.spadek, blokTyl: false, granP: .7, granT: .9, oslona: 0, ster: 0, ax: 0, otarcie: 0 });
   }
   // we: { skret -1..1, przod 0..1, tyl 0..1, pedal 0..1, tuck bool }
   krok(dt, we) {
@@ -66,10 +66,11 @@ export class Rower {
     this.granP = Math.min(prog / 7.8, Math.abs(this.fi) > .4 ? limP / 7.8 : 1.2); this.granT = oba ? 1.2 : limT / 4.6;
 
     // --- w poprzek ---
-    const maxFi = Math.atan(mu * .98), hw0 = p.hw, rel0 = Math.atan2(Math.sin(this.th - p.th), Math.cos(this.th - p.th)), kD = dr.wez(this.s + v * .22, this.pk ??= {}).k, kAuto = Math.atan(v * v * kD / G) * .9;   // rower sam patrzy w zakręt
-    // pomocnik: gdy nic nie wciskasz, trzyma kierunek drogi; przy krawędzi sam odbija do środka
-    const vb = v * Math.sin(rel0), luz = 1 - Math.abs(we.skret), brz = clamp((Math.abs(this.off) - (hw0 - 1.25)) / 1.1, 0, 1) * Math.sign(this.off), pom = Math.atan((-vb * 1.5 * luz - brz * 4.6 - (vb * brz > 0 ? vb * 1.7 * Math.abs(brz) : 0)) / G) * clamp(v / 5, 0, 1);
-    const zakres = Math.min(clamp(.16 + v * .075, .2, maxFi), Math.abs(kAuto) + .34), cel = clamp(we.skret * zakres + kAuto * (1 - .75 * Math.abs(we.skret) * (Math.sign(we.skret) === Math.sign(kAuto) ? .2 : 1)) + clamp(pom, -.5, .5), -maxFi, maxFi);
+    // Skręca tylko gracz: bez klawiszy rower się prostuje i jedzie, gdzie patrzy. Nacisk narasta, więc krótkie stuknięcie to mała poprawka.
+    const maxFi = Math.atan(mu * .98);
+    this.akt = Math.abs(we.skret) > .1 ? 1 : Math.max(0, (this.akt ?? 1) - dt / 6); // czy ktoś w ogóle kieruje (rywal czeka tylko na grających)
+    const dS = we.skret - this.ster, tem = (Math.abs(we.skret) < Math.abs(this.ster) || we.skret * this.ster < 0 ? 6 : 2.7) * dt; this.ster += clamp(dS, -tem, tem);
+    const zakres = clamp(.16 + v * .075, .2, maxFi), cel = Math.sign(this.ster) * Math.abs(this.ster) ** 1.4 * zakres;
     const w0 = clamp(8.6 - v * .13, 4.6, 8.4); this.dfi += ((cel - this.fi) * w0 * w0 - 2 * .92 * w0 * this.dfi) * dt; this.fi += this.dfi * dt;
     // skręt = pochylenie; przy małej prędkości ogranicza promień skrętu kierownicy
     let kap = G * Math.tan(this.fi) / Math.max(v * v, 5.2); kap = clamp(kap, -.3, .3);
@@ -88,7 +89,7 @@ export class Rower {
     if (Math.abs(this.off) > lim) {
       const st = Math.sign(this.off); let rel = this.th - q.th; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); const vn = v * Math.sin(rel) * st;
       if (vn > 7.2) return this.padnij(this.scena?.(this.s, st) || 'Poza drogą', 'Hamuj wcześniej, na prostej.', st);
-      const t = dr.punkt(this.s, lim * st * .995); this.x = t.px; this.z = t.pz; this.th = q.th + rel * .25 - st * .035; this.v *= 1 - clamp(1.5 * dt + Math.max(0, vn) * .045, 0, .3); this.otarcie = 1; this.fi *= .9; this.dfi = -st * .6;
+      const t = dr.punkt(this.s, lim * st * .995); this.x = t.px; this.z = t.pz; this.th = q.th + Math.min(0, rel * st) * st; this.v *= 1 - clamp(1.5 * dt + Math.max(0, vn) * .045, 0, .3); this.otarcie = 1; if (this.fi * st > 0) { this.fi *= .9; this.dfi = 0; }
     }
   }
   padnij(co, rada, strona = 0) { this.upadek = { co, rada, strona, v: this.v, t: 0 }; }
