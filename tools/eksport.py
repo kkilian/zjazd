@@ -1,9 +1,9 @@
 # Wypieka słońce i cień otoczenia, sprawdza widoczność z drogi, pakuje teren do jednego pliku.
 import numpy as np, os, json, math, gzip
 from scipy.ndimage import map_coordinates, binary_dilation, gaussian_filter
-B = os.path.expanduser('~/zjazd/build/'); T = np.load(B+'teren/teren.npz'); x0, z0, dx, x2, z2, d2, x3, z3, d3, L, S = T['org']
+B = os.path.expanduser('~/zjazd/build/'); from droga import K; T = np.load(B+K['teren']+'/teren.npz'); x0, z0, dx, x2, z2, d2, x3, z3, d3, L, S = T['org']
 SIATKI = [(T['H'], x0, z0, dx), (T['H2'], x2, z2, d2), (T['H3'], x3, z3, d3)]
-AZ, EL = 165., 46.; a, e = math.radians(AZ), math.radians(EL); sun = np.array([math.sin(a)*math.cos(e), math.sin(e), -math.cos(a)*math.cos(e)])
+AZ, EL = K['az'], 46.; a, e = math.radians(AZ), math.radians(EL); sun = np.array([math.sin(a)*math.cos(e), math.sin(e), -math.cos(a)*math.cos(e)])
 def wys(x, z):
     r = None
     for H, ox, oz, d in reversed(SIATKI):
@@ -42,4 +42,4 @@ e8 = np.clip(T['e']*4+20, 0, 255).astype(np.uint8); dodaj('e0', e8)
 dodaj('droga', np.c_[R, T['th'], T['k'], T['hw'], T['bank']].astype('<f4'))
 j = dict(siatki=zak, sun=sun.tolist(), S=float(S), meta=float(L), agrafki=[int(q) for q in T['ap']], dane=opis)
 h = json.dumps(j).encode(); h += b' '*(-len(h) % 4); raw = np.uint32(len(h)).tobytes()+h+buf
-open(B+'gra/teren.dat', 'wb').write(gzip.compress(raw, 9)); print('teren.dat', os.path.getsize(B+'gra/teren.dat')//1024, 'KB')
+open(B+'gra/'+K['dat'], 'wb').write(gzip.compress(raw, 9)); print(K['dat'], os.path.getsize(B+'gra/'+K['dat'])//1024, 'KB')

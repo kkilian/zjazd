@@ -2,11 +2,11 @@
 # Układ: x = wschód, z = południe, y = góra. Całość powiększona S razy (agrafki Stelvio są bardzo ciasne).
 import os, sys, json, math, numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
-from droga import trasa, sampler
+from droga import trasa, sampler, K
 from scipy.ndimage import gaussian_filter1d, gaussian_filter, distance_transform_edt, map_coordinates, zoom
 from scipy.spatial import cKDTree
-S, KONIEC, DX = 1.25, 3640., 1.5
-OUT = os.path.expanduser('~/zjazd/build/teren'); os.makedirs(OUT, exist_ok=True)
+S, KONIEC, DX = K['S'], K['koniec'], 1.5
+OUT = os.path.expanduser('~/zjazd/build/'+K['teren']); os.makedirs(OUT, exist_ok=True)
 rng = np.random.default_rng(48)
 
 def szum(x, y, seed):
@@ -58,14 +58,14 @@ def agrafki(Q, R, wej=32):
 Q = agrafki(Q, 8.8/S); q = np.linspace(0, q[-1], len(Q))
 dem14, dem11 = sampler(14), sampler(11)
 h = gaussian_filter1d(dem14(Q[:, 0], Q[:, 1]), 45, mode='nearest')
-g = np.clip(np.gradient(h), -.12, -.035); g = gaussian_filter1d(g, 12, mode='nearest')
+g = np.clip(np.gradient(h), *K['spadek']); g = gaussian_filter1d(g, 12, mode='nearest')
 h2 = h[0]+np.r_[0, np.cumsum((g[1:]+g[:-1])/2)]; h2 += gaussian_filter1d(h-h2, 150, mode='nearest')
 Q *= S; Y = h2*S
 s = np.r_[0, np.cumsum(np.hypot(*np.diff(Q, axis=0).T))]
 L = float(np.interp(KONIEC, q, s)); u = np.arange(0, s[-1], 1.)
 R = np.c_[np.interp(u, s, Q[:, 0]), np.interp(u, s, Y), np.interp(u, s, Q[:, 1])]
 th = np.unwrap(np.arctan2(np.gradient(R[:, 2]), np.gradient(R[:, 0]))); k = gaussian_filter1d(np.gradient(th), 2)
-hw = 3.3+1.5*np.clip(gaussian_filter1d(np.abs(k), 6)/.10, 0, 1)            # szerzej w agrafkach
+hw = K['hw']+1.5*np.clip(gaussian_filter1d(np.abs(k), 6)/.10, 0, 1)            # szerzej w agrafkach
 bank = np.clip(gaussian_filter1d(k, 8)*.7, -.06, .06)                        # przechyłka
 print('dlugosc gry %.0f m, meta %.0f, min promien %.1f, spadek %.1f..%.1f%%, npm %.0f -> %.0f' % (u[-1], L, 1/np.abs(k).max(), *(np.percentile(np.gradient(R[:, 1]), [1, 99])*100), Y[0]/S, np.interp(L, u, R[:, 1])/S))
 # agrafki
@@ -114,12 +114,12 @@ D = H-hr; ss = lambda a, b, t: (lambda q: q*q*(3-2*q))(np.clip((t-a)/(b-a), 0, 1
 nat = gaussian_filter(D, 6)
 strome = ss(.2, 3.5, nat); spad = ss(.2, 3.5, -nat)
 war = .55+.9*(.5+.5*fbm(X/70, Z/70, 5, 3))                                    # raz skała, raz łagodny stok
-sciana = 7.5*ss(1.3, 5.5, e)*np.exp(-np.clip(e-5, 0, None)/16)*strome*sep*war
-nasyp = 3.2*ss(1.2, 4.0, e)*np.exp(-np.clip(e-4, 0, None)/14)*spad*sep
+sciana = K['sciana']*ss(1.3, 5.5, e)*np.exp(-np.clip(e-5, 0, None)/16)*strome*sep*war
+nasyp = K['nasyp']*ss(1.2, 4.0, e)*np.exp(-np.clip(e-4, 0, None)/14)*spad*sep
 H = H+sciana-nasyp
 w1 = ss(1.6, 7, e); w2 = ss(8, 60, e); stok = np.clip(np.hypot(*np.gradient(H, DX)), 0, 1.6)
-H += w1*(.25+.75*stok)*(.9*fbm(X/9, Z/9, 11, 4, True)+.35*fbm(X/2.8, Z/2.8, 21, 2))
-H += w2*sep*(5*fbm(X/75, Z/75, 31, 5, True))
+H += K['szum']*w1*(.25+.75*stok)*(.9*fbm(X/9, Z/9, 11, 4, True)+.35*fbm(X/2.8, Z/2.8, 21, 2))
+H += K['szum']*w2*sep*(5*fbm(X/75, Z/75, 31, 5, True))
 H = np.where(pin, pl-.12, H)                                                   # pod asfaltem ciut niżej
 # --- siatki średnia i daleka ---
 def siatka(r, dx, fn, amp, okr, seed):

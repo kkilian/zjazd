@@ -13,8 +13,8 @@ void main(){ vec2 d = u-c; float r = length(d*vec2(asp,1.)); vec2 q = (u-vec2(.5
 }` }); this.sc.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.m));
   }
   rozmiar(R) { const w = R.domElement.width, h = R.domElement.height; this.rt.setSize(w, h); this.m.uniforms.asp.value = w / h; }
-  rysuj(R, sc, kam, b, jedzie) {
-    const cel = jedzie && !b.upadek ? Math.min(.30, Math.max(0, (b.v - 7) / 16) * .26) : 0; this.sila += (cel - this.sila) * .08; const v = this.v.set(Math.cos(b.th), b.spadek * .8, Math.sin(b.th)).multiplyScalar(60).add(kam.position).project(kam); const u = this.m.uniforms; if (v.z < 1) u.c.value.set(Math.min(1.1, Math.max(-.1, v.x * .5 + .5)), Math.min(.9, Math.max(.2, v.y * .5 + .5))); u.s.value = this.sila;
+  rysuj(R, sc, kam, b, jedzie, zTylu = 0) {
+    const cel = jedzie && !b.upadek ? Math.min(.30, Math.max(0, (b.v - 7) / 16) * .26) * (1 - .45 * zTylu) : 0; this.sila += (cel - this.sila) * .08; const v = this.v.set(Math.cos(b.th), b.spadek * .8, Math.sin(b.th)).multiplyScalar(60).add(kam.position).project(kam); const u = this.m.uniforms; if (v.z < 1) u.c.value.set(Math.min(1.1, Math.max(-.1, v.x * .5 + .5)), Math.min(.9, Math.max(.2, v.y * .5 + .5))); u.s.value = this.sila;
     R.setRenderTarget(this.rt); R.render(sc, kam); R.setRenderTarget(null); R.render(this.sc, this.k);
   }
 }

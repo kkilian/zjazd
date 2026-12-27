@@ -24,7 +24,7 @@ export function budujRower(scena) {
   for (const s of [-1, 1]) st.add(rura([V(s * .032, -.24, -.015), V(s * .046, -.42, -.05), V(s * .05, -.63, -.13)], .011, lakier, 10)); st.add(rura([V(0, -.04, .11), V(0, -.24, .0)], .021, lakier, 6)); const ko = new THREE.Mesh(new THREE.BoxGeometry(.085, .04, .035), lakier); ko.position.set(0, -.245, -.015); st.add(ko);
   g.add(rura([V(0, .86, -.38), V(0, .80, .1), V(0, .79, .35)], .018, lakier, 6));
   // dłonie: jeden otwarty model lewej dłoni (WebXR generic-hand), zgięty na klamce; prawa to odbicie
-  const dlonie = { zegnij() {} };
+  const rece = [], dlonie = { zegnij() {} };
   new GLTFLoader().loadAsync('m/dlon.glb').then(gl => {
     const zrob = s => {
       const kor = new THREE.Group(), arm = s < 0 ? gl.scene : SkeletonUtilsClone(gl.scene), ko = {}; arm.updateMatrixWorld(true); arm.traverse(o => { if (o.isBone || o.name.includes('finger') || o.name.includes('thumb') || o.name === 'wrist') ko[o.name] = o; });
@@ -36,10 +36,10 @@ export function budujRower(scena) {
       const M = new THREE.Matrix4().makeBasis(V(0, -1, 0), V(0, 0, 1), V(-1, 0, 0)); arm.position.set(0, 0, 0); const wew = new THREE.Group(); wew.applyMatrix4(M); arm.position.set(.034, -.012, -.012); wew.add(arm); kor.add(wew); kor.rotation.set(.30, -.10, .26); kor.position.set(-.205, .066, -.083); const od = new THREE.Group(); od.scale.x = s < 0 ? 1 : -1; od.add(kor);
       // przedramię i rękaw
       const skora = new THREE.MeshStandardMaterial({ color: 0xd3997a, roughness: .7 }), rek = new THREE.MeshStandardMaterial({ color: 0xc8324e, roughness: .85 }); const seg = (a, b, r1, r2, m) => { const l = a.distanceTo(b), o = new THREE.Mesh(new THREE.CylinderGeometry(r2, r1, l, 18, 1), m); o.position.copy(a).lerp(b, .5); o.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()); o.scale.z = .86; o.castShadow = true; return o; };
-      const n1 = V(-.214, .058, -.034), n2 = V(-.245, .020, .12), n3 = V(-.285, -.02, .30); od.add(seg(n1, n2, .0265, .036, skora), seg(n2, n3, .036, .045, skora), seg(V(-.262, .003, .20), V(-.33, -.03, .5), .046, .058, rek)); st.add(od); return zeg;
+      const n1 = V(-.214, .058, -.034), n2 = V(-.245, .020, .12), n3 = V(-.285, -.02, .30); rece.push(od); od.add(seg(n1, n2, .0265, .036, skora), seg(n2, n3, .036, .045, skora), seg(V(-.262, .003, .20), V(-.33, -.03, .5), .046, .058, rek)); st.add(od); return zeg;
     };
     const lewa = zrob(-1), prawa = zrob(1); dlonie.zegnij = (p, t) => { lewa('index-finger', p); prawa('index-finger', t); };
   }).catch(e => console.warn('dłonie', e));
   let ost = 0;
-  return { g, st, klamki, kolo, dlonie, lic: { rysuj(t, r, S) { if (t - ost < .2) return; ost = t; x.fillStyle = '#dfe5dc'; x.fillRect(0, 0, 200, 280); x.fillStyle = '#10140f'; x.textAlign = 'center'; x.font = '700 128px "Barlow Condensed", sans-serif'; x.fillText(Math.round(r.v * 3.6), 100, 118); x.font = '600 26px "Barlow Condensed", sans-serif'; x.fillText('km/h', 100, 146); x.fillRect(14, 160, 172, 2); x.font = '700 54px "Barlow Condensed", sans-serif'; x.fillText((r.spadek * 100).toFixed(0) + '%', 52, 216); x.fillText(Math.round(r.y / S), 142, 216); x.font = '600 22px "Barlow Condensed", sans-serif'; x.fillText('spadek', 52, 244); x.fillText('m n.p.m.', 142, 244); tx.needsUpdate = true; } } };
+  return { g, st, klamki, kolo, dlonie, zOczu(t) { for (const r of rece) r.visible = t; }, lic: { rysuj(t, r, S) { if (t - ost < .2) return; ost = t; x.fillStyle = '#dfe5dc'; x.fillRect(0, 0, 200, 280); x.fillStyle = '#10140f'; x.textAlign = 'center'; x.font = '700 128px "Barlow Condensed", sans-serif'; x.fillText(Math.round(r.v * 3.6), 100, 118); x.font = '600 26px "Barlow Condensed", sans-serif'; x.fillText('km/h', 100, 146); x.fillRect(14, 160, 172, 2); x.font = '700 54px "Barlow Condensed", sans-serif'; x.fillText((r.spadek * 100).toFixed(0) + '%', 52, 216); x.fillText(Math.round(r.y / S), 142, 216); x.font = '600 22px "Barlow Condensed", sans-serif'; x.fillText('spadek', 52, 244); x.fillText('m n.p.m.', 142, 244); tx.needsUpdate = true; } } };
 }
