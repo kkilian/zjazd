@@ -1,0 +1,20 @@
+# Wysokości: AWS Terrain Tiles (terrarium). Bliski teren z14, daleki z11.
+import math, os, sys, urllib.request, concurrent.futures as cf
+def tile(lat, lon, z):
+    n = 2**z
+    return ((lon+180)/360*n, (1-math.asinh(math.tan(math.radians(lat)))/math.pi)/2*n)
+JOBS = {14: (46.505, 10.420, 46.575, 10.540), 11: (46.36, 10.20, 46.70, 10.75)}
+out = os.path.expanduser('~/zjazd/dane/dem')
+def get(j):
+    z, x, y = j
+    p = f'{out}/{z}_{x}_{y}.png'
+    if not os.path.exists(p):
+        r = urllib.request.Request(f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', headers={'User-Agent': 'terrain-fetch/1.0'})
+        open(p, 'wb').write(urllib.request.urlopen(r, timeout=60).read())
+    return p
+jobs = []
+for z, (s, w, n, e) in JOBS.items():
+    x0, y0 = tile(n, w, z); x1, y1 = tile(s, e, z)
+    jobs += [(z, x, y) for x in range(int(x0), int(x1)+1) for y in range(int(y0), int(y1)+1)]
+with cf.ThreadPoolExecutor(8) as ex: r = list(ex.map(get, jobs))
+print(len(r), 'kafli', sum(map(os.path.getsize, r))//1024, 'KB')

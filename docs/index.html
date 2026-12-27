@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#16233f"><title>Zjazd: Stelvio</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2316233f'/><path d='M8 6h13a4 4 0 0 1 0 8H11a4 4 0 0 0 0 8h13' fill='none' stroke='%23f7a8c4' stroke-width='4' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="styl.css"></head><body>
+<canvas id="gra"></canvas>
+<div id="hud" class="w">
+  <div id="gora"><div id="h-czas">0:00,0</div><div id="h-dys"></div></div>
+  <div id="h-agr"></div>
+  <div id="dol"><div class="kl"><div class="sl"><i id="h-pz"></i></div><span>przód</span></div><div id="pred"><div id="luk"><i id="h-fi"></i></div><b id="h-v">0</b><small>km/h · <span id="h-fiv">0°</span></small></div><div class="kl"><div class="sl"><i id="h-tz"></i></div><span>tył</span></div></div>
+  <div id="trasa"><svg id="profil" viewBox="0 0 300 40" preserveAspectRatio="none"><path/><g></g></svg><i id="h-kr"></i><span id="h-alt"></span></div>
+</div>
+<div id="dotyk" class="w"><div id="ster"></div><div id="galka"><i></i></div><button id="stop" aria-label="Pauza">II</button><button data-k="tuck" class="p1">schowaj się</button><button data-k="tyl" class="p2">tył</button><button data-k="przod" class="p3">przód</button></div>
+<div id="gleba" class="w"><b></b><span></span></div>
+<section id="start" class="w jest"><div class="tab"><h1><small>Passo dello</small>Stelvio</h1><p class="npm">2757 m n.p.m.</p></div>
+  <div class="opis"><p>Prawdziwa droga, prawdziwe góry. Dwanaście agrafek w dół, dwa osobne hamulce.</p>
+  <ul class="kla"><li><kbd>←</kbd><kbd>→</kbd> pochylenie</li><li><kbd>spacja</kbd> hamulec przedni: mocny, ale można przelecieć przez kierownicę</li><li><kbd>↓</kbd> hamulec tylny: słabszy, zablokowany zarzuca</li><li><kbd>shift</kbd> schowaj się na prostej</li><li><kbd>↑</kbd> pedałuj &nbsp; <kbd>R</kbd> od nowa &nbsp; <kbd>M</kbd> cisza</li></ul>
+  <ul class="dot"><li>Lewy kciuk: przesuwaj w bok, żeby się pochylić</li><li>Prawy kciuk: hamulec przedni i tylny</li><li>Najlepiej w poziomie</li></ul>
+  <button id="ruszaj">Zjeżdżam</button><p id="ladunek"><span id="pasek"><i></i></span></p><p id="rek"></p>
+  <details><summary>Skąd to jest</summary><p>Droga: © autorzy OpenStreetMap (ODbL). Wysokości: Terrain Tiles (Mapzen, AWS Open Data). Tekstury i niebo: Poly Haven (CC0). Silnik: three.js.</p></details></div></section>
+<section id="pauza" class="w plansza"><h2>Pauza</h2><button id="wroc">Jadę dalej</button></section>
+<section id="meta" class="w plansza"><h2>Meta</h2><p id="m-czas"></p><p id="m-info"></p><button id="jeszcze">Jeszcze raz</button></section>
+<script type="module" src="gra.js"></script></body></html>
