@@ -1,4 +1,4 @@
-// Premia górska na przełęczy, tablice „do szczytu” i napisy, które kibice malują wałkiem na podjeździe.
+// Premia górska na przełęczy, tablice „do szczytu”, trójkąt ostatniego kilometra i napisy, które kibice malują wałkiem na podjeździe.
 import * as THREE from 'three';
 import { wypiecz } from './swiat.js';
 const losuj = z => () => { z = z * 1664525 + 1013904223 >>> 0; return z / 4294967296; };
@@ -28,7 +28,7 @@ function maluj(x, W, H, los, rys) { // rys: słowa w wierszach albo 'strzalka' |
 const RYSUNKI = [['ALLEZ'], ['FORZA'], ['DAJESZ'], 'strzalka', ['HOP', 'HOP'], ['ALLEZ', 'ALLEZ'], 'kreski', ['VAI!'], ['FORZA!'], ['DAJESZ!'], 'serce', ['GO', 'GO']];
 const [A1, F1, D1, ST, HO, A2, KR, VA, F2, D2, SE, GO] = RYSUNKI.keys();
 // [ile metrów do szczytu, rysunek, przesunięcie od osi, szerokość, długość]: im bliżej szczytu, tym gęściej
-const PLAN = [[905, A1, .9, 3.2, 4.6], [850, ST, .3, 1.9, 3.6], [790, D1, .6, 3.6, 4.8], [735, KR, 1.4, 2, 3], [690, F1, -.4, 3.3, 4.8], [630, HO, 1.1, 2.4, 5.2], [575, ST, 1.2, 1.8, 3.4], [525, A2, .2, 3.4, 6.4], [470, GO, 1, 2.2, 4.8], [425, D2, .3, 3.8, 5], [375, SE, 1.3, 1.9, 3], [330, F2, .2, 3.6, 4.8], [285, KR, -1.2, 1.9, 3], [265, VA, 1, 2.6, 4.4], [225, A1, -.5, 3.4, 4.8], [190, ST, 1, 1.9, 3.4], [165, D1, .4, 3.8, 5], [135, HO, -1, 2.3, 4.8], [122, SE, 1.5, 1.7, 2.8], [100, F1, .6, 3.4, 4.6], [76, A2, -.3, 3.6, 6], [54, KR, 1.6, 1.8, 2.8], [46, ST, -.3, 2.1, 3.6], [28, D2, .3, 4, 5]];
+const PLAN = [[905, A1, .9, 3.2, 4.6], [850, ST, .3, 1.9, 3.6], [790, D1, .6, 3.6, 4.8], [735, KR, 1.4, 2, 3], [690, F1, -.4, 3.3, 4.8], [630, HO, 1.1, 2.4, 5.2], [575, ST, 1.2, 1.8, 3.4], [525, A2, .2, 3.4, 6.4], [470, GO, 1, 2.2, 4.8], [425, D2, .3, 3.8, 5], [375, SE, 1.3, 1.9, 3], [330, F2, .2, 3.6, 4.8], [285, KR, -1.2, 1.9, 3], [265, VA, 1, 2.6, 4.4], [225, A1, -.5, 3.4, 4.8], [190, ST, 1, 1.9, 3.4], [165, D1, .4, 3.8, 5], [135, HO, -1, 2.3, 4.8], [122, SE, 1.5, 1.7, 2.8], [112, ST, .1, 1.9, 3.2], [100, F1, .6, 3.4, 4.6], [90, SE, -1, 1.7, 2.6], [76, A2, -.3, 3.6, 6], [66, VA, .5, 2.8, 4], [56, KR, 0, 2.6, 3], [46, ST, -.3, 2.1, 3.6], [38, F2, .2, 3.6, 4.4], [27, D2, .1, 4, 5], [16, A1, 0, 3.8, 4.6], [8, KR, 0, 3, 2.6]];
 
 function farba(T, scena, start, szczyt) {
   const N = 512, [c, x] = plotno(4 * N, 3 * N); RYSUNKI.forEach((r, i) => { const [k, y] = plotno(N, N); maluj(y, N, N, losuj(i * 7919 + 3), r); x.drawImage(k, i % 4 * N, Math.floor(i / 4) * N); });
@@ -41,11 +41,21 @@ function farba(T, scena, start, szczyt) {
   const m = new THREE.Mesh(g, wypiecz(new THREE.MeshStandardMaterial({ map: mapa(c), vertexColors: true, transparent: true, opacity: .86, depthWrite: false, roughness: .85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), '', {}, {}, 'farba')); m.receiveShadow = true; m.renderOrder = 1; scena.add(m); return m;
 }
 
+// --- ostatni kilometr: dmuchany łuk, a pod nim czerwony trójkąt ---
+function ostatniKilometr(T, scena, s) {
+  const dr = T.droga, p = dr.punkt(s, 0, {}), hw = p.hw, g = new THREE.Group(); g.position.set(p.px, p.py, p.pz); g.rotation.y = -p.th - Math.PI / 2; scena.add(g);
+  const nog = [-1, 1].map(st => { const q = dr.punkt(s, st * (hw + .75), {}); return Math.max(-.9, Math.min(.5, T.wys(q.px, q.pz) - p.py)) - .15; }), a = hw + .75, V = (x, y) => new THREE.Vector3(x, y, 0), k = new THREE.CatmullRomCurve3([V(-a, nog[0]), V(-a, 2), V(-a, 3.9), V(-a * .80, 5.35), V(-a * .4, 5.95), V(0, 6.05), V(a * .4, 5.95), V(a * .8, 5.35), V(a, 3.9), V(a, 2), V(a, nog[1])]);
+  const NL = 120, tub = new THREE.TubeGeometry(k, NL, .36, 18), P = tub.attributes.position, C = new Float32Array(P.count * 3), cz = new THREE.Color(0xc4161c), bi = new THREE.Color(0xf1eee6), o = new THREE.Vector3(); for (let i = 0; i <= NL; i++) { const f = i / NL * 24, w = .955 + .045 * Math.abs(Math.sin(f * Math.PI)), kol = Math.floor(f) % 6 === 2 ? bi : cz; k.getPointAt(i / NL, o); for (let j = 0; j <= 18; j++) { const n = i * 19 + j; P.setXYZ(n, o.x + (P.getX(n) - o.x) * w, o.y + (P.getY(n) - o.y) * w, P.getZ(n) * w); C.set([kol.r, kol.g, kol.b], n * 3); } } tub.setAttribute('color', new THREE.BufferAttribute(C, 3)); tub.computeVertexNormals(); // przewężenia między komorami powietrza
+  g.add(new THREE.Mesh(tub, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .42 })));
+  const [c, x] = plotno(512, 448), tr = new THREE.BufferGeometry(), W = 1.45, H = 2.35, gora = 5.62; x.fillStyle = '#c4161c'; x.fillRect(0, 0, 512, 448); x.fillStyle = '#fffdf6'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `700 190px ${CZ}`; x.fillText('1 KM', 256, 122);
+  tr.setAttribute('position', new THREE.Float32BufferAttribute([-W, gora, .03, W, gora, .03, 0, gora - H, .03, W, gora, -.03, -W, gora, -.03, 0, gora - H, -.03], 3)); tr.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, .5, 0, 0, 1, 1, 1, .5, 0], 2)); tr.setIndex([0, 2, 1, 3, 5, 4]); tr.computeVertexNormals(); g.add(new THREE.Mesh(tr, new THREE.MeshStandardMaterial({ map: mapa(c), roughness: .7, emissive: 0x7a0a0e, emissiveIntensity: .35 }))); g.traverse(m => { m.castShadow = true; }); return g;
+}
+
 // --- brama i tablice ---
 const CZ = '"Barlow Condensed", sans-serif', roz = '#f7a8c4', noc = '#16233f', krem = '#f6f3ea';
 const mat = (o, r = .6) => new THREE.MeshStandardMaterial({ roughness: r, ...(o.isTexture ? { map: o } : { color: o }) });
 export function oprawa(T, scena, { start = 0, szczyt, meta, logo } = {}) {
-  if (!szczyt) return; const dr = T.droga; farba(T, scena, start, szczyt);
+  if (!szczyt) return; const dr = T.droga; farba(T, scena, start, szczyt); if (meta - 1000 > szczyt) ostatniKilometr(T, scena, meta - 1000);
   const w = (s, off) => { const p = dr.punkt(s, off, {}), g = new THREE.Group(); g.position.set(p.px, p.py - .1, p.pz); g.rotation.y = -p.th - Math.PI / 2; scena.add(g); return g; }, cien = g => g.traverse(o => { o.castShadow = true; }), ciemny = mat(0x16233f, .7), deska = (sz, wy, t, tyl = ciemny) => new THREE.Mesh(new THREE.BoxGeometry(sz, wy, .06), [tyl, tyl, tyl, tyl, mat(t), tyl]);
   // brama: jak START i META, ale słupy w grochy, bo to premia górska
   const hw = dr.wez(szczyt, {}).hw, sz = 2 * hw + 1.9, g = w(szczyt, 0), [k, x] = plotno(256, 1024); x.fillStyle = krem; x.fillRect(0, 0, 256, 1024); x.fillStyle = '#f28ab0'; for (let r = 0; r < 16; r++) for (let i = 0; i < 4; i++) { x.beginPath(); x.ellipse((i + (r % 2 ? .5 : 0)) * 64 + 16, r * 64 + 32, 15, 21, 0, 0, 7); x.fill(); } const groch = mapa(k); groch.wrapS = THREE.RepeatWrapping; const mg = mat(groch, .5);

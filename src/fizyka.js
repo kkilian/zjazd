@@ -23,36 +23,41 @@ export class Droga {
   }
 }
 
-// Typy kolarzy na wyścig: waga całości (kolarz z rowerem), opór i zysk ze schowania, moc własnego tempa i moc ataku.
-// `zapas`: ile sekund ataku mieści pełny pasek nóg. `obroty`: od tej prędkości zaczyna brakować przełożenia.
+// Typy kolarzy na wyścig: waga całości (kolarz z rowerem), opór i zysk ze schowania, moc progowa (własne tempo), ile dokłada stukanie i jazda na całość.
+// `zapas`: ile sekund stukania pełną mocą mieści pasek nóg. `obroty`: od tej prędkości zaczyna brakować przełożenia.
 export const KOLARZE = {
-  goral: { id: 'goral', nazwa: 'Góral', opis: 'Lekki. Ucieka pod górę, w dół się broni.', waga: 68, cda: .3, tuck: .085, tempo: 392, moc: 515, zapas: 34, obroty: 12, gora: 5, dol: 2 },
-  zjazdowiec: { id: 'zjazdowiec', nazwa: 'Zjazdowiec', opis: 'Rower aero. Przetrwaj podjazd, odrób w dół.', waga: 86, cda: .255, tuck: .1, tempo: 455, moc: 580, zapas: 32, obroty: 18, gora: 2, dol: 5 },
-  wszechstronny: { id: 'wszechstronny', nazwa: 'Wszechstronny', opis: 'Bez słabych stron. Liczy się chwila ataku.', waga: 78, cda: .29, tuck: .095, tempo: 432, moc: 560, zapas: 32, obroty: 14.5, gora: 3, dol: 3 },
+  goral: { id: 'goral', nazwa: 'Góral', opis: 'Lekki. Ucieka pod górę, w dół się broni.', waga: 68, cda: .3, tuck: .085, tempo: 398, mocniej: .36, calosc: 1.7, zapas: 34, obroty: 12, gora: 5, dol: 2 },
+  zjazdowiec: { id: 'zjazdowiec', nazwa: 'Zjazdowiec', opis: 'Ciężki i szybki. Przetrwaj podjazd, odrób w dół.', waga: 86, cda: .255, tuck: .1, tempo: 455, mocniej: .34, calosc: 1.72, zapas: 32, obroty: 18, gora: 2, dol: 5 },
+  wszechstronny: { id: 'wszechstronny', nazwa: 'Wszechstronny', opis: 'Bez słabych stron. Liczy się chwila ataku.', waga: 78, cda: .29, tuck: .095, tempo: 432, mocniej: .35, calosc: 1.7, zapas: 33, obroty: 14.5, gora: 3, dol: 3 },
 };
-// Jedna fizyka nóg dla gracza i rywali. mocniej 0 = własne tempo (w dół bez pedałowania, rusza samo), 1 = pełny atak.
-// pusto: kto wyjedzie nogi do zera, przez dłuższą chwilę nie ma ataku i jedzie wyraźnie słabiej, aż pasek wróci do PUSTO[1].
-export const PUSTO = [.03, .3];
-export function mocNog(T, nogi, mocniej, v, spadek, pusto = false) {
-  const pod = Math.max(clamp((spadek + .045) / .045, 0, 1), .6 * clamp((6.6 - v) / 1.6, 0, 1)), wlasne = T.tempo * (pusto ? .86 : .95 + .05 * clamp(nogi / .3, 0, 1)), w = wlasne * pod;
-  if (mocniej <= 0) return w * clamp(1 - (v - 14) / 6, 0, 1);
-  const dno = Math.max(w, wlasne * .85); return (pusto ? dno : dno + (T.moc - dno) * mocniej * (.7 + .3 * clamp(nogi / .3, 0, 1))) * clamp(1 - (v - T.obroty) / 6, 0, 1);
-}
-// na kole i bez pedałowania nogi wracają szybciej, przy własnym tempie ledwo
-export function nogiPo(T, nogi, moc, oslona, dt) {
-  const nad = (moc - T.tempo) / (T.moc - T.tempo); return clamp(nogi + dt * (nad > .02 ? -nad / T.zapas : .0025 + .0055 * oslona + .0065 * clamp(1 - moc / T.tempo, 0, 1)), 0, 1);
+// Jedne nogi dla gracza i rywali. st: { nogi, sufit, glebia, bomba, pusto }, zmieniane w miejscu; zwraca moc w watach.
+// pedal: 0 luz, .5 swoje tempo, 1 najmocniejsze stukanie. calosc: stójka, a po opróżnieniu nóg jeszcze REZERWA sekund na kredyt, za który przychodzi bomba.
+export const REZERWA = 12, OSLONA = .38;
+export const swiezy = () => ({ nogi: 1, sufit: 1, glebia: 0, bomba: 0, pusto: false });
+export function krecenie(T, st, pedal, calosc, limit, oslona, v, dt) {
+  let f; const bomba = () => { st.bomba = REZERWA * st.glebia; st.sufit = Math.max(.7, st.sufit - .3 * st.glebia); st.glebia = 0; };
+  if (st.glebia > 0 && !calosc) bomba();
+  if (st.bomba > 0) { st.bomba = Math.max(0, st.bomba - dt); f = calosc || pedal > 0 ? .65 * Math.min(1, calosc ? 1 : pedal * 2) : 0; }
+  else if (calosc) { f = T.calosc; if (st.nogi <= 0) { st.glebia += dt / REZERWA; f -= .3 * st.glebia; if (st.glebia >= 1) { st.glebia = 1; bomba(); } } }
+  else { f = pedal <= .5 ? pedal * 2 : 1 + (pedal - .5) * 2 * T.mocniej; if (st.pusto) f = Math.min(f, .9); }
+  f = Math.min(f, limit) * clamp(1 - (v - T.obroty) / 6, 0, 1); // przy dużej prędkości brakuje przełożenia
+  st.nogi = clamp(st.nogi + dt * (f > 1.01 ? -(((f - 1) / .35) ** 1.3) / T.zapas : .0105 * (1 - f) + .0075 * oslona - .0016 * f * (1 - oslona)), 0, st.sufit);
+  st.pusto = st.nogi < (st.pusto ? .2 : .004); return f * T.tempo;
 }
 
 // czułość kierownicy, dobrana w tools/test_skret.mjs
 export const STER = { szybko: 9, wolno: 1.4, prog: .35, powrot: 3.2, kontra: 12, w0: 14 };
-// obroty korby na sekundę: pod górę lekkie przełożenie, na szybkim twardsze
-export const kadencja = v => clamp(1.12 + v * .045, 1.2, 1.75);
+// ile miejsca od osi zostawia tłum kibiców (dr.tlum: [{ od, do, pol }]); przed wejściem droga zwęża się przez 15 m
+export function wTlumie(dr, s) { for (const t of dr.tlum || []) if (s > t.od - 15 && s < t.do) return s < t.od ? t.pol + (t.od - s) * .12 : t.pol; return 0; }
+// obroty na minutę: rosną z prędkością i mocą, w stójce wolniej i ciężej
+export const obroty = (v, f, stojka) => f < .03 ? 0 : clamp((stojka ? 50 : 56) + v * 4.4 + (f - 1) * (stojka ? 12 : 34), 48, 118);
 export class Rower {
   constructor(droga, typ = null) { this.dr = droga; this.p = {}; this.typ = (typeof typ === 'string' ? KOLARZE[typ] : typ) || null; this.reset(4); }
   reset(s, off = 1.4) {
-    const p = this.dr.punkt(s, off, this.p); Object.assign(this, { x: p.px, y: p.py, z: p.pz, th: p.th, s, off, v: 2, fi: 0, dfi: 0, przod: 0, tyl: 0, tuck: 0, nogi: 1, puls: 96, poslizg: 0, uniesienie: 0, trzesie: 0, korba: 0, moc: 0, upadek: null, kolo: null, pusto: false, spadek: p.spadek, blokTyl: false, granP: .7, granT: .9, oslona: 0, ster: 0, ax: 0, otarcie: 0 });
+    const nogi = this.typ && this.upadek ? { nogi: this.nogi, sufit: this.sufit } : null; // po upadku nogi zostają takie, jakie były
+    const p = this.dr.punkt(s, off, this.p); Object.assign(this, { x: p.px, y: p.py, z: p.pz, th: p.th, s, off, v: 2, fi: 0, dfi: 0, przod: 0, tyl: 0, tuck: 0, ...swiezy(), puls: 96, poslizg: 0, uniesienie: 0, trzesie: 0, korba: 0, moc: 0, upadek: null, kolo: null, naKole: null, hol: 0, zaKolem: 0, proca: 0, kadencja: 0, stojka: false, stoi: 0, spadek: p.spadek, blokTyl: false, granP: .7, granT: .9, oslona: 0, ster: 0, ax: 0, otarcie: 0, klepie: 0 }, nogi);
   }
-  // we: { skret -1..1, przod 0..1, tyl 0..1, pedal 0..1, tuck bool }
+  // we: { skret -1..1, przod 0..1, tyl 0..1, pedal 0..1, tuck bool, calosc bool }
   krok(dt, we) {
     if (this.upadek) return;
     const dr = this.dr, p = dr.wez(this.s, this.p), v = Math.max(this.v, .01);
@@ -61,25 +66,25 @@ export class Rower {
     // klamki mają opór: nacisk narasta, puszczenie jest szybkie
     const ku = (a, b, up, dn) => a + clamp(b - a, -dn * dt, up * dt);
     this.przod = ku(this.przod, we.przod, this.przod < .72 ? 2.4 : .3, 7); this.tyl = ku(this.tyl, we.tyl, this.tyl < .6 ? 2.6 : .42, 7);
-    this.tuck = ku(this.tuck, we.tuck && we.przod + we.tyl < .1 ? 1 : 0, 2.6, 4);
+    this.tuck = ku(this.tuck, we.tuck && we.przod + we.tyl < .1 && !(this.typ && we.pedal > 0 && v < this.typ.obroty + 2) ? 1 : 0, 2.6, 4);
 
     // --- wzdłuż ---
     const nach = Math.atan(p.spadek), cs = Math.cos(nach);
-    const T = this.typ, W = T ? T.waga : M, cda = (T ? T.cda - T.tuck * this.tuck : .29 - .095 * this.tuck) * (1 - .32 * this.oslona), opor = .5 * RHO * cda * v * v / W;
+    const T = this.typ, W = T ? T.waga : M, cda = (T ? T.cda - T.tuck * this.tuck : .29 - .095 * this.tuck) * (1 - (T ? OSLONA + .1 * this.hol : .32) * this.oslona), opor = .5 * RHO * cda * v * v / W;
     let moc = 0; if (T) moc = this.pedaluj(T, dt, we, v, p.spadek);
     else if (we.pedal > 0 && this.tuck < .5 && Math.abs(this.fi) < .42) { moc = 330 * we.pedal * (.35 + .65 * this.nogi) * clamp(1 - (v - 16) / 6, 0, 1); }
     this.moc = moc; if (!T) this.nogi = clamp(this.nogi + dt * (moc > 20 ? -.035 * moc / 330 : .022 + .02 * this.tuck), 0, 1);
     this.puls += ((moc > 20 ? T && moc < T.tempo * 1.03 ? 156 : 172 : 118) + v * 1.1 + (this.przod + this.tyl) * 6 - this.puls) * dt * .09;
     const naped = Math.min(moc / Math.max(v, 2.5) / W, 3.2);
-    if (moc > 20) this.korba += dt * (T ? kadencja(v) : clamp(v / 2.1 / 2.6, .7, 2)) * Math.PI * 2;
+    if (T) { this.stoi += ((this.stojka ? 1 : 0) - this.stoi) * Math.min(1, dt * 4); this.kadencja += (obroty(v, moc / T.tempo, this.stojka) - this.kadencja) * Math.min(1, dt * 6); this.korba += dt * this.kadencja / 60 * Math.PI * 2; } else if (moc > 20) this.korba += dt * clamp(v / 2.1 / 2.6, .7, 2) * Math.PI * 2;
     // hamulce: przód bierze większość, ale za mocno = lot przez kierownicę; tył łatwo blokuje
     const ayUz = v * v * Math.abs(p.k) * .6, zapas = Math.sqrt(Math.max(.12, 1 - (Math.min(ayUz, mu * G) / (mu * G)) ** 2));
     let aP = this.przod * 7.8; const limP = mu * G * .98 * zapas;
     let aT = this.tyl * 4.6; const obcT = clamp(1 - aP / (G * .78), .06, 1), limT = mu * G * .46 * obcT;
     const oba = this.przod > .3; this.blokTyl = !oba && aT > limT && v > 1.5 && this.tyl > .1; aT = Math.min(aT, this.blokTyl ? limT * .72 : limT); // oba naraz: tył nie blokuje
     if (aP > limP) { this.nadP = (this.nadP || 0) + dt; aP = limP; } else this.nadP = 0;
-    const a = -G * Math.sin(nach) + naped - opor - CRR * G * cs * (naPoboczu ? 7 : 1) - (v > .05 ? aP + aT : 0);
-    this.ax = a; this.v = Math.max(0, this.v + a * dt);
+    const a = -G * Math.sin(nach) * (T && nach > 0 ? 1 - .13 * this.hol : 1) + naped - opor - CRR * G * cs * (naPoboczu ? 7 : 1) - (v > .05 ? aP + aT : 0);
+    this.ax = a; this.v = Math.max(T && nach > 0 && this.przod + this.tyl < .1 ? Math.min(1.5, this.v + dt) : 0, this.v + a * dt);
 
     // koło tylne w powietrzu -> OTB
     const prog = 5.5 * cs + G * Math.sin(nach) * .45 + 3.3 * this.tyl, mom = aP - prog;
@@ -109,6 +114,9 @@ export class Rower {
     const q = dr.punkt(this.s, this.off, this.p); this.spadek = q.spadek; this.y = q.py;
     this.trzesie = naPoboczu ? clamp(v / 14, 0, 1) : clamp((v - 11) / 34, 0, .4); this.otarcie = Math.max(0, this.otarcie - dt * 3);
 
+    // kibice: nie przewracają, tylko oddają do środka i trochę zwalniają
+    if (this.typ) { const w = wTlumie(dr, this.s), st = Math.sign(this.off), e = w ? Math.abs(this.off) - (w - .3) : 0; this.klepie = clamp(this.klepie + (e > 0 ? 5 : -2.5) * dt, 0, 1);
+      if (e > 0) { const m = Math.min(e, (.6 + e * 5) * dt), rel = Math.atan2(Math.sin(this.th - q.th), Math.cos(this.th - q.th)); this.x += Math.sin(q.th) * m * st; this.z -= Math.cos(q.th) * m * st; this.off -= m * st; if (rel * st > 0) this.th -= rel * Math.min(1, 5 * dt); this.v *= 1 - Math.min(.5, .12 + e * .5) * dt; } }
     // --- brzeg drogi: murek, bariera albo skała ---
     const lim = q.hw + .55 - .25;
     if (Math.abs(this.off) > lim) {
@@ -117,13 +125,15 @@ export class Rower {
       const t = dr.punkt(this.s, lim * st * .995); this.x = t.px; this.z = t.pz; this.th = q.th + Math.min(0, rel * st) * st; this.v *= 1 - clamp(1.5 * dt + Math.max(0, vn) * .045, 0, .3); this.otarcie = 1; if (this.fi * st > 0) { this.fi *= .9; this.dfi = 0; }
     }
   }
-  // Wyścig: tempo własne idzie samo, klawisz to „mocniej”. Za czyimś kołem kolarz nie wjeżdża w nie, tylko odpuszcza (`kolo` ustawia wyscig.js).
+  // Wyścig: moc tylko z pedałowania. Trzymając swoje tempo za czyimś kołem, nie wjeżdża się w nie: nogi same odpuszczają (`kolo` ustawia wyscig.js).
   pedaluj(T, dt, we, v, spadek) {
-    const pod = spadek > 0 || v < 6.6; let moc = 0; const mocniej = clamp(we.pedal, 0, 1);
-    if (we.przod + we.tyl < .1 && this.przod + this.tyl < .25 && Math.abs(this.fi) < (pod ? .85 : .42) && (pod || this.tuck < .5)) {
-      moc = mocNog(T, this.nogi, mocniej, v, spadek, this.pusto); if (this.kolo && !mocniej && spadek > -.03) moc *= clamp(1 - (v - this.kolo.v - (this.kolo.m - 3.6) * .6) * 1.6, 0, 1);
-    }
-    this.nogi = nogiPo(T, this.nogi, moc, this.oslona, dt); this.pusto = this.nogi < PUSTO[this.pusto ? 1 : 0]; return moc;
+    const pod = spadek > 0 || v < 6.6; let pedal = clamp(we.pedal, 0, 1), calosc = !!we.calosc, limit = 9; if (we.calosc === undefined) pedal = pedal ? 1 : pod ? .5 : 0; // main.js sprzed drugiej rundy
+    if (we.przod + we.tyl > .1 || this.przod + this.tyl > .25 || Math.abs(this.fi) > (pod ? .85 : .42) || !pod && this.tuck > .5) { pedal = 0; if (!pod) calosc = false; }
+    if (this.kolo && !calosc && pedal <= .56 && spadek > -.03) limit = clamp(1 - (v - this.kolo.v - (this.kolo.m - 3.4) * .6) * 1.6, 0, 1);
+    this.stojka = calosc && this.bomba <= 0; let moc = krecenie(T, this, pedal, calosc, limit, this.oslona, v, dt);
+    // zza koła wychodzi się z rozpędem: w dół robi to opór, pod górę krótka premia
+    if (this.oslona > .6) this.zaKolem += dt; else if (this.oslona < .35) { if (this.zaKolem > 2 && spadek > .02) this.proca = 2.5; this.zaKolem = 0; }
+    if (this.proca > 0) { this.proca -= dt; if (moc > 20) moc += T.tempo * .12; } return moc;
   }
   padnij(co, rada, strona = 0) { this.upadek = { co, rada, strona, v: this.v, t: 0 }; }
 }

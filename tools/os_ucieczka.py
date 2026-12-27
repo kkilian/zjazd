@@ -11,8 +11,13 @@ def dziury(v, ile): ok = ~np.isnan(v); x = np.arange(len(v)); return gaussian_fi
 def czytaj(Q):
     R, t = rozprostuj(Q, ch.orto); R = np.nan_to_num(R); barwa = R[..., 0]-R[..., 2]; sr = np.median(barwa[:, m0-15:m0+16], 1)[:, None]      # trawa i ziemia są cieplejsze od asfaltu, a czasem tak samo jasne
     (l, _), (p, _) = brzegi(R+(np.clip(barwa-sr-14, 0, 12)*4)[..., None]); return R, t, dziury(l, 17), dziury(p, 17)
+def bormio():
+    """Droga SS38 od przełęczy w stronę Bormio, sklejona z odcinków OSM."""
+    W = {w['id']: [(p['lat'], p['lon']) for p in w['geometry']] for w in json.load(open(os.path.expanduser('~/zjazd/dane/osm/stelvio.json')))['elements'] if w['type'] == 'way'}; P = [W[767626960][-1]]
+    for i in (310699113, 801316205, 801048959, 406043336, 537938655, 184815465, 1408911174, 73261783, 1181320300, 172951992, 434566256): g = W[i] if W[i][0] == P[-1] else W[i][::-1]; assert g[0] == P[-1], i; P += g[1:]
+    return np.array([droga.xz(*p) for p in P])
 if __name__ == '__main__':
-    P = np.array(json.load(open(B+'ch/os-bormio.json'))); d = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; S = np.load(B+'teren/teren.npz'); Rs = S['R'][:, [0, 2]]
+    P = bormio(); d = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; S = np.load(B+'teren/teren.npz'); Rs = S['R'][:, [0, 2]]
     a = np.arange(OGON, 6, -1.); Q = np.r_[np.c_[np.interp(a, d, P[:, 0]), np.interp(a, d, P[:, 1])], Rs[70:160]]; Q = rowno(gaussian_filter1d(rowno(Q), 8, axis=0, mode='nearest'))
     for it in range(5):
         R, t, Lb, Pb = czytaj(Q); c = np.clip((Pb-Lb)/2, -1.2, 1.2); print('przebieg', it, 'oś przesunięta śr. %.2f m' % np.abs(c).mean(), 'asfalt %.1f..%.1f m, mediana %.2f' % (*np.percentile(Lb+Pb, [2, 98]), np.median(Lb+Pb)))

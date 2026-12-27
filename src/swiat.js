@@ -4,6 +4,8 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { Droga } from './fizyka.js';
 import { most, woda, tory, slupy } from './dolina.js';
 import { brzegStelvio, murki, tablice } from './mury.js';
+import { sciany, hotele } from './przelecz.js';
+import { terenLod } from './siatka.js';
 const C = THREE.ShaderChunk;
 C.fog_fragment = `#ifdef USE_FOG
   float fogFactor = 1.0 - exp( - fogDensity * vFogDepth );
@@ -75,10 +77,10 @@ export function budujSwiat(T, tex, scena, opcje) {
   const O = j.ort && tex.ort0, uO = { uOrt: { value: O ? 1 : 0 }, tO0: { value: tex.ort0 || tM }, tO1: { value: tex.ort1 || tM }, uO0: { value: new THREE.Vector4() }, uO1: { value: new THREE.Vector4() } }; if (O) j.ort.forEach(([x, z, w, h], i) => uO['uO' + i].value.set(x, z, 1 / w, 1 / h));
   const zegar = { value: 0 };
   // ---------- materiał terenu ----------
-  const uT = { tTrawa: { value: tex.trawa }, nTrawa: { value: tex.trawaN }, tSkala: { value: tex.skala }, nSkala: { value: tex.skalaN }, tPiarg: { value: tex.piarg }, nPiarg: { value: tex.piargN }, uS: { value: T.S }, tLisc: { value: tex.lisc || tex.piarg }, nLisc: { value: tex.liscN || tex.piargN }, ...uL, ...uO };
+  const uT = { tTrawa: { value: tex.trawa }, nTrawa: { value: tex.trawaN }, tSkala: { value: tex.skala }, nSkala: { value: tex.skalaN }, tPiarg: { value: tex.piarg }, nPiarg: { value: tex.piargN }, uS: { value: T.S }, tLisc: { value: tex.lisc || tex.piarg }, nLisc: { value: tex.liscN || tex.piargN }, ...uL, ...uO }; if (j.plac) { const g = j.plac, m = new THREE.DataTexture(T.d.plac, g.nx, g.nz, THREE.RedFormat); m.minFilter = m.magFilter = THREE.LinearFilter; m.unpackAlignment = 1; m.needsUpdate = true; uT.tLas = { value: m }; uT.tLisc = { value: tex.asfalt }; uT.nLisc = { value: tex.asfaltN }; uT.uPG = { value: new THREE.Vector4(g.x, g.z, 1 / (g.nx * g.d), 1 / (g.nz * g.d)) }; } // bez lasu te trzy miejsca na tekstury są wolne
   const matTeren = wypiecz(new THREE.MeshStandardMaterial({ roughness: .95, metalness: 0 }), '\nvW = position; vNW = normal;', {
     deklV: 'varying vec3 vW; varying vec3 vNW;',
-    dekl: `varying vec3 vW; varying vec3 vNW; uniform sampler2D tTrawa,nTrawa,tSkala,nSkala,tPiarg,nPiarg,tLisc,nLisc; uniform float uS; vec3 gN;` + SZUM + LAS + ORT,
+    dekl: `varying vec3 vW; varying vec3 vNW; uniform sampler2D tTrawa,nTrawa,tSkala,nSkala,tPiarg,nPiarg,tLisc,nLisc; uniform float uS; vec3 gN;` + SZUM + LAS + ORT + (j.plac ? `\nuniform vec4 uPG; float placM(vec2 p){ vec2 q=(p-uPG.xy)*uPG.zw; return step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.)*smoothstep(.35,.65,texture2D(tLas,q).r); }` : ''),
     kolor: `
       vec3 N = normalize(vNW); float dl = vFogDepth, alt = vW.y/uS;
       float m1 = fb(vW.xz*.011), m2 = fb(vW.xz*.09+4.), m3 = sz(vW.xz*.0023);
@@ -108,16 +110,17 @@ export function budujSwiat(T, tex, scena, opcje) {
         if (blisko > .01) { vec3 dT = texture2D(tTrawa,uv*.23).rgb/AT*(.45+.55*texture2D(tTrawa,uv*.057+.3).rgb/AT), dP = texture2D(tPiarg,uv*.31).rgb/AP*(.4+.6*texture2D(tPiarg,uv*.083+.6).rgb/AP); d = mix(dP,dT,gz); d = mix(pow(mix(vec3(dot(d,vec3(.35,.5,.15))),d,.35),vec3(1.2)),vec3(1.),sk); po = mix(nm(texture2D(nPiarg,uv*.31))*1.2, nm(texture2D(nTrawa,uv*.23)), gz)*(1.-sk)*blisko; po = vec3(po.x,0.,po.y); }
         if (sk > .01) { vec3 w = pow(abs(N), vec3(5.)); w /= w.x+w.y+w.z; float k1=.115,k2=.021,e=0.,bs=1.-smoothstep(250.,1300.,dl); if(w.x>.05){ e+=(szcz(vW.zy*k1)*bs+1.-bs)*szcz(vW.zy*k2)*w.x; vec3 q=nm(texture2D(nSkala,vW.zy*k1))*blisko+nm(texture2D(nSkala,vW.zy*k2))*.8; po+=vec3(0.,q.y,q.x)*w.x*sk; } if(w.y>.05){ e+=(szcz(vW.xz*k1)*bs+1.-bs)*szcz(vW.xz*k2)*w.y; vec3 q=nm(texture2D(nSkala,vW.xz*k1))*blisko+nm(texture2D(nSkala,vW.xz*k2))*.8; po+=vec3(q.x,0.,q.y)*w.y*sk; } if(w.z>.05){ e+=(szcz(vW.xy*k1)*bs+1.-bs)*szcz(vW.xy*k2)*w.z; vec3 q=nm(texture2D(nSkala,vW.xy*k1))*blisko+nm(texture2D(nSkala,vW.xy*k2))*.8; po+=vec3(q.x,q.y,0.)*w.z*sk; } d *= mix(1.,clamp(e,.35,1.9),sk*.85); }
         c = mix(vec3(dot(c,vec3(.3,.6,.1))), c, .95-.10*gz)*vec3(1.,.985,1.02); c *= pow(clamp(dot(c,vec3(.3,.6,.1))/.30,.05,2.), .32); kol = mix(kol, c*mix(vec3(1.),clamp(d,.18,2.6),.30+.62*blisko)*(.86+.28*m2)*.66, ort.a); pertT = mix(pertT, po, ort.a); }
-      // daleko: lasy w dolinie, śnieg na graniach
+${j.plac ? '      if (ort.a < .995) kol = mix(mix(vec3(dot(kol, vec3(.3,.6,.1))), kol, .45)*vec3(1.06,.97,.80)*.92, kol, ort.a); // poza zdjęciem późne lato, tak samo zgaszone jak na nim\n' : ''}      // daleko: lasy w dolinie, śnieg na graniach
       float las = smoothstep(2230.,2080., alt+(m3-.5)*260.+(m1-.5)*120.)*smoothstep(700.,1500.,dl)*(1.-smoothstep(.34,.5,st))*(1.-ort.a); kol = mix(kol, vec3(.030,.052,.026)*(0.7+m2), las*.92);
       if (uLas > .5) { las = 0.; float ko = wl*smoothstep(230.,420.,dl), ci = wl*(1.-ko); gAo = 1.-.42*ci; if (ko > .01) { float bu = fb(vW.xz*.13); vec2 bq = vW.xz*.16; kol = mix(kol, mix(vec3(.022,.042,.014), vec3(.078,.118,.036), bu)*(.75+.5*m3), ko); pertT = mix(pertT, vec3(sz(bq-vec2(.3,0.))-sz(bq+vec2(.3,0.)), 0., sz(bq-vec2(0.,.3))-sz(bq+vec2(0.,.3)))*1.5, ko); } float cd = ci*smoothstep(38.,58.,dl); if (cd > .01) gCien = mix(1., .16+.84*smoothstep(.52,.72,fb(vW.xz*.30)), cd); }
       float sn = smoothstep(2920.,3120., alt+(m1-.5)*420.+(m2-.5)*140. - N.z*120.)*(1.-smoothstep(.30,.52,st+(m2-.5)*.25)); kol = mix(kol, vec3(.86,.90,.96), sn); pertT *= 1.-.85*max(sn,las);
-      diffuseColor.rgb = kol; gN = normalize(N + pertT*.95);`,
+${j.plac ? `      float pc = placM(vW.xz); if (pc > .01) { vec3 a = texture2D(tLisc, uv*.36).rgb, b = texture2D(tLisc, uv*.057+.4).rgb; float g = dot(a,vec3(.333)), gb = dot(b,vec3(.333)); vec3 q = vec3(.245,.243,.24)*mix(1., (.45+g*2.6)*(.6+gb*1.9), .75)*(.84+.30*fb(uv*.11)); float pk = abs(sz(uv*.42+fb(uv*1.7)*1.3)-.5); q = mix(q, vec3(.035), (1.-smoothstep(.004,.012,pk))*step(.56,sz(uv*.07+9.))*(1.-smoothstep(10.,42.,dl))*.35); kol = mix(kol, q, pc); pertT = mix(pertT, vec3(nm(texture2D(nLisc, uv*.36)).xy*.9*(1.-smoothstep(20.,70.,dl)),0.).xzy, pc); }\n` : ''}      diffuseColor.rgb = kol; gN = normalize(N + pertT*.95);`,
     normalna: 'normal = normalize((viewMatrix*vec4(gN,0.)).xyz);',
-  }, uT, 'teren');
+  }, uT, j.plac ? 'teren-plac' : 'teren');
 
   // ---------- bliski teren w kaflach ----------
-  { const g = j.siatki[0], H = T.H[0], e0 = T.d.e0, l0 = T.d.l0, K = 64, kx = (g.nx - 1) / K, kz = (g.nz - 1) / K, krok = new Uint8Array(kx * kz);
+  const lod = j.plac ? terenLod(T, scena, matTeren, normalna, geo, opcje.cien < 2048 ? .75 : 1) : null;
+  if (!lod) { const g = j.siatki[0], H = T.H[0], e0 = T.d.e0, l0 = T.d.l0, K = 64, kx = (g.nx - 1) / K, kz = (g.nz - 1) / K, krok = new Uint8Array(kx * kz);
     for (let a = 0; a < kz; a++) for (let b = 0; b < kx; b++) { let m = 255; for (let i = 0; i <= K; i += 2) for (let q = 0; q <= K; q += 2) m = Math.min(m, e0[(a * K + i) * g.nx + b * K + q]); krok[a * kx + b] = m < 76 ? 1 : m < 180 ? 2 : 4; }
     const sas = (a, b) => a < 0 || b < 0 || a >= kz || b >= kx ? 4 : krok[a * kx + b], idx = {};
     for (const k of [1, 2, 4]) { const n = K / k, A = new Uint16Array(n * n * 6); let o = 0; for (let i = 0; i < n; i++) for (let q = 0; q < n; q++) { const p = i * (n + 1) + q; if ((i + q) & 1) A.set([p, p + n + 1, p + 1, p + 1, p + n + 1, p + n + 2], o); else A.set([p, p + n + 1, p + n + 2, p, p + n + 2, p + 1], o); o += 6; } idx[k] = new THREE.BufferAttribute(A, 1); }
@@ -133,17 +136,19 @@ export function budujSwiat(T, tex, scena, opcje) {
     } }
   // ---------- średni i daleki: tylko to, co widać z drogi ----------
   for (const n of [1, 2]) {
-    const g = j.siatki[n], w = j.siatki[n - 1], H = T.H[n], W = T.d['w' + n], l = T.d['l' + n], nr = new Int32Array(g.nx * g.nz).fill(-1), P = [], N = [], L = [], I = [], t = [0, 0, 0, 0], x1 = w.x + (w.nx - 1) * w.d, z1 = w.z + (w.nz - 1) * w.d;
-    const v = (i, q) => { const o = i * g.nx + q; if (nr[o] < 0) { nr[o] = P.length / 3; P.push(g.x + q * g.d, H[o], g.z + i * g.d); normalna(H, g.nx, g.nz, i, q, g.d, 1, t, 0); N.push(t[0], t[1], t[2], 0); L.push(l[o * 2], l[o * 2 + 1]); } return nr[o]; };
-    for (let i = 0; i < g.nz - 1; i++) for (let q = 0; q < g.nx - 1; q++) { if (!W[i * g.nx + q]) continue; const x = g.x + q * g.d, z = g.z + i * g.d; if (x > w.x + 2 && x + g.d < x1 - 2 && z > w.z + 2 && z + g.d < z1 - 2) continue; const a = v(i, q), b = v(i + 1, q), c = v(i, q + 1), d = v(i + 1, q + 1); I.push(a, b, d, a, d, c); }
+    const g = j.siatki[n], w = j.siatki[n - 1], H = T.H[n], W = T.d['w' + n], l = T.d['l' + n], nr = new Int32Array(g.nx * g.nz).fill(-1), t = [0, 0, 0, 0], x1 = w.x + (w.nx - 1) * w.d, z1 = w.z + (w.nz - 1) * w.d;
+    let P, N, L, I; const v = (i, q) => { const o = i * g.nx + q; if (nr[o] < 0) { nr[o] = P.length / 3; P.push(g.x + q * g.d, H[o], g.z + i * g.d); normalna(H, g.nx, g.nz, i, q, g.d, 1, t, 0); N.push(t[0], t[1], t[2], 0); L.push(l[o * 2], l[o * 2 + 1]); } return nr[o]; };
     const mt = matTeren.clone(); mt.onBeforeCompile = matTeren.onBeforeCompile; mt.customProgramCacheKey = matTeren.customProgramCacheKey; mt.polygonOffset = true; mt.polygonOffsetFactor = n * 2; mt.polygonOffsetUnits = n * 8;
-    const m = new THREE.Mesh(geo(new Float32Array(P), new Int8Array(N), new Uint8Array(L), new THREE.BufferAttribute(new Uint32Array(I), 1)), mt); m.frustumCulled = false; scena.add(m);
+    const KC = lod ? 48 : 1e5; for (let ci = 0; ci < g.nz - 1; ci += KC) for (let cq = 0; cq < g.nx - 1; cq += KC) { // w jednym kawałku albo, przy rzedniejącym terenie, w kwadratach, żeby nie rysować tego za plecami
+    P = []; N = []; L = []; I = []; const ei = Math.min(g.nz - 1, ci + KC), eq = Math.min(g.nx - 1, cq + KC); if (lod) for (let i = ci; i <= ei; i++) nr.fill(-1, i * g.nx + cq, i * g.nx + eq + 1);
+    for (let i = ci; i < ei; i++) for (let q = cq; q < eq; q++) { if (!W[i * g.nx + q]) continue; const x = g.x + q * g.d, z = g.z + i * g.d; if (x > w.x + 2 && x + g.d < x1 - 2 && z > w.z + 2 && z + g.d < z1 - 2) continue; const a = v(i, q), b = v(i + 1, q), c = v(i, q + 1), d = v(i + 1, q + 1); I.push(a, b, d, a, d, c); }
+    if (!I.length) continue; const m = new THREE.Mesh(geo(new Float32Array(P), new Int8Array(N), new Uint8Array(L), new THREE.BufferAttribute(new Uint32Array(I), 1)), mt); m.frustumCulled = !!lod; m.matrixAutoUpdate = !lod; scena.add(m); }
   }
 
   // ---------- asfalt ----------
-  const matDroga = wypiecz(new THREE.MeshStandardMaterial({ roughness: .86 }), '\nvW = position; vNW = normal; vD = aD;', {
-    deklV: 'attribute vec3 aD; varying vec3 vD; varying vec3 vW; varying vec3 vNW;',
-    dekl: 'varying vec3 vD; varying vec3 vW; varying vec3 vNW; uniform sampler2D tAsf,nAsf,tPiarg,nPiarg; uniform float uLin, uKr; vec3 gN; float gR;' + SZUM + LAS,
+  const matDroga = wypiecz(new THREE.MeshStandardMaterial({ roughness: .86 }), '\nvW = position; vNW = normal; vD = aD;' + (j.plac ? ' vP = aP;' : ''), {
+    deklV: 'attribute vec3 aD; varying vec3 vD; varying vec3 vW; varying vec3 vNW;' + (j.plac ? 'attribute float aP; varying float vP;' : ''),
+    dekl: (j.plac ? `varying float vP; uniform vec2 uOs[${j.osie.length}];` : '') + 'varying vec3 vD; varying vec3 vW; varying vec3 vNW; uniform sampler2D tAsf,nAsf,tPiarg,nPiarg; uniform float uLin, uKr; vec3 gN; float gR;' + SZUM + LAS,
     kolor: `
       float off = vD.x, s = vD.y, hw = vD.z+uKr, ao = abs(off), dl = vFogDepth; vec2 uv = vW.xz;
       vec3 a = texture2D(tAsf, uv*.36).rgb, b = texture2D(tAsf, uv*.057+.4).rgb; float g = dot(a,vec3(.333)), gb = dot(b,vec3(.333));
@@ -157,23 +162,23 @@ export function budujSwiat(T, tex, scena, opcje) {
       // linie
       float zuz = smoothstep(.28,.52, fb(uv*2.6)+.12), aa = fwidth(off)*.8+.008;
       float kr = 1.-smoothstep(.055+uKr*.03,.055+uKr*.03+aa, abs(ao-(hw-.30))); float sr = uKr > 0. ? 0. : (1.-smoothstep(.05,.05+aa, ao))*step(fract(s/7.5),.42); if (uKr > 0.) zuz = .55+.45*zuz;
-      kol = mix(kol, vec3(.74,.735,.71), max(kr,sr)*zuz*.92*step(uLin, s));
+${j.plac ? `      { float wOs = 0.; for (int i = 0; i < ${j.osie.length}; i++) wOs = max(wOs, step(uOs[i].x, s)*step(s, uOs[i].y)); sr = wOs*(1.-smoothstep(.065,.065+aa, ao)); kr *= mix(1., step(fract(s*.5),.5), step(.5, vP)); }\n` : ''}      kol = mix(kol, vec3(.74,.735,.71), max(kr,sr)*zuz*.92*step(uLin, s));
       // postrzępiony brzeg w żwir
-      float kraw = smoothstep(-.16,.10, ao-hw+(fb(uv*3.1)-.5)*.55); vec3 zw = texture2D(tPiarg, uv*.33).rgb; zw = mix(zw, vec3(dot(zw,vec3(.333))), .6)*1.5; kol = mix(kol, zw*vec3(1.,.97,.92), kraw);
+      float kraw = smoothstep(-.16,.10, ao-hw+(fb(uv*3.1)-.5)*.55); ${j.plac ? 'kraw *= 1.-smoothstep(.4,.6,vP); ' : ''}vec3 zw = texture2D(tPiarg, uv*.33).rgb; zw = mix(zw, vec3(dot(zw,vec3(.333))), .6)*1.5; kol = mix(kol, zw*vec3(1.,.97,.92), kraw);
       if (uLas > .5) { float wl = lasM(uv), li = wl*smoothstep(-1.2,-.1,ao-hw)*smoothstep(.54,.62,fb(uv*5.)); kol = mix(kol, vec3(.17,.105,.05)*(.7+.6*g), li*.8); kol *= mix(vec3(1.), vec3(.66,.58,.46), kraw*wl); gAo = 1.-.30*wl; gCien = mix(1., .16+.84*smoothstep(.50,.72,fb(uv*.26)), wl*smoothstep(38.,58.,dl)); }
       vec3 n1 = nm(texture2D(nAsf, uv*.36)), n2 = nm(texture2D(nPiarg, uv*.33)); vec2 np = mix(n1.xy*.9, n2.xy*1.1, kraw)*(1.-smoothstep(20.,70.,dl));
       diffuseColor.rgb = kol; gN = normalize(normalize(vNW)+vec3(np.x,0.,np.y));`,
     normalna: 'normal = normalize((viewMatrix*vec4(gN,0.)).xyz);',
-  }, { uKr: { value: j.mury ? .48 : 0 }, uLin: { value: j.linie ?? -1 }, tAsf: { value: tex.asfalt }, nAsf: { value: tex.asfaltN }, tPiarg: uT.tPiarg, nPiarg: uT.nPiarg, ...uL }, 'droga');
+  }, { ...(j.osie ? { uOs: { value: j.osie.map(q => new THREE.Vector2(...q)) } } : {}), uKr: { value: j.mury ? .48 : 0 }, uLin: { value: j.linie ?? -1 }, tAsf: { value: tex.asfalt }, nAsf: { value: tex.asfaltN }, tPiarg: uT.tPiarg, nPiarg: uT.nPiarg, ...uL }, j.plac ? 'droga-plac' : 'droga');
   const brzeg = j.mury ? brzegStelvio(T) : { '-1': new Uint8Array(dr.n), '1': new Uint8Array(dr.n) }; // 0 nic, 1 murek, 2 bariera, 3 mur oporowy
-  { const mr = (st, s) => j.mury && brzeg[st][s] === 1, pr = (h, s) => [-h - (mr(-1, s) ? .62 : 1.35), -h - .5, -h, -h / 2, 0, h / 2, h, h + .5, h + (mr(1, s) ? .62 : 1.35)], n = 9, KW = 60, p = {};
+  { const mr = (st, s) => j.mury && brzeg[st][s] === 1, pr = (h, s) => [-h - (mr(-1, s) ? .62 : 1.35), -h - .5, -h, -h / 2, 0, h / 2, h, h + .5, h + (mr(1, s) ? .62 : 1.35)], n = 9, KW = lod ? 120 : 60, p = {}, na = (j.placy || []).reduce((o, [st, a, b]) => { o[st].fill(1, a, b); return o; }, { '-1': new Uint8Array(dr.n), '1': new Uint8Array(dr.n) });
     for (let s0 = 0; s0 < dr.n - 2; s0 += KW) {
-      const m = Math.min(KW, dr.n - 2 - s0) + 1, P = new Float32Array(m * n * 3), N = new Float32Array(m * n * 3), L = new Uint8Array(m * n * 2), D = new Float32Array(m * n * 3), I = [];
+      const m = Math.min(KW, dr.n - 2 - s0) + 1, P = new Float32Array(m * n * 3), N = new Float32Array(m * n * 3), L = new Uint8Array(m * n * 2), D = new Float32Array(m * n * 3), Pl = new Float32Array(m * n), I = [];
       for (let i = 0; i < m; i++) { dr.wez(s0 + i, p); const hw = p.hw, th = p.th, sp = p.spadek; pr(hw, s0 + i).forEach((o, q) => {
-        const k = i * n + q, x = p.x - Math.sin(th) * o, z = p.z + Math.cos(th) * o, br = q === 0 || q === n - 1; P[k * 3] = x; P[k * 3 + 1] = p.y + p.bank * Math.max(-hw - .5, Math.min(hw + .5, o)) - (br && !mr(q ? 1 : -1, s0 + i) ? .42 : 0) + .02; P[k * 3 + 2] = z;
+        const k = i * n + q, x = p.x - Math.sin(th) * o, z = p.z + Math.cos(th) * o, br = q === 0 || q === n - 1; P[k * 3] = x; P[k * 3 + 1] = p.y + p.bank * Math.max(-hw - .5, Math.min(hw + .5, o)) - (br && !mr(q ? 1 : -1, s0 + i) ? na[q ? 1 : -1][s0 + i] ? .04 : .42 : 0) + .02; Pl[k] = na[q < 4 ? -1 : 1][s0 + i]; P[k * 3 + 2] = z;
         const nx = -Math.cos(th) * sp + Math.sin(th) * p.bank, nz = -Math.sin(th) * sp - Math.cos(th) * p.bank, l = Math.hypot(nx, 1, nz); N[k * 3] = nx / l; N[k * 3 + 1] = 1 / l; N[k * 3 + 2] = nz / l;
         const w = T.swiatlo(x, z); L[k * 2] = w[0]; L[k * 2 + 1] = Math.max(w[1], 150); D[k * 3] = o; D[k * 3 + 1] = s0 + i; D[k * 3 + 2] = hw; if (i < m - 1 && q < n - 1) I.push(k, k + 1, k + n, k + 1, k + n + 1, k + n); }); }
-      const g = geo(P, N, L, I); g.setAttribute('aD', new THREE.BufferAttribute(D, 3)); const me = new THREE.Mesh(g, matDroga); me.receiveShadow = true; me.matrixAutoUpdate = false; scena.add(me);
+      const g = geo(P, N, L, I); g.setAttribute('aD', new THREE.BufferAttribute(D, 3)); if (j.plac) g.setAttribute('aP', new THREE.BufferAttribute(Pl, 1)); const me = new THREE.Mesh(g, matDroga); me.receiveShadow = true; me.matrixAutoUpdate = false; scena.add(me);
     } }
 
   // ---------- murki i bariery po stronie przepaści ----------
@@ -186,7 +191,8 @@ export function budujSwiat(T, tex, scena, opcje) {
       if (s < b) { const k = baza + (s - a) * 2; if (st < 0) I.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); else I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } } }
     const g = geo(new Float32Array(P), new Float32Array(N), new Uint8Array(L), I); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(U), 2)); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; scena.add(m);
   };
-  if (j.mury) murki(T, scena, matMur, matTeren);
+  if (j.mury) { murki(T, scena, matMur, matTeren); if (j.sciany) sciany(T, scena, matMur, matTeren, wypiecz); if (j.bryly) hotele(T, scena);
+    for (const [st, a, b, d] of j.bariery || []) { pas(a, b, st, [[[.66, .42], [.58, .49]], [[.58, .49], [.58, .55]], [[.58, .55], [.65, .60]], [[.65, .60], [.58, .65]], [[.58, .65], [.58, .71]], [[.58, .71], [.66, .78]]].map(q => q.map(([o, h]) => [o + d, h])), matBar, .5); for (let c = a; c <= b; c += 3) slupki.push([c, st, d]); } }
   else for (const st of [-1, 1]) {
     const pot = new Uint8Array(dr.n); for (let s = 0; s < dr.n - 2; s++) { const q = dr.punkt(s, 0, p), o = st * (q.hw + 8), y = T.wys(q.x - Math.sin(q.th) * o, q.z + Math.cos(q.th) * o); pot[s] = q.y - y > 1.5 ? 1 : 0; }
     for (const [a, b] of j.mosty || []) pot.fill(0, Math.floor(a) - 1, Math.ceil(b) + 2);
@@ -198,10 +204,11 @@ export function budujSwiat(T, tex, scena, opcje) {
         a = b; }
       s = e + 1; }
   }
-  { const g = new THREE.BoxGeometry(.09, .95, .12), m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x8d9294, roughness: .6, metalness: .5 }), slupki.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), e1 = new THREE.Vector3(1, 1, 1); slupki.forEach(([s, st], i) => { dr.wez(s, p); const o = st * (p.hw + .74); M.compose(new THREE.Vector3(p.x - Math.sin(p.th) * o, p.y + p.bank * o + .3, p.z + Math.cos(p.th) * o), Q.setFromAxisAngle(Y, -p.th), e1); m.setMatrixAt(i, M); }); m.castShadow = true; m.frustumCulled = false; scena.add(m); }
+  { const g = new THREE.BoxGeometry(.09, .95, .12), m = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x8d9294, roughness: .6, metalness: .5 }), slupki.length), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), e1 = new THREE.Vector3(1, 1, 1); slupki.forEach(([s, st, d = 0], i) => { dr.wez(s, p); const o = st * (p.hw + .74 + d); M.compose(new THREE.Vector3(p.x - Math.sin(p.th) * o, p.y + p.bank * o + .3, p.z + Math.cos(p.th) * o), Q.setFromAxisAngle(Y, -p.th), e1); m.setMatrixAt(i, M); }); m.castShadow = true; m.frustumCulled = false; scena.add(m); }
   for (const [a, b] of j.mosty || []) { for (const st of [-1, 1]) brzeg[st].fill(2, Math.floor(a), Math.ceil(b)); most(T, scena, a, b); }
   if (T.d.woda) woda(T, scena); if (j.tory) tory(T, scena); if (j.slupy) slupy(T, scena);
   swiat.brzeg = brzeg;
+  if (j.plac) { const g = j.plac; T.plac = (X, Z) => { const u = Math.floor(X - g.x), v = Math.floor(Z - g.z); return u >= 0 && v >= 0 && u < g.nx && v < g.nz && T.d.plac[v * g.nx + u] > 60; }; } // na asfalcie nie rośnie trawa
   if (O) { // barwa ziemi dla kęp trawy i kamieni przy drodze: ta sama, którą widać pod nimi
     const im = tex.ort0.image, W = 1750, Hh = Math.round(W * im.height / im.width), c = document.createElement('canvas'); c.width = W; c.height = Hh; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, W, Hh); const D = x.getImageData(0, 0, W, Hh).data, [X0, Z0, sx, sz] = j.ort[0], l = v => (v / 255) ** 2.2;
     T.barwa = (X, Z) => { const o = (Math.min(Hh - 1, Math.max(0, Math.floor((Z - Z0) / sz * Hh))) * W + Math.min(W - 1, Math.max(0, Math.floor((X - X0) / sx * W)))) * 4; return [l(D[o]), l(D[o + 1]), l(D[o + 2])]; }; }
@@ -221,7 +228,7 @@ export function budujSwiat(T, tex, scena, opcje) {
   const kopula = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), nieboM); kopula.frustumCulled = false; kopula.renderOrder = -1; scena.add(kopula);
   scena.fog = new THREE.FogExp2(0xa9c2de, tr.las ? 1 / 9000 : 1 / 17000);
   const sun = new THREE.DirectionalLight(0xfff1dc, 3.5); sun.castShadow = true; sun.shadow.mapSize.set(opcje.cien, opcje.cien); const sc = sun.shadow.camera; sc.left = sc.bottom = -38; sc.right = sc.top = 38; sc.near = 1; sc.far = 220; sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; scena.add(sun, sun.target, new THREE.HemisphereLight(0xc4d8f4, 0xb3a58e, 1.25)); swiat.sun = sun;
-  swiat.klatka = (kam, przod, t) => { zegar.value = t; const c = sun.target.position; c.copy(kam.position).addScaledVector(przod, 22); c.x = Math.round(c.x * 4) / 4; c.y = Math.round(c.y * 4) / 4; c.z = Math.round(c.z * 4) / 4; sun.position.copy(c).addScaledVector(T.sun, 110); };
+  swiat.klatka = (kam, przod, t) => { zegar.value = t; lod?.(kam); const c = sun.target.position; c.copy(kam.position).addScaledVector(przod, 22); c.x = Math.round(c.x * 4) / 4; c.y = Math.round(c.y * 4) / 4; c.z = Math.round(c.z * 4) / 4; sun.position.copy(c).addScaledVector(T.sun, 110); };
   swiat.zegar = zegar; return swiat;
 }
 

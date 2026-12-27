@@ -12,14 +12,14 @@ Sterowanie: strzałki w bok pochylają, spacja to hamulec przedni, strzałka w d
 - Wysokości: Terrain Tiles (Mapzen), AWS Open Data, https://registry.opendata.aws/terrain-tiles/
 - Stelvio, rzeźba: Digital Terrain Model i Digital Surface Model 2,5 m z lidaru, Provincia autonoma di Bolzano – Alto Adige, CC0 1.0, https://geonetwork1.civis.bz.it
 - Stelvio, kolory ziemi, szerokość drogi i murki: ortofoto 2023 co 20 cm, © Provincia autonoma di Bolzano – Alto Adige, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), przerobione: zmniejszone, zdjęta droga i cienie, wyrównana jasność
-- Ucieczka, podjazd od Bormio: swissALTI3D (rzeźba co 0,5 m, 2023) i SWISSIMAGE (zdjęcie co 10 cm, 2025), przerobione, © swisstopo, https://www.swisstopo.admin.ch
+- Ucieczka, podjazd od Bormio i przełęcz: swissALTI3D (rzeźba co 0,5 m, 2023), swissSURFACE3D (dachy i mury co 0,5 m, 2021) i SWISSIMAGE (zdjęcie co 10 cm, 2025), przerobione. Źródło: © swisstopo, https://www.swisstopo.admin.ch
 - Równica: teren, drzewa i zdjęcia lotnicze z danych GUGiK, https://www.geoportal.gov.pl
 - Tekstury i niebo: Poly Haven, CC0
 - Silnik: three.js, MIT. Czcionka: Barlow Condensed, OFL
 
 ## Budowanie
 
-`npm install && npm run build` składa stronę do `docs/`. Teren i tekstury przygotowują skrypty w `tools/`: całe trasy odtwarzają `tools/rownica.sh` i `tools/stelvio.sh`.
+`npm install && npm run build` składa stronę do `docs/`. Teren i tekstury przygotowują skrypty w `tools/`: całe trasy odtwarzają `tools/rownica.sh`, `tools/stelvio.sh` i po nim `tools/ucieczka.sh`. Głos dyrektora nagrywa `tools/radio.mjs`.
 
 ## Modele
 
