@@ -69,7 +69,7 @@ export function budujSwiat(T, tex, scena, opcje) {
     kolor: `
       vec3 N = normalize(vNW); float dl = vFogDepth, alt = vW.y/uS;
       float m1 = fb(vW.xz*.011), m2 = fb(vW.xz*.09+4.), m3 = sz(vW.xz*.0023);
-      float st = 1.-N.y + (m2-.5)*.16;
+      float st = 1.-N.y + (m2-.5)*.16 + (fb(vW.xz*.55+2.)-.5)*.30*(1.-smoothstep(80.,300.,dl));
       float wS = smoothstep(.20,.34,st);
       float wP = clamp(smoothstep(.56,.74, m1*.72+m2*.36 + (alt-2640.)*.00075 + st*.55),0.,1.)*(1.-wS);
       float wT = 1.-wS-wP;
@@ -106,7 +106,7 @@ export function budujSwiat(T, tex, scena, opcje) {
         const gi = a * K + i * k, gj = b * K + q * k, o = i * n + q; let h = H[gi * g.nx + gj];
         const kr = (m, wzdluz) => { if (m <= k) return; const w = wzdluz ? q * k : i * k, r = w % m; if (!r) return; const lo = w - r, f = r / m; h = wzdluz ? H[gi * g.nx + b * K + lo] * (1 - f) + H[gi * g.nx + b * K + lo + m] * f : H[(a * K + lo) * g.nx + gj] * (1 - f) + H[(a * K + lo + m) * g.nx + gj] * f; };
         if (i === 0) kr(sas(a - 1, b), true); else if (i === n - 1) kr(sas(a + 1, b), true); if (q === 0) kr(sas(a, b - 1), false); else if (q === n - 1) kr(sas(a, b + 1), false);
-        P[o * 3] = g.x + gj * g.d; P[o * 3 + 1] = h; P[o * 3 + 2] = g.z + gi * g.d; normalna(H, g.nx, g.nz, gi, gj, g.d, k, N, o * 4); L[o * 2] = l0[(gi * g.nx + gj) * 2]; L[o * 2 + 1] = l0[(gi * g.nx + gj) * 2 + 1];
+        P[o * 3] = g.x + gj * g.d; P[o * 3 + 1] = h; P[o * 3 + 2] = g.z + gi * g.d; normalna(H, g.nx, g.nz, gi, gj, g.d, Math.max(2, k), N, o * 4); L[o * 2] = l0[(gi * g.nx + gj) * 2]; L[o * 2 + 1] = l0[(gi * g.nx + gj) * 2 + 1];
       }
       const m = new THREE.Mesh(geo(P, N, L, idx[k]), matTeren); m.receiveShadow = true; m.matrixAutoUpdate = false; scena.add(m);
     } }
@@ -126,11 +126,11 @@ export function budujSwiat(T, tex, scena, opcje) {
     kolor: `
       float off = vD.x, s = vD.y, hw = vD.z, ao = abs(off), dl = vFogDepth; vec2 uv = vW.xz;
       vec3 a = texture2D(tAsf, uv*.36).rgb, b = texture2D(tAsf, uv*.057+.4).rgb; float g = dot(a,vec3(.333)), gb = dot(b,vec3(.333));
-      float mk = fb(uv*.35), md = fb(vec2(off*.5, s*.045)), bl = 1.-smoothstep(25.,90.,dl);
+      float mk = fb(uv*.35), md = fb(vec2(off*.5, s*.045)), bl = 1.-smoothstep(10.,42.,dl);
       vec3 kol = vec3(.245,.243,.24)*mix(1., (.45+g*2.6)*(.6+gb*1.9), .75);
       kol *= .86+.30*md; float slad = exp(-pow((ao-1.65-sign(ao-1.65)*.0)/.95,2.)); kol *= 1.-.10*slad;
       // łaty i spękania zalane smołą
-      vec2 kom = floor(vec2((off+9.)/1.9, s/6.5)); float lat = step(.90, h21(kom+3.1)); vec2 fk = fract(vec2((off+9.)/1.9, s/6.5)); float br = min(min(fk.x,1.-fk.x)*1.9, min(fk.y,1.-fk.y)*6.5);
+      vec2 kom = floor(vec2((off+9.)/1.9, s/6.5)); float lat = step(.945, h21(kom+3.1)); vec2 fk = fract(vec2((off+9.)/1.9, s/6.5)); float br = min(min(fk.x,1.-fk.x)*1.9, min(fk.y,1.-fk.y)*6.5);
       kol = mix(kol, kol*.66, lat*smoothstep(.02,.06,br)); kol = mix(kol, vec3(.03), lat*(1.-smoothstep(.02,.05,br))*.8);
       float pk = abs(sz(uv*.42+fb(uv*1.7)*1.3)-.5); kol = mix(kol, vec3(.035), (1.-smoothstep(.004,.012,pk))*step(.56,sz(uv*.07+9.))*bl*.85);
       // linie
@@ -155,7 +155,7 @@ export function budujSwiat(T, tex, scena, opcje) {
 
   // ---------- murki i bariery po stronie przepaści ----------
   const brzeg = { '-1': new Uint8Array(dr.n), '1': new Uint8Array(dr.n) }; // 0 nic, 1 murek, 2 bariera
-  const matMur = wypiecz(new THREE.MeshStandardMaterial({ map: tex.mur, normalMap: tex.murN, roughness: .95, color: 0xffffff, normalScale: new THREE.Vector2(.7, .7) }), '', {}, {}, 'mur');
+  const matMur = wypiecz(new THREE.MeshStandardMaterial({ map: tex.mur, normalMap: tex.murN, roughness: .95, color: new THREE.Color(1.75, 1.68, 1.55), normalScale: new THREE.Vector2(.7, .7) }), '', {}, {}, 'mur');
   const matBar = wypiecz(new THREE.MeshStandardMaterial({ color: 0xb4b9bb, roughness: .42, metalness: .75, side: THREE.DoubleSide }), '', {}, {}, 'bar');
   const slupki = [], p = {};
   const pas = (a, b, st, prof, mat, uv) => { // prof: lista ścianek [[o,h],[o,h]]
@@ -185,7 +185,7 @@ export function budujSwiat(T, tex, scena, opcje) {
   swiat.ileAgrafek = ile;
 
   // ---------- niebo, słońce ----------
-  const nieboM = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false, uniforms: { t: { value: tex.niebo }, obr: { value: opcje.obrot } }, vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix*vec4(mat3(viewMatrix)*position,1.); }', fragmentShader: `varying vec3 d; uniform sampler2D t; uniform float obr; void main(){ vec3 n = normalize(d); float u = atan(n.z,n.x)/6.2831853+.5+obr; float v = acos(clamp(n.y,-1.,1.))/3.14159265*2048./1100.; vec2 q = vec2(u, 1.-min(v,.995)); vec3 c = texture2D(t, q).rgb; gl_FragColor = vec4(c,1.);
+  const nieboM = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false, uniforms: { t: { value: tex.niebo }, obr: { value: opcje.obrot }, jas: { value: opcje.post ? 1.75 : 1 } }, vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix*vec4(mat3(viewMatrix)*position,1.); }', fragmentShader: `varying vec3 d; uniform sampler2D t; uniform float obr, jas; void main(){ vec3 n = normalize(d); float u = atan(n.z,n.x)/6.2831853+.5+obr; float v = acos(clamp(n.y,-1.,1.))/3.14159265*2048./1100.; vec2 q = vec2(u, 1.-min(v,.995)); vec3 c = texture2D(t, q).rgb; gl_FragColor = vec4(c*jas,1.);
 #include <colorspace_fragment>
   }` });
   const kopula = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), nieboM); kopula.frustumCulled = false; kopula.renderOrder = -1; scena.add(kopula);

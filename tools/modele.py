@@ -23,5 +23,5 @@ t0 = sum(len(p.vertices)-2 for p in me.polygons)
 if t0 > tris: m = o.modifiers.new('d', 'DECIMATE'); m.ratio = tris/t0; bpy.ops.object.modifier_apply(modifier='d')
 for im in bpy.data.images:
     if im.size[0] > tex or im.size[1] > tex: k = tex/max(im.size); im.scale(max(1, int(im.size[0]*k)), max(1, int(im.size[1]*k)))
-bpy.ops.export_scene.gltf(filepath=wy, export_format='GLB', export_image_format='WEBP', export_image_quality=82, export_yup=True, export_animations=False)
+bpy.ops.export_scene.gltf(filepath=wy, export_format='GLB', export_image_format=os.environ.get('FMT', 'WEBP'), export_image_quality=82, export_jpeg_quality=82, export_yup=True, export_animations=False)
 lo, hi = bb(); print('GOTOWE', os.path.basename(wy), 'trojkaty', t0, '->', sum(len(p.vertices)-2 for p in me.polygons), 'wymiary %.2f %.2f %.2f' % tuple(hi-lo), 'materialy', len(me.materials), '%d KB' % (os.path.getsize(wy)//1024))

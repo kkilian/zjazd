@@ -1,15 +1,18 @@
 import * as THREE from 'three';
+import { Post } from './post.js';
 import { Teren, budujSwiat, wczytajTekstury } from './swiat.js';
 import { Rower, vBezp, G } from './fizyka.js';
 import { budujRower } from './widok.js';
 import { Dzwiek } from './dzwiek.js';
+import { Przeszkody, wczytajModele } from './przeszkody.js';
 const $ = q => document.querySelector(q), par = new URLSearchParams(location.search), telefon = matchMedia('(pointer: coarse)').matches || par.has('dotyk'), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 if (telefon) document.body.classList.add('dotyk');
 const plotno = $('canvas#gra'), R = new THREE.WebGLRenderer({ canvas: plotno, antialias: true, powerPreference: 'high-performance' });
 R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .92; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
 const scena = new THREE.Scene(), kam = new THREE.PerspectiveCamera(66, 1, .06, 42000); kam.rotation.order = 'YXZ';
+const post = telefon || par.has('bezpost') ? null : new Post();
 let dpr = Math.min(devicePixelRatio || 1, telefon ? 1.5 : 1.35); const dprMin = telefon ? .8 : .75;
-function rozmiar() { R.setPixelRatio(dpr); R.setSize(innerWidth, innerHeight, false); kam.aspect = innerWidth / innerHeight; kam.updateProjectionMatrix(); } addEventListener('resize', rozmiar); rozmiar();
+function rozmiar() { R.setPixelRatio(dpr); R.setSize(innerWidth, innerHeight, false); post?.rozmiar(R); kam.aspect = innerWidth / innerHeight; kam.updateProjectionMatrix(); } addEventListener('resize', rozmiar); rozmiar();
 
 const we = { skret: 0, przod: 0, tyl: 0, pedal: 0, tuck: false }, kl = new Set(), dz = new Dzwiek();
 const MAPA = { ArrowLeft: 'L', KeyA: 'L', ArrowRight: 'P', KeyD: 'P', Space: 'przod', ArrowDown: 'tyl', KeyS: 'tyl', ArrowUp: 'pedal', KeyW: 'pedal', ShiftLeft: 'tuck', ShiftRight: 'tuck' };
@@ -23,13 +26,13 @@ for (const n of ['pointerup', 'pointercancel']) strefa.addEventListener(n, e => 
 for (const b of document.querySelectorAll('[data-k]')) { const k = b.dataset.k; b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); kl.add(k); b.classList.add('on'); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { kl.delete(k); b.classList.remove('on'); }); }
 document.addEventListener('contextmenu', e => e.preventDefault());
 
-let stan = 'laduje', cicho = false, T, dr, swiat, bike, rw, czas = 0, upadki = 0, hist = 0, gl = { yaw: 0, pitch: 0, roll: 0, y: 1.42, tr: 0 }, start0 = +(par.get('s') || 4), rekord = +(localStorage.getItem('zjazd.stelvio.rekord') || 0);
-let zal = 0; const CEL = 14, postep = () => { zal++; $('#pasek i').style.width = Math.min(100, zal / CEL * 100) + '%'; };
+let stan = 'laduje', cicho = false, T, dr, swiat, bike, rw, prz, czas = 0, upadki = 0, hist = 0, gl = { yaw: 0, pitch: 0, roll: 0, y: 1.42, tr: 0 }, start0 = +(par.get('s') || 4), rekord = +(localStorage.getItem('zjazd.stelvio.rekord') || 0);
+let zal = 0; const CEL = 23, postep = () => { zal++; $('#pasek i').style.width = Math.min(100, zal / CEL * 100) + '%'; };
 const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`;
 const pokaz = (co, tak) => $(co).classList.toggle('jest', tak);
 
 function ruszaj() { dz.start(); stan = 'jazda'; pokaz('#start', false); pokaz('#hud', true); if (telefon) { pokaz('#dotyk', true); document.documentElement.requestFullscreen?.().catch(() => {}); screen.orientation?.lock?.('landscape').catch(() => {}); } }
-function odNowa() { czas = 0; upadki = 0; bike.reset(start0); stan = 'jazda'; pokaz('#meta', false); pokaz('#pauza', false); pokaz('#gleba', false); }
+function odNowa() { czas = 0; upadki = 0; bike.reset(start0); prz.nowaGra(); stan = 'jazda'; pokaz('#meta', false); pokaz('#pauza', false); pokaz('#gleba', false); }
 function pauza(t) { stan = t ? 'pauza' : 'jazda'; pokaz('#pauza', t); }
 $('#ruszaj').addEventListener('click', ruszaj); $('#jeszcze').addEventListener('click', odNowa); $('#wroc').addEventListener('click', () => pauza(false)); $('#stop').addEventListener('click', () => pauza(true));
 
@@ -57,25 +60,26 @@ function hud(t) {
 }
 function profil() { const n = 160, P = []; let lo = 1e9, hi = -1e9; for (let i = 0; i <= n; i++) { const y = dr.wez(i / n * dr.meta, {}).y; P.push(y); lo = Math.min(lo, y); hi = Math.max(hi, y); } $('#profil path').setAttribute('d', 'M0,40 ' + P.map((y, i) => `L${(i / n * 300).toFixed(1)},${(38 - (y - lo) / (hi - lo) * 34).toFixed(1)}`).join(' ') + ' L300,40Z'); $('#profil g').innerHTML = dr.agrafki.filter(a => a < dr.meta).map(a => `<line x1="${a / dr.meta * 300}" x2="${a / dr.meta * 300}" y1="36" y2="40"/>`).join(''); }
 
+function gleba() { const u = bike.upadek; u.zgl = true; upadki++; dz.lup(); $('#gleba b').textContent = u.co; $('#gleba span').textContent = u.rada; pokaz('#gleba', true); }
 const pom = { n: 0, t: 0, fps: 0 }; let ost = performance.now(), akum = 0, zegar = 0;
 function klatka(now) {
   requestAnimationFrame(klatka); const surowe = (now - ost) / 1000, dt = Math.min(.05, surowe); ost = now; zegar += dt; if (!bike) return;
   if (stan === 'jazda') {
-    if (bike.upadek) { bike.upadek.t += dt; czas += dt; if (bike.upadek.t > 2.6) { const s = Math.max(4, bike.s - 14); bike.reset(s, .8); bike.v = 3; gl.roll = 0; gl.yaw = 0; pokaz('#gleba', false); } }
-    else { par.has('bot') ? bot() : czytaj(); akum += dt; while (akum >= 1 / 120) { bike.krok(1 / 120, we); akum -= 1 / 120; } czas += dt; if (bike.upadek) { upadki++; dz.lup(); $('#gleba b').textContent = bike.upadek.co; $('#gleba span').textContent = bike.upadek.rada; pokaz('#gleba', true); }
+    if (bike.upadek) { bike.upadek.t += dt; czas += dt; if (bike.upadek.t > 2.6) { const s = Math.max(4, bike.s - 14); bike.reset(s, .8); bike.v = 3; bike.duch = 2; prz.wznow(s); gl.roll = 0; gl.yaw = 0; pokaz('#gleba', false); } }
+    else { par.has('bot') ? bot() : czytaj(); akum += dt; while (akum >= 1 / 120) { bike.krok(1 / 120, we); akum -= 1 / 120; } czas += dt; 
       if (bike.s >= dr.meta) { stan = 'meta'; const nowy = !rekord || czas < rekord; if (nowy && start0 < 10 && !par.has('bot')) { rekord = czas; localStorage.setItem('zjazd.stelvio.rekord', czas); } $('#m-czas').textContent = fmt(czas); $('#m-info').textContent = `Upadki: ${upadki}. ` + (nowy ? 'To Twój rekord.' : `Rekord: ${fmt(rekord)}.`); pokaz('#meta', true); } }
     hud(zegar);
   } else if (stan === 'start') { bike.v = 0; }
-  kamera(stan === 'pauza' ? 0 : dt); rw.lic.rysuj(zegar, bike, T.S); swiat.klatka(kam, fw, zegar); dz.klatka(bike, stan === 'jazda' && !bike.upadek); R.render(scena, kam);
+  kamera(stan === 'pauza' ? 0 : dt); rw.dlonie.zegnij(bike.przod, bike.tyl); prz.klatka(stan === 'pauza' ? 0 : dt, bike, kam, fw, stan === 'jazda'); if (bike.upadek && !bike.upadek.zgl) gleba(); rw.lic.rysuj(zegar, bike, T.S); swiat.klatka(kam, fw, zegar); dz.klatka(bike, stan === 'jazda' && !bike.upadek); if (post) post.rysuj(R, scena, kam, bike, stan === 'jazda', gl.yaw); else R.render(scena, kam);
   pom.n++; pom.t += surowe; if (pom.t > 1) { pom.fps = pom.n / pom.t; pom.n = pom.t = 0; if (!par.has('dpr') && document.hasFocus()) { if (pom.fps < 48 && dpr > dprMin) { dpr = Math.max(dprMin, dpr * .88); rozmiar(); } } }
 }
 (async () => {
   try {
     if (par.has('dpr')) { dpr = +par.get('dpr'); rozmiar(); }
     await Promise.all([document.fonts.load('600 20px "Barlow Condensed"'), document.fonts.load('700 20px "Barlow Condensed"')]).catch(() => {});
-    const [t, tex] = await Promise.all([Teren.wczytaj('teren.dat').then(t => (postep(), t)), wczytajTekstury(R, postep, telefon)]); T = t; dr = T.droga; scena.environment = tex.env; scena.environmentIntensity = .55; const uS = Math.atan2(T.sun.z, T.sun.x) / (2 * Math.PI) + .5, obrot = .5952 - uS; scena.environmentRotation.y = obrot * Math.PI * 2;
-    swiat = budujSwiat(T, tex, scena, { obrot, cien: telefon ? 1024 : 2048 }); postep(); rw = budujRower(scena); bike = new Rower(dr); bike.scena = (s, st) => { const b = swiat.brzeg[st][Math.floor(s)]; return b === 1 ? 'Prosto w murek' : b === 2 ? 'Prosto w barierę' : 'Prosto w skały'; }; bike.reset(start0); profil(); if (rekord) $('#rek').textContent = 'Twój rekord: ' + fmt(rekord);
-    window.__gra = { bike, dr, T, kam, scena, R, pom, swiat, we, get stan() { return stan; }, get czas() { return czas; }, get upadki() { return upadki; }, ustaw(s, v = 0) { bike.reset(s); bike.v = v; gl.yaw = 0; } };
+    const [t, tex, modele] = await Promise.all([Teren.wczytaj('teren.dat').then(t => (postep(), t)), wczytajTekstury(R, postep, telefon), wczytajModele(postep)]); T = t; dr = T.droga; scena.environment = tex.env; scena.environmentIntensity = .55; const uS = Math.atan2(T.sun.z, T.sun.x) / (2 * Math.PI) + .5, obrot = .5952 - uS; scena.environmentRotation.y = obrot * Math.PI * 2;
+    swiat = budujSwiat(T, tex, scena, { post: !!post, obrot, cien: telefon ? 1024 : 2048 }); postep(); rw = budujRower(scena); bike = new Rower(dr); bike.scena = (s, st) => { const b = swiat.brzeg[st][Math.floor(s)]; return b === 1 ? 'Prosto w murek' : b === 2 ? 'Prosto w barierę' : 'Prosto w skały'; }; bike.reset(start0); prz = new Przeszkody(T, scena, modele, tex, dz, telefon, swiat.brzeg); profil(); if (rekord) $('#rek').textContent = 'Twój rekord: ' + fmt(rekord);
+    window.__gra = { Rower, vBezp, prz, bike, dr, T, kam, scena, R, pom, swiat, we, get stan() { return stan; }, get czas() { return czas; }, get upadki() { return upadki; }, ustaw(s, v = 0) { bike.reset(s); bike.v = v; gl.yaw = 0; } };
     kamera(1); swiat.klatka(kam, fw, 0); R.compile(scena, kam); R.render(scena, kam); stan = 'start'; document.body.classList.add('gotowe'); if (par.has('bot')) { stan = 'jazda'; pokaz('#start', false); pokaz('#hud', true); } window.__gotowe = true;
   } catch (e) { console.error(e); $('#ladunek').textContent = 'Nie udało się wczytać gry: ' + e.message; window.__blad = String(e.stack || e); }
 })();
