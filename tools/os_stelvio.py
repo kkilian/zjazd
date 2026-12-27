@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(__file__)); os.environ['TRASA'] = 'stelvio'; 
 from droga import trasa, xz
 from scipy.ndimage import gaussian_filter1d, median_filter, uniform_filter1d
 B = os.path.expanduser('~/zjazd/build/'); DS = .25; KON = 7000.; o = np.arange(-8, 8.01, .1); m0 = len(o)//2
-def rozprostuj(Q): t = np.arctan2(np.gradient(Q[:, 1]), np.gradient(Q[:, 0])); return bz.orto(Q[:, :1]-np.sin(t)[:, None]*o, Q[:, 1:]+np.cos(t)[:, None]*o), t
+def rozprostuj(Q, orto=bz.orto): t = np.arctan2(np.gradient(Q[:, 1]), np.gradient(Q[:, 0])); return orto(Q[:, :1]-np.sin(t)[:, None]*o, Q[:, 1:]+np.cos(t)[:, None]*o), t
 def rowno(Q): d = np.r_[0, np.cumsum(np.hypot(*np.diff(Q, axis=0).T))]; q = np.arange(0, d[-1], DS); return np.c_[np.interp(q, d, Q[:, 0]), np.interp(q, d, Q[:, 1])]
 def brzegi(R):
     """Od środka na zewnątrz: biała linia (jaśniej) albo cień murka (ciemniej). Zwraca brzeg asfaltu i czy murek, dla lewej i prawej."""

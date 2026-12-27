@@ -1,6 +1,6 @@
 // Zrzuty z gry w ukrytym Chrome (bez dźwięku). node foto.mjs nazwa "zapytanie" s1 s2 ...  | jazda: bot jedzie i mierzy klatki
 import fs from 'fs'; import http from 'http'; import path from 'path'; import puppeteer from 'puppeteer-core';
-const D = process.env.HOME + '/zjazd/docs', [naz, zap, ...ss] = process.argv.slice(2), typ = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', woff2: 'font/woff2', glb: 'model/gltf-binary', mp3: 'audio/mpeg' };
+const D = (process.env.WYJ || process.env.HOME + '/zjazd/docs'), [naz, zap, ...ss] = process.argv.slice(2), typ = { html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', woff2: 'font/woff2', glb: 'model/gltf-binary', mp3: 'audio/mpeg' };
 const srv = http.createServer((q, r) => { const f = path.join(D, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); if (!f.startsWith(D) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': typ[f.split('.').pop()] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0, '127.0.0.1'); await new Promise(o => srv.once('listening', o));
 const [w, h] = (process.env.OKNO || '1440x810').split('x').map(Number), b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', `--window-size=${w},${h}`], defaultViewport: { width: w, height: h, deviceScaleFactor: 1 } });
 try {

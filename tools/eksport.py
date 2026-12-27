@@ -24,7 +24,7 @@ def swiatlo(H, ox, oz, d, krok):
 R = T['R']
 def widac(H, ox, oz, d, krok=3):
     h = H[::krok, ::krok]; X, Z = np.meshgrid(ox+np.arange(h.shape[1])*d*krok, oz+np.arange(h.shape[0])*d*krok); w = np.zeros(h.shape, bool)
-    for p in R[np.linspace(0, int(L), 16).astype(int)]:
+    for p in R[np.linspace(0, int(L), K.get('oczu', 16)).astype(int)]:
         i = np.where(~w.ravel())[0]; x, z, y = X.ravel()[i], Z.ravel()[i], h.ravel()[i]+d*.6; ok = np.ones(len(i), bool)
         for t in 1-np.geomspace(.004, .97, 26): ok &= wys(p[0]+(x-p[0])*t, p[2]+(z-p[2])*t) < p[1]+4+(y-p[1]-4)*t+d*.15
         w.ravel()[i[ok]] = True
@@ -52,6 +52,7 @@ if os.path.exists(B+K['teren']+'/las.npz'):
 if os.path.exists(B+K['teren']+'/dod.json'):
     dod.update(json.load(open(B+K['teren']+'/dod.json')))
     if 'drzewa' in opis_las: dodaj('drzewa', q['drzewa'].astype('<u2')); dodaj('woda', q['woda'])
+if 'plac' in dod: dodaj('plac', np.load(B+K['teren']+'/plac.npy'))
 if os.path.exists(B+K['teren']+'/kolor.json'): dod.update(ort=json.load(open(B+K['teren']+'/kolor.json'))['ort'])
 j = dict(**dod, siatki=zak, sun=sun.tolist(), S=float(S), meta=float(L), agrafki=[int(q) for q in T['ap']], dane=opis)
 h = json.dumps(j).encode(); h += b' '*(-len(h) % 4); raw = np.uint32(len(h)).tobytes()+h+buf

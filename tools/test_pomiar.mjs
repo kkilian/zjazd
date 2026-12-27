@@ -1,6 +1,6 @@
 // Rekord, punkty, ślad i meta od początku do końca. Dwa przejazdy liczone w pamięci, trzeci prawdziwą pętlą gry na końcówce.
 import http from 'http'; import fs from 'fs'; import path from 'path'; import puppeteer from 'puppeteer-core';
-const D = process.env.HOME + '/zjazd/docs', typ = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
+const D = (process.env.WYJ || process.env.HOME + '/zjazd/docs'), typ = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
 const srv = http.createServer((q, r) => { const f = path.join(D, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); if (!f.startsWith(D) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': typ[f.split('.').pop()] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0, '127.0.0.1'); await new Promise(o => srv.once('listening', o));
 const [w, h] = (process.env.OKNO || '1280x720').split('x').map(Number), naz = process.env.NAZ || 'pom', b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'], defaultViewport: { width: w, height: h } });
 let zle = 0; const ok = (n, x, d = '') => { if (!x) zle++; console.log(x ? 'OK  ' : 'ŹLE ', n, d); }, cz = ms => new Promise(o => setTimeout(o, ms));
