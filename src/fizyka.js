@@ -26,14 +26,14 @@ export class Droga {
 export class Rower {
   constructor(droga) { this.dr = droga; this.p = {}; this.reset(4); }
   reset(s, off = 1.4) {
-    const p = this.dr.punkt(s, off, this.p); Object.assign(this, { x: p.px, y: p.py, z: p.pz, th: p.th, s, off, v: 2, fi: 0, dfi: 0, przod: 0, tyl: 0, tuck: 0, nogi: 1, puls: 96, poslizg: 0, uniesienie: 0, trzesie: 0, korba: 0, moc: 0, upadek: null, spadek: -.05, blokTyl: false, granP: .7, granT: .9, ax: 0, otarcie: 0 });
+    const p = this.dr.punkt(s, off, this.p); Object.assign(this, { x: p.px, y: p.py, z: p.pz, th: p.th, s, off, v: 2, fi: 0, dfi: 0, przod: 0, tyl: 0, tuck: 0, nogi: 1, puls: 96, poslizg: 0, uniesienie: 0, trzesie: 0, korba: 0, moc: 0, upadek: null, spadek: p.spadek, blokTyl: false, granP: .7, granT: .9, oslona: 0, ax: 0, otarcie: 0 });
   }
   // we: { skret -1..1, przod 0..1, tyl 0..1, pedal 0..1, tuck bool }
   krok(dt, we) {
     if (this.upadek) return;
     const dr = this.dr, p = dr.wez(this.s, this.p), v = Math.max(this.v, .01);
     const poza = Math.abs(this.off) - p.hw, naPoboczu = poza > 0;
-    const mu = naPoboczu ? .5 : .92;
+    const mu = naPoboczu ? .75 : 1.12;
     // klamki mają opór: nacisk narasta, puszczenie jest szybkie
     const ku = (a, b, up, dn) => a + clamp(b - a, -dn * dt, up * dt);
     this.przod = ku(this.przod, we.przod, this.przod < .72 ? 2.4 : .3, 7); this.tyl = ku(this.tyl, we.tyl, this.tyl < .6 ? 2.6 : .42, 7);
@@ -41,9 +41,9 @@ export class Rower {
 
     // --- wzdłuż ---
     const nach = Math.atan(p.spadek), cs = Math.cos(nach);
-    const cda = .34 - .135 * this.tuck, opor = .5 * RHO * cda * v * v / M;
+    const cda = (.29 - .095 * this.tuck) * (1 - .32 * this.oslona), opor = .5 * RHO * cda * v * v / M;
     let moc = 0;
-    if (we.pedal > 0 && this.tuck < .5 && Math.abs(this.fi) < .42) { moc = 330 * we.pedal * (.35 + .65 * this.nogi) * clamp(1 - (v - 15) / 5, 0, 1); }
+    if (we.pedal > 0 && this.tuck < .5 && Math.abs(this.fi) < .42) { moc = 330 * we.pedal * (.35 + .65 * this.nogi) * clamp(1 - (v - 16) / 6, 0, 1); }
     this.moc = moc; this.nogi = clamp(this.nogi + dt * (moc > 20 ? -.035 * moc / 330 : .022 + .02 * this.tuck), 0, 1);
     this.puls += ((moc > 20 ? 172 : 118) + v * 1.1 + (this.przod + this.tyl) * 6 - this.puls) * dt * .09;
     const naped = Math.min(moc / Math.max(v, 2.5) / M, 3.2);
@@ -52,41 +52,43 @@ export class Rower {
     const ayUz = v * v * Math.abs(p.k) * .6, zapas = Math.sqrt(Math.max(.12, 1 - (Math.min(ayUz, mu * G) / (mu * G)) ** 2));
     let aP = this.przod * 7.8; const limP = mu * G * .98 * zapas;
     let aT = this.tyl * 4.6; const obcT = clamp(1 - aP / (G * .78), .06, 1), limT = mu * G * .46 * obcT;
-    this.blokTyl = aT > limT && v > 1.5 && this.tyl > .1; if (this.blokTyl) aT = limT * .72;
+    const oba = this.przod > .3; this.blokTyl = !oba && aT > limT && v > 1.5 && this.tyl > .1; aT = Math.min(aT, this.blokTyl ? limT * .72 : limT); // oba naraz: tył nie blokuje
     if (aP > limP) { this.nadP = (this.nadP || 0) + dt; aP = limP; } else this.nadP = 0;
     const a = -G * Math.sin(nach) + naped - opor - CRR * G * cs * (naPoboczu ? 7 : 1) - (v > .05 ? aP + aT : 0);
     this.ax = a; this.v = Math.max(0, this.v + a * dt);
 
     // koło tylne w powietrzu -> OTB
-    const prog = 5.5 * cs + G * Math.sin(nach) * .45 + 1.7 * this.tyl, mom = aP - prog;
-    this.uniesienie = clamp(this.uniesienie + (mom > 0 ? mom * .75 : mom * .9 - 1.2) * dt, 0, 1.2);
-    if (this.uniesienie > .62 && v > 2) return this.padnij('Przez kierownicę', 'Za mocno przednim. Dołóż tylny i puść w porę.');
+    const prog = 5.5 * cs + G * Math.sin(nach) * .45 + 3.3 * this.tyl, mom = aP - prog;
+    this.uniesienie = clamp(this.uniesienie + (mom > 0 ? mom * .42 : mom * .9 - 1.4) * dt, 0, 1.2);
+    if (this.uniesienie > .95 && v > 2) return this.padnij('Przez kierownicę', 'Sam przedni przewraca. Oba naraz są bezpieczne.');
 
     // ile wolno ścisnąć w tej chwili (0..1), dla wskaźników: te same progi, które wyżej i niżej kończą się upadkiem
-    this.granP = Math.min(prog / 7.8, Math.abs(this.fi) > .26 ? limP / 7.8 : 1.2); this.granT = limT / 4.6;
+    this.granP = Math.min(prog / 7.8, Math.abs(this.fi) > .4 ? limP / 7.8 : 1.2); this.granT = oba ? 1.2 : limT / 4.6;
 
     // --- w poprzek ---
-    const maxFi = Math.atan(mu * 1.02), kD = p.k, kAuto = Math.atan(v * v * kD / G) * .62;   // rower sam trochę „patrzy” w zakręt
-    const zakres = clamp(.16 + v * .075, .2, maxFi), cel = clamp(we.skret * zakres + kAuto * (1 - .75 * Math.abs(we.skret) * (Math.sign(we.skret) === Math.sign(kAuto) ? .2 : 1)), -maxFi * 1.06, maxFi * 1.06);
+    const maxFi = Math.atan(mu * .98), hw0 = p.hw, rel0 = Math.atan2(Math.sin(this.th - p.th), Math.cos(this.th - p.th)), kD = dr.wez(this.s + v * .22, this.pk ??= {}).k, kAuto = Math.atan(v * v * kD / G) * .9;   // rower sam patrzy w zakręt
+    // pomocnik: gdy nic nie wciskasz, trzyma kierunek drogi; przy krawędzi sam odbija do środka
+    const vb = v * Math.sin(rel0), luz = 1 - Math.abs(we.skret), brz = clamp((Math.abs(this.off) - (hw0 - 1.25)) / 1.1, 0, 1) * Math.sign(this.off), pom = Math.atan((-vb * 1.5 * luz - brz * 4.6 - (vb * brz > 0 ? vb * 1.7 * Math.abs(brz) : 0)) / G) * clamp(v / 5, 0, 1);
+    const zakres = Math.min(clamp(.16 + v * .075, .2, maxFi), Math.abs(kAuto) + .34), cel = clamp(we.skret * zakres + kAuto * (1 - .75 * Math.abs(we.skret) * (Math.sign(we.skret) === Math.sign(kAuto) ? .2 : 1)) + clamp(pom, -.5, .5), -maxFi, maxFi);
     const w0 = clamp(8.6 - v * .13, 4.6, 8.4); this.dfi += ((cel - this.fi) * w0 * w0 - 2 * .92 * w0 * this.dfi) * dt; this.fi += this.dfi * dt;
     // skręt = pochylenie; przy małej prędkości ogranicza promień skrętu kierownicy
     let kap = G * Math.tan(this.fi) / Math.max(v * v, 5.2); kap = clamp(kap, -.3, .3);
     const ay = v * v * Math.abs(kap), razem = Math.hypot(ay, naPoboczu ? a * .6 : (aP * .9)) / (mu * G);
-    this.poslizg += ((razem > .97 ? (razem - .97) * 5 : 0) + (this.blokTyl ? .35 + Math.abs(this.fi) * 2.4 : 0) - this.poslizg * 2.6) * dt;
-    if (this.nadP > .3 && Math.abs(this.fi) > .36) return this.padnij('Uciekło przednie koło', 'W pochyleniu nie dokręcaj przedniego.');
+    this.poslizg += ((razem > .97 ? (razem - .97) * 5 : 0) + (this.blokTyl ? .2 + Math.abs(this.fi) * 1.4 : 0) - this.poslizg * 2.6) * dt;
+    if (this.nadP > .9 && Math.abs(this.fi) > .5) return this.padnij('Uciekło przednie koło', 'W pochyleniu nie dokręcaj przedniego.');
     if (this.poslizg > .95) return this.padnij(this.blokTyl ? 'Zarzuciło tył' : 'Zabrakło przyczepności', this.blokTyl ? 'Tylny się zablokował. Hamuj przed zakrętem.' : 'Za szybko w zakręt.');
     this.th += v * kap * (1 - .35 * clamp(this.poslizg, 0, 1)) * dt;
     this.x += Math.cos(this.th) * v * dt; this.z += Math.sin(this.th) * v * dt;
     const r = dr.rzut(this.x, this.z, this.s); this.s = r.s; this.off = r.off;
     const q = dr.punkt(this.s, this.off, this.p); this.spadek = q.spadek; this.y = q.py;
-    this.trzesie = naPoboczu ? clamp(v / 14, 0, 1) : clamp((v - 14) / 40, 0, .22); this.otarcie = Math.max(0, this.otarcie - dt * 3);
+    this.trzesie = naPoboczu ? clamp(v / 14, 0, 1) : clamp((v - 11) / 34, 0, .4); this.otarcie = Math.max(0, this.otarcie - dt * 3);
 
     // --- brzeg drogi: murek, bariera albo skała ---
     const lim = q.hw + .55 - .25;
     if (Math.abs(this.off) > lim) {
       const st = Math.sign(this.off); let rel = this.th - q.th; rel = Math.atan2(Math.sin(rel), Math.cos(rel)); const vn = v * Math.sin(rel) * st;
-      if (vn > 3.4 || (vn > 2.2 && v > 13)) return this.padnij(this.scena?.(this.s, st) || 'Poza drogą', 'Hamuj wcześniej, na prostej.', st);
-      const t = dr.punkt(this.s, lim * st * .995); this.x = t.px; this.z = t.pz; this.th = q.th + rel * .25 - st * .035; this.v *= 1 - clamp(1.5 * dt + Math.max(0, vn) * .06, 0, .5); this.otarcie = 1; this.fi *= .9; this.dfi = -st * .6;
+      if (vn > 7.2) return this.padnij(this.scena?.(this.s, st) || 'Poza drogą', 'Hamuj wcześniej, na prostej.', st);
+      const t = dr.punkt(this.s, lim * st * .995); this.x = t.px; this.z = t.pz; this.th = q.th + rel * .25 - st * .035; this.v *= 1 - clamp(1.5 * dt + Math.max(0, vn) * .045, 0, .3); this.otarcie = 1; this.fi *= .9; this.dfi = -st * .6;
     }
   }
   padnij(co, rada, strona = 0) { this.upadek = { co, rada, strona, v: this.v, t: 0 }; }
