@@ -10,7 +10,7 @@ def obr(os_, k): o = jd(os_); K = np.array([[0, -o[2], o[1]], [o[2], 0, -o[0]], 
 st = np.radians
 # --- wymiary roweru, wspólne z szosa_rower.py i src/szosa.js ---
 SUPORT = np.array([0, .27, -.029]); KORBA = .1725; PEDALX = .127
-CHWYT = np.array([.2095, .9845, -.5585])  # nadgarstek prawej ręki na klamce
+CHWYT = np.array([.2375, .9715, -.5400])  # nadgarstek prawej ręki na klamce
 def poza():
     P, F, K, W, G, _ = wczytaj(dod=DOD); a = {n: k['a'] for n, k in K.items()}; b = {n: k['b'] for n, k in K.items()}
     R, T = {}, {}  # obrót i nowe położenie początku każdej kości MakeHuman
@@ -37,7 +37,7 @@ def poza():
         elif n.startswith('wrist'):
             # dłoń: oś nadgarstek → knykieć środkowego, bok = knykieć wskazującego minus małego
             A = a[n]; o, bo = a['finger3-1.' + s] - A, a['finger2-1.' + s] - a['finger5-1.' + s]
-            R[n] = rama([-x * .10, -.10, -1], [-x * .80, .60, 0]) @ rama(o, bo).T
+            R[n] = rama([-x * .05, -.11, -1], [-x * .72, .69, 0]) @ rama(o, bo).T
         elif n.startswith('upperleg01'):
             A, B, C = a[n], a['lowerleg01.' + s], a['foot.' + s]; S = T[n]; w = np.array([x * .118, SUPORT[1] + .108, SUPORT[2] + .118]); l1, l2 = np.linalg.norm(B - A), np.linalg.norm(C - B); d = w - S; l = np.linalg.norm(d); d /= l; e = (l1 * l1 - l2 * l2 + l * l) / (2 * l); h = np.sqrt(l1 * l1 - e * e)
             p = np.array([x * .06, .4, -1.]); p = jd(p - d * (p @ d)); E = S + d * e + p * h; zA = np.array([1., 0, 0]); zB = np.cross(E - S, w - E); zB = zB if zB[0] > 0 else -zB; print('noga', s, 'biodro', S.round(3), 'kolano', E.round(3), 'kostka', w.round(3), 'dł', round(l1, 3), round(l2, 3))
@@ -47,9 +47,9 @@ def poza():
         elif n.startswith('foot'):
             pal = (a['toe2-1.' + s] - a[n]) * [1, 0, 1]; R[n] = rama([x * .05, -.10, -1], [1, 0, x * .05]) @ rama(pal, arm['s' + s]).T
         elif n.startswith('finger'):
-            q, m = int(n[6]), int(n[8]); o = jd(b[n] - a[n]); bo = a['finger2-1.' + s] - a['finger5-1.' + s]; zg = {1: (0, 0, 0), 2: (26, 44, 26), 3: (44, 58, 32), 4: (52, 62, 34), 5: (56, 62, 34)}[q][m - 1]
+            q, m = int(n[6]), int(n[8]); o = jd(b[n] - a[n]); bo = a['finger2-1.' + s] - a['finger5-1.' + s]; zg = {1: (0, 0, 0), 2: (14, 48, 28), 3: (30, 56, 34), 4: (48, 62, 34), 5: (56, 64, 34)}[q][m - 1]
             if q == 1:  # kciuk obejmuje gumę klamki od wewnątrz
-                kr = 1 if s == 'R' else -1; oA = a['finger3-1.' + s] - a['wrist.' + s]; grA = np.cross(oA, bo) * kr; Hd = R['wrist.' + s]; oH, bH = jd(Hd @ oA), jd(Hd @ (bo - oA * (bo @ oA) / (oA @ oA))); gH = np.cross(oH, bH) * kr; c = [(.62, .66, -.42), (.90, .16, -.52), (.93, -.10, -.42)][m - 1]; R[n] = rama(oH * c[0] + bH * c[1] + gH * c[2], gH) @ rama(o, grA).T; continue
+                kr = 1 if s == 'R' else -1; oA = a['finger3-1.' + s] - a['wrist.' + s]; grA = np.cross(oA, bo) * kr; Hd = R['wrist.' + s]; oH, bH = jd(Hd @ oA), jd(Hd @ (bo - oA * (bo @ oA) / (oA @ oA))); gH = np.cross(oH, bH) * kr; c = [(.52, .74, -.42), (.80, .20, -.62), (.72, -.10, -.72)][m - 1]; R[n] = rama(oH * c[0] + bH * c[1] + gH * c[2], gH) @ rama(o, grA).T; continue
             z = np.cross(o, np.cross(bo, o))
             z = R[r] @ z; kier = 1 if s == 'R' else -1; R[n] = obr(z, kier * st(zg)) @ R[r]
     Q = np.zeros_like(P)

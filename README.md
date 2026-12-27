@@ -15,6 +15,7 @@ Sterowanie: strzałki w bok pochylają, spacja to hamulec przedni, strzałka w d
 - Ucieczka, podjazd od Bormio i przełęcz: swissALTI3D (rzeźba co 0,5 m, 2023), swissSURFACE3D (dachy i mury co 0,5 m, 2021) i SWISSIMAGE (zdjęcie co 10 cm, 2025), przerobione. Źródło: © swisstopo, https://www.swisstopo.admin.ch
 - Równica: teren, drzewa i zdjęcia lotnicze z danych GUGiK, https://www.geoportal.gov.pl
 - Tekstury i niebo: Poly Haven, CC0
+- Kibice: postacie i animacje z [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, MIT, przerobione (uproszczone, wspólny atlas); treść licencji w `docs/m/kibice-LICENCJA.txt`
 - Silnik: three.js, MIT. Czcionka: Barlow Condensed, OFL
 
 ## Budowanie

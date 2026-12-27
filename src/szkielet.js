@@ -17,7 +17,7 @@ export const POSTAWY = {
   triumf:   [1.070, .176, -16, -28, -40, -30, -10, .60, -.30, .60,  .06, -8],
 };
 // Chwyty prawej ręki: nadgarstek, kierunek dłoni, kierunek od małego palca do wskazującego, dogięcie wskazującego i pozostałych (dwa stawy)
-const CHWYTY = { klamki: null, dolny: [[.2290, .8900, -.4830], [-.10, -.24, -1], [-.30, .95, .05], [10, 6], [10, 14]], gora: [[.118, .9880, -.4640], [.02, -.20, -1], [-1, .16, 0], [26, 20], [2, 0]], wiwat: [[.50, 1.93, -.10], [.34, 1, -.12], [-1, .30, .25], [-14, -28], [-40, -48]] };
+const CHWYTY = { klamki: null, dolny: [[.2310, .8960, -.5010], [-.08, -.20, -1], [-.30, .95, .05], [-14, -44], [16, 14]], gora: [[.118, .9880, -.4640], [.02, -.20, -1], [-1, .16, 0], [26, 20], [2, 0]], wiwat: [[.50, 1.93, -.10], [.34, 1, -.12], [-1, .30, .25], [-14, -28], [-40, -48]] };
 export class Szkielet {
   constructor(j) {
     this.nr = Object.fromEntries([...j.kosci.map(k => k.n), ...j.rower].map((n, i) => [n, i])); this.k = j.kosci; this.o0 = j.kosci.map(k => k.o); this.F0t = j.kosci.map(k => mt(k.F)); this.F0 = j.kosci.map(k => k.F); this.ile = j.kosci.length + j.rower.length;
