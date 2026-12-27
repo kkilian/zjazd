@@ -23,6 +23,8 @@ export class Droga {
   }
 }
 
+// czułość kierownicy, dobrana w tools/test_skret.mjs
+export const STER = { szybko: 9, wolno: 1.4, prog: .35, powrot: 3.2, kontra: 12, w0: 14 };
 export class Rower {
   constructor(droga) { this.dr = droga; this.p = {}; this.reset(4); }
   reset(s, off = 1.4) {
@@ -69,9 +71,10 @@ export class Rower {
     // Skręca tylko gracz: bez klawiszy rower się prostuje i jedzie, gdzie patrzy. Nacisk narasta, więc krótkie stuknięcie to mała poprawka.
     const maxFi = Math.atan(mu * .98);
     this.akt = Math.abs(we.skret) > .1 ? 1 : Math.max(0, (this.akt ?? 1) - dt / 6); // czy ktoś w ogóle kieruje (rywal czeka tylko na grających)
-    const dS = we.skret - this.ster, tem = (Math.abs(we.skret) < Math.abs(this.ster) || we.skret * this.ster < 0 ? 6 : 2.7) * dt; this.ster += clamp(dS, -tem, tem);
-    const zakres = clamp(.16 + v * .075, .2, maxFi), cel = Math.sign(this.ster) * Math.abs(this.ster) ** 1.4 * zakres;
-    const w0 = clamp(8.6 - v * .13, 4.6, 8.4); this.dfi += ((cel - this.fi) * w0 * w0 - 2 * .92 * w0 * this.dfi) * dt; this.fi += this.dfi * dt;
+    // Klawisz działa od razu do połowy, dalej pogłębia się powoli. Po puszczeniu pochylenie schodzi łagodnie, przeciwny klawisz zdejmuje je szybko.
+    const S = STER, wsk = we.skret, m = this.ster; let tem; if (we.wprost) tem = 14; /* palec i pad: pochylenie idzie dokładnie za ręką */ else if (wsk * m < 0 || Math.abs(m) < 1e-3 && wsk) tem = S.kontra; else if (Math.abs(wsk) < Math.abs(m)) tem = S.powrot; else tem = Math.abs(m) < S.prog ? S.szybko : S.wolno;
+    this.ster += clamp(wsk - m, -tem * dt, tem * dt); const zakres = clamp(.16 + v * .075, .2, maxFi), cel = this.ster * zakres;
+    const w0 = clamp(S.w0 - v * .13, 5, 14); this.dfi += ((cel - this.fi) * w0 * w0 - 2 * .92 * w0 * this.dfi) * dt; this.fi += this.dfi * dt;
     // skręt = pochylenie; przy małej prędkości ogranicza promień skrętu kierownicy
     let kap = G * Math.tan(this.fi) / Math.max(v * v, 5.2); kap = clamp(kap, -.3, .3);
     const ay = v * v * Math.abs(kap), razem = Math.hypot(ay, naPoboczu ? a * .6 : (aP * .9)) / (mu * G);

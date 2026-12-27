@@ -12,12 +12,12 @@ export class Rywal {
     if (jedzie && dt > 0) {
       dr.wez(this.s, this.p); const odst = this.s - b.s, a = -G * Math.sin(Math.atan(this.p.spadek)) - .5 * .27 * this.v * this.v / 80 - .05;
       // Trudny do złapania: gdy ktoś siada mu na kole, atakuje i odjeżdża. Siły ma na kilka ataków, potem przez chwilę słabnie i wtedy da się go wziąć.
-      const n = this.poz, blisko = odst > -5 && odst < 15 && b.v > 4; if (this.sily <= 0) this.slaby = true; else if (this.sily > .45) this.slaby = false;
-      this.atak = blisko && !this.slaby; this.sily = clamp(this.sily + dt * (this.atak ? -1 / (9 + n * .8) : this.slaby ? 1 / 22 : odst > 18 ? 1 / 45 : 1 / 90), 0, 1);
-      const goni = odst < -5 ? clamp(-odst / 40, .3, 1) : 0, tempo = (.90 + .02 * n) * (this.atak ? 1.1 : this.slaby ? .9 : 1) * (1 + .1 * goni), cel = vBezp(dr, this.s + 2, 6.4, 4) * tempo, moc = ((this.slaby ? 110 : 270 + 6 * n - (125 - 5 * n) * clamp(this.s / dr.meta * 1.25 - .25, 0, 1)) + (this.atak ? 60 : 0) + goni * 30) * clamp(1 - (this.v - 16) / 6, 0, 1), luzem = this.v + (a + moc / 80 / Math.max(this.v, 2.4)) * dt; // nogi jak u gracza: do 330 W, pod koniec zmęczone
+      const n = this.poz, lek = clamp(1 + n / 4, 0, 1), blisko = odst > -5 && odst < 15 && b.v > 4; if (this.sily <= 0) this.slaby = true; else if (this.sily > .45) this.slaby = false;
+      this.atak = blisko && !this.slaby; this.sily = clamp(this.sily + dt * (this.atak ? -1 / (10.6 + n * .8) : this.slaby ? 1 / 22 : odst > 18 ? 1 / 45 : 1 / 90), 0, 1);
+      const goni = odst < -5 ? clamp(-odst / 40, .3, 1) : 0, tempo = (.94 + .02 * n) * (this.atak ? 1.1 : this.slaby ? .9 : 1) * (1 + .17 * goni), cel = vBezp(dr, this.s + 2, 6.4, 4) * tempo, moc = ((this.slaby ? 110 : 282 + 6 * n - (115 - 5 * n) * clamp(this.s / dr.meta * 1.25 - .25, 0, 1)) + (this.atak ? 60 : 0) * lek + goni * 70 * lek - 45 * (1 - lek)) * clamp(1 - (this.v - 16) / 6, 0, 1), luzem = this.v + (a + moc / 80 / Math.max(this.v, 2.4)) * dt; // nogi jak u gracza: do 330 W, pod koniec zmęczone
       this.v = Math.max(0, luzem > cel ? Math.max(cel, this.v - 6.5 * dt) : luzem);
       // nie znika z oczu komuś, kto kieruje: powyżej MAX metrów trochę odpuszcza
-      { const MAX = 30 + 3 * n; if (odst > MAX) this.v = Math.min(this.v, Math.max(3.5, Math.min(cel, 17) * (b.akt > 0 ? .4 : .78), b.v * (1 - clamp((odst - MAX) / 110, 0, .35)) + .9)); }
+      { const MAX = 36 + 3 * n; if (odst > MAX) this.v = Math.min(this.v, Math.max(3.5, Math.min(cel, 17) * (b.akt > 0 ? .4 : .78), b.v * (1 - clamp((odst - MAX) / 110, 0, .35)) + .9)); }
       this.s += this.v * dt;
       dr.wez(this.s + 6 + this.v * .5, this.q); let c = clamp(this.q.k * 16, -1, 1) * (this.p.hw - 1.1); if (Math.abs(odst) < 9 && Math.abs(c - b.off) < 1.25) { const st = b.off > 0 ? -1 : 1; c = b.off + st * 1.5; } c = clamp(c, -(this.p.hw - .6), this.p.hw - .6);
       const vb = clamp((c - this.off) * 1.3, -1.7, 1.7); this.off += vb * dt * Math.min(1, this.v / 5); const fi = Math.atan(this.v * this.v * this.p.k / G) * .9 + vb * .07; this.fi += (clamp(fi, -.8, .8) - this.fi) * Math.min(1, dt * 7);
