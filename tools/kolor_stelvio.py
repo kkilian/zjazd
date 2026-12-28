@@ -27,6 +27,8 @@ def zdejmij(C, n, ok, d, SUN=SUN):
     """Zdjęcie ma już w sobie słońce i cień. Gra liczy je sama, więc tu wyrównuję: częściowo według rzeźby, częściowo według jasności okolicy."""
     s = np.clip(n@SUN, 0, 1); C = C/((.30+.70*s/SUN[1])**.55)[..., None]; L = C@np.array([.3, .6, .1]); w = np.maximum(gaussian_filter(ok, 90/d), 1e-3); lo = gaussian_filter(L*ok, 90/d)/w; sr = float(L[ok > .9].mean()); mn = gaussian_filter(L, 3/d)
     cien = np.clip((.55*sr-mn)/(.40*sr), 0, 1); nieb = np.clip((C[..., 2]/np.maximum(C[..., 0], 1e-3)-1.02)/.35, 0, 1)*np.maximum(np.clip(cien*1.5, 0, 1), .35); C = C*(1-nieb[..., None])+(L[..., None]*np.array([1.02, 1., .97]))*nieb[..., None]; return C*np.clip((sr/np.maximum(lo, 1e-3)), .4, 3)[..., None]**.35*(1+1.6*cien)[..., None], sr
+def rozjasnij(C, ok, d): # głęboki cień na zdjęciu (skały, budynki) robi z powietrza czarną plamę: podnoszę go do połowy jasności okolicy
+    L = C@np.array([.3, .6, .1]); w = np.maximum(gaussian_filter(ok, 25/d), 1e-3); oto = gaussian_filter(L*ok, 25/d)/w; mn = gaussian_filter(L, 1.2/d); g = np.clip(.62*oto/np.maximum(mn, 1e-3), 1, 5)**.9; k = np.clip((g-1)/1.5, 0, 1)[..., None]*.6; return (C*(1-k)+L[..., None]*np.array([1.03, 1., .93])*k)*g[..., None]
 def zapisz(C, ok, nazwa, q):
     i = distance_transform_edt(ok < .5, return_distances=False, return_indices=True); C = C[tuple(i)] if (ok < .5).any() else C; im = (np.clip(srgb(C), 0, 1)*255).round().astype(np.uint8); im = np.dstack([im, (np.clip(ok, 0, 1)*255).astype(np.uint8)]); Image.fromarray(im).save(CEL+nazwa, quality=q, method=6, alpha_quality=60); print(nazwa, im.shape, os.path.getsize(CEL+nazwa)//1024, 'KB')
 os.makedirs(CEL, exist_ok=True); C2, s2 = zdejmij(C2, n2, ok2, R2)
@@ -40,6 +42,7 @@ if UC:
     CC, okC = chszer(X, Z); _, _, SUNC = slonce(n2, CC@np.array([.3, .6, .1]), okC); CC, _ = zdejmij(CC, n2, okC, R2, SUNC)
     w = (okC > .5) & (ok2 > .99); PASUJ = np.array([np.median(C2[w][:, c])/np.median(CC[w][:, c]) for c in range(3)]); print('wspólny obszar zdjęć %.0f ha, mnożniki barwy swisstopo → Bolzano' % (w.sum()*R2**2/1e4), PASUJ.round(2)); CC = CC*PASUJ
     q = np.clip(distance_transform_edt(ok2 > .5)*R2/150, 0, 1)*(ok2 > .5); C2 = C2*q[..., None]+CC*(1-q)[..., None]; ok2 = np.where(okC > .5, 1, ok2*q); ok2 = np.minimum(ok2, np.clip(distance_transform_edt(ok2 > .5)*R2/60, 0, 1))
+    C2 = rozjasnij(C2.astype(np.float32), ok2.astype(np.float32), R2)
 zapisz(C2, ok2, TRASA+'-szeroko.webp', 72)
 # blisko: kafle 20 cm rozmyte do 0,8 m
 D = .75; sx, sz_ = (H.shape[1]-1)*dx, (H.shape[0]-1)*dx; nx, nz = int(round(sx/D)), int(round(sz_/D)); X, Z = np.meshgrid(x0+(np.arange(nx)+.5)*sx/nx, z0+(np.arange(nz)+.5)*sz_/nz); C = np.zeros((nz, nx, 3), np.float32); jest = np.zeros((nz, nx), np.float32); E, N = bz.en(X, Z)
@@ -58,7 +61,7 @@ ee = map_coordinates(e, [(Z-z0)/dx, (X-x0)/dx], order=1); mask = ee < 1.3; i = d
 if UC: F = CC[tuple(i)]; F = np.stack([gaussian_filter(F[..., c], 2) for c in range(3)], -1); CC = np.where(mask[..., None], F, CC)
 hh = map_coordinates(H, [(Z-z0)/dx, (X-x0)/dx], order=1); C, s1 = zdejmij(C, normalne(hh, D), ok, D); C = C*(s2/s1)**.0
 if UC:
-    CC, _ = zdejmij(CC, normalne(hh, D), okC, D, SUNC); v = (jest > .5) & (okC > .5) & (ee > 4); g = np.array([np.median(C[v][:, c])/np.median(CC[v][:, c]) for c in range(3)]); print('blisko: wspólny obszar %.0f ha, mnożniki barwy' % (v.sum()*D**2/1e4), g.round(2)); C = C*wd[..., None]+CC*g*(1-wd)[..., None]; ok = np.maximum(ok*wd, okC)
+    CC, _ = zdejmij(CC, normalne(hh, D), okC, D, SUNC); v = (jest > .5) & (okC > .5) & (ee > 4); g = np.array([np.median(C[v][:, c])/np.median(CC[v][:, c]) for c in range(3)]); print('blisko: wspólny obszar %.0f ha, mnożniki barwy' % (v.sum()*D**2/1e4), g.round(2)); C = C*wd[..., None]+CC*g*(1-wd)[..., None]; ok = np.maximum(ok*wd, okC); C = rozjasnij(C.astype(np.float32), ok.astype(np.float32), D)
 zapisz(C, ok, TRASA+'-blisko.webp', 70); print('średnia jasność blisko %.3f, szeroko %.3f' % (s1, s2))
 json.dump(dict(ort=[[float(x0), float(z0), sx, sz_], [float(x2), float(z2), float(int(SX/R2)*R2), float(int(SZ/R2)*R2)]], slonce=[AZ, EL]), open(B+K['teren']+'/kolor.json', 'w'))
 for n, w in (('blisko', 1760), ('szeroko', 900)): im = Image.open(CEL+f'{TRASA}-{n}.webp').convert('RGB'); im.resize((w, round(w*im.height/im.width))).save(B+('ucieczka/' if UC else '')+f'kolor-{n}.jpg', quality=88)

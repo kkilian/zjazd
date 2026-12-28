@@ -15,6 +15,6 @@ export function powietrze(T, liniowo) {
 #endif`;
   C.fog_fragment = `#ifdef USE_FOG
  { float D=length(vFogR), h=vFogR.y/1300., e=abs(h)<.001 ? 1. : (1.-exp(-h))/h, ta=D/10500.*exp(-(cameraPosition.y-2700.)/1300.)*e; vec3 pr=exp(-ta*vec3(.70,1.,1.45));
-   float m=max(0.,dot(vFogR/max(D,.01),${wek([s.x, s.y, s.z])})); gl_FragColor.rgb=gl_FragColor.rgb*pr+mix(${wek(ekr([.34, .49, .72]))},${wek(ekr([.72, .76, .80]))},m*m*.8)*(1.-pr); }
+   float m=max(0.,dot(vFogR/max(D,.01),${wek([s.x, s.y, s.z])})); gl_FragColor.rgb=gl_FragColor.rgb*pr+mix(${wek(ekr([.34, .49, .72]))},${wek(ekr([.72, .76, .80]))},m*m*.8)*(1.-pr);${liniowo ? '\n#ifdef OPAQUE\n gl_FragColor.a=1./(1.+D*.02);\n#endif\n' : ''} }
 #endif`;
 }

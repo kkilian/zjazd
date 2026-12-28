@@ -9,6 +9,7 @@ import { terenLod } from './siatka.js';
 import { powietrze, chmury } from './powietrze.js';
 import { obraz, obiektyw } from './obraz.js';
 import { szczegol } from './szczegol.js';
+import { Smiglowiec } from './smiglowiec.js';
 const C = THREE.ShaderChunk;
 C.fog_fragment = `#ifdef USE_FOG
   float fogFactor = 1.0 - exp( - fogDensity * vFogDepth );
@@ -113,7 +114,7 @@ export function budujSwiat(T, tex, scena, opcje) {
         if (blisko > .01) { vec3 dT = texture2D(tTrawa,uv*.23).rgb/AT*(.45+.55*texture2D(tTrawa,uv*.057+.3).rgb/AT), dP = texture2D(tPiarg,uv*.31).rgb/AP*(.4+.6*texture2D(tPiarg,uv*.083+.6).rgb/AP); d = mix(dP,dT,gz); d = mix(pow(mix(vec3(dot(d,vec3(.35,.5,.15))),d,.35),vec3(1.2)),vec3(1.),sk); po = mix(nm(texture2D(nPiarg,uv*.31))*1.2, nm(texture2D(nTrawa,uv*.23)), gz)*(1.-sk)*blisko; po = vec3(po.x,0.,po.y); }
         if (sk > .01) { vec3 w = pow(abs(N), vec3(5.)); w /= w.x+w.y+w.z; float k1=.115,k2=.021,e=0.,bs=1.-smoothstep(250.,1300.,dl); if(w.x>.05){ e+=(szcz(vW.zy*k1)*bs+1.-bs)*szcz(vW.zy*k2)*w.x; vec3 q=nm(texture2D(nSkala,vW.zy*k1))*blisko+nm(texture2D(nSkala,vW.zy*k2))*.8; po+=vec3(0.,q.y,q.x)*w.x*sk; } if(w.y>.05){ e+=(szcz(vW.xz*k1)*bs+1.-bs)*szcz(vW.xz*k2)*w.y; vec3 q=nm(texture2D(nSkala,vW.xz*k1))*blisko+nm(texture2D(nSkala,vW.xz*k2))*.8; po+=vec3(q.x,0.,q.y)*w.y*sk; } if(w.z>.05){ e+=(szcz(vW.xy*k1)*bs+1.-bs)*szcz(vW.xy*k2)*w.z; vec3 q=nm(texture2D(nSkala,vW.xy*k1))*blisko+nm(texture2D(nSkala,vW.xy*k2))*.8; po+=vec3(q.x,q.y,0.)*w.z*sk; } d *= mix(1.,clamp(e,.35,1.9),sk*.85); }
 ${j.plac ? `        float sg = ${sz ? 'szczegol(vW.xz)' : '1.'}, jc = dot(c,vec3(.3,.6,.1)), zi = smoothstep(.10,.34,(c.g-c.b)/(c.g+.02))*smoothstep(.98,1.10,c.g/(c.r+.01)); c = mix(vec3(jc), c, 1.12+.30*zi)*mix(vec3(1.02,1.,1.01), vec3(.80,1.05,.74), zi); c *= pow(clamp(jc/.30,.30,2.2), .72)*mix(.45,.60,zi)*sg;
-        kol = mix(kol, max(c,vec3(.006))*mix(vec3(1.),clamp(d,.18,2.6),.30+.62*blisko)*(.86+.28*m2), ort.a); pertT = mix(pertT, po, ort.a); }
+        kol = mix(kol, max(c,vec3(.006))*mix(vec3(1.),pow(clamp(d,.18,2.6),vec3(1.3)),.30+.62*blisko)*(.86+.28*m2), ort.a); pertT = mix(pertT, po, ort.a); }
 ` : `        c = mix(vec3(dot(c,vec3(.3,.6,.1))), c, .95-.10*gz)*vec3(1.,.985,1.02); c *= pow(clamp(dot(c,vec3(.3,.6,.1))/.30,.05,2.), .32); kol = mix(kol, c*mix(vec3(1.),clamp(d,.18,2.6),.30+.62*blisko)*(.86+.28*m2)*.66, ort.a); pertT = mix(pertT, po, ort.a); }
 `}${j.plac ? '      if (ort.a < .995) kol = mix(mix(vec3(dot(kol, vec3(.3,.6,.1))), kol, .45)*vec3(1.06,.97,.80)*.92, kol, ort.a); // poza zdjęciem późne lato, tak samo zgaszone jak na nim\n' : ''}      // daleko: lasy w dolinie, śnieg na graniach
       float las = smoothstep(2230.,2080., alt+(m3-.5)*260.+(m1-.5)*120.)*smoothstep(700.,1500.,dl)*(1.-smoothstep(.34,.5,st))*(1.-ort.a); kol = mix(kol, vec3(.030,.052,.026)*(0.7+m2), las*.92);
@@ -233,17 +234,21 @@ ${j.plac ? `      { float wOs = 0.; for (int i = 0; i < ${j.osie.length}; i++) w
   const kopula = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), nieboM); kopula.frustumCulled = false; kopula.renderOrder = -1; scena.add(kopula);
   scena.fog = new THREE.FogExp2(0xa9c2de, tr.las ? 1 / 9000 : 1 / 17000);
   const sun = new THREE.DirectionalLight(0xfff1dc, 3.5); sun.castShadow = true; sun.shadow.mapSize.set(opcje.cien, opcje.cien); const sc = sun.shadow.camera; sc.left = sc.bottom = -38; sc.right = sc.top = 38; sc.near = 1; sc.far = 220; sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; scena.add(sun, sun.target, j.plac ? new THREE.HemisphereLight(0xb4d0ff, 0xa8a088, 1.75) : new THREE.HemisphereLight(0xc4d8f4, 0xb3a58e, 1.25)); swiat.sun = sun;
-  // cel: na co patrzy realizator (rower gracza albo kolarz w kadrze); bez niego w telewizji szukam ziemi na osi obiektywu
-  const oko = new THREE.Vector3(), naZiemi = (kam, c) => { kam.getWorldDirection(oko); const p = kam.position; let d = 6; for (; d < 1400; d *= 1.06) if (T.wys(p.x + oko.x * d, p.z + oko.z * d) > p.y + oko.y * d - 1) break; c.copy(p).addScaledVector(oko, d); return d; };
+  const smig = j.plac ? new Smiglowiec(T, scena) : null; swiat.smiglowiec = smig;
+  // cel: gdzie jest wyścig (rower gracza); kam.userData.cel, jeśli realizator go ustawi: punkt, na który patrzy. Gdy żadnego nie ma w kadrze, szukam ziemi na osi obiektywu.
+  const oko = new THREE.Vector3(), do_ = new THREE.Vector3(), naZiemi = (kam, c) => { const p = kam.position; let d = 6; for (; d < 1400; d *= 1.06) if (T.wys(p.x + oko.x * d, p.z + oko.z * d) > p.y + oko.y * d - 1) break; c.copy(p).addScaledVector(oko, d); return d; };
+  const wKadrze = (kam, q) => { if (!q) return 0; const d = do_.set(q.x, q.y, q.z).sub(kam.position).length(); return d > 1 && do_.dot(oko) / d > Math.cos(kam.fov * Math.max(1, kam.aspect) * Math.PI / 360) ? d : 0; };
   let pr = 38; const polCienia = r => { if (r === pr) return; pr = r; sc.left = sc.bottom = -r; sc.right = sc.top = r; sc.updateProjectionMatrix(); };
   swiat.klatka = (kam, przod, t, cel) => {
-    zegar.value = t; if (j.plac) { uLu.value = 1 / obiektyw(kam); chmury.klatka(cel || kam.position, t); } lod?.(kam); const c = sun.target.position;
+    zegar.value = t; const gdzie = cel || kam.position; if (j.plac) { uLu.value = 1 / obiektyw(kam); chmury.klatka(gdzie, t); } lod?.(kam); const c = sun.target.position;
     if (obraz.tv) { // cień tam, gdzie patrzy obiektyw, i tak szeroko, jak widzi
-      let d; if (cel) { c.set(cel.x, cel.y, cel.z); d = c.distanceTo(kam.position); } else d = naZiemi(kam, c); const w = d * Math.tan(kam.fov * Math.PI / 360) * Math.max(1, kam.aspect) * 1.25 + 4; polCienia([12, 18, 27, 38, 56, 84].find(r => r > w) || 110);
+      kam.getWorldDirection(oko); let d = 0; for (const q of [kam.userData.cel, cel]) if (!d && (d = wKadrze(kam, q))) c.set(q.x, q.y, q.z); if (!d) d = naZiemi(kam, c); obraz.ostrosc = d;
+      const w = d * Math.tan(kam.fov * Math.PI / 360) * Math.max(1, kam.aspect) * 1.25 + 4; polCienia([12, 18, 27, 38, 56, 84].find(r => r > w) || 110);
     } else { polCienia(38); c.copy(kam.position).addScaledVector(przod, 22); }
+    smig?.klatka(t, cel || (obraz.tv ? c : kam.position), przod, kam);
     c.x = Math.round(c.x * 4) / 4; c.y = Math.round(c.y * 4) / 4; c.z = Math.round(c.z * 4) / 4; sun.position.copy(c).addScaledVector(T.sun, 110); };
   // ujęcia telewizyjne: true przy każdej kamerze poza siodłem
-  swiat.tv = on => { obraz.tv = on ? 1 : 0; }; swiat.obraz = obraz;
+  swiat.tv = on => { obraz.tv = on && j.plac ? 1 : 0; }; swiat.obraz = obraz;
   swiat.zegar = zegar; return swiat;
 }
 

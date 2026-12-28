@@ -20,7 +20,7 @@ export class Studio {
   constructor(a, o = {}) {
     this.a = a; Object.assign(this, { dr: o.dr, start: o.start ?? 0, szczyt: o.szczyt, meta: o.meta ?? o.dr?.meta, S: o.T?.S || 1 }); const e = this.e = document.createElement('div'); e.id = 'tv'; e.className = 'wy'; e.innerHTML = HTML; document.body.insertBefore(e, $('#start')); const q = s => e.querySelector(s);
     this.czas = q('time'); this.zywo = q('#tv-znak em'); this.km = q('#tv-km'); this.kmB = q('#tv-km b'); this.wieza = q('#tv-wieza'); this.pas = q('#tv-pasek'); this.pr = q('#tv-premia'); this.prof = q('#tv-profil'); this.pl = q('#tv-plansza'); this.wej = q('#tv-wejdz'); this.odd = q('#tv-oddaj');
-    this.t = null; this.zeg = this.cz = 0; this.kol = []; this.gr = null; this.bylo = {}; this.premie = []; this.pokaz = null; this.mysz = -9; this.nastProf = 45; this.odst = 0;
+    this.t = null; this.zeg = this.cz = 0; this.kol = []; this.gr = null; this.bylo = {}; this.pokaz = null; this.mysz = -9; this.nastProf = 45; this.odst = 0;
     for (const [i, d] of [...document.querySelectorAll('#etap path')].map(p => p.getAttribute('d')).entries()) this.pl.querySelectorAll('path')[i].setAttribute('d', d);
     if (this.dr) this.profil();
     q('#tv-wejdz button').addEventListener('click', () => a.wejdz?.()); this.odd.addEventListener('click', () => a.oddaj?.()); $('#wlacz')?.addEventListener('click', () => a.wlacz?.()); $('#p-tv')?.addEventListener('click', () => { $('#pauza').classList.remove('jest'); a.oddaj?.(); });
@@ -29,20 +29,21 @@ export class Studio {
     addEventListener('keydown', ev => { if (this.t === 'tv' && !ev.repeat && ev.target.tagName !== 'INPUT') { const r = { 1: 'podjazd', 2: 'zjazd', 3: 'koniec' }[ev.key]; if (r) this.rozdzial(r); } });
     for (const n of ['pointermove', 'pointerdown']) addEventListener(n, () => { this.mysz = this.zeg; }, { passive: true });
   }
-  rozdzial(r) { this.mysz = -9; this.sprzatnij(); this.a.rozdzial?.(r); }
-  sprzatnij() { this.kol.length = 0; this.pokaz = null; this.premie = []; this.odPremii = null; this.gr = null; this.bylo = {}; for (const x of [this.pas, this.pr, this.prof, this.pl]) x.classList.remove('jest'); this.zwykle(); }
+  // przewijany wyścig sypie wydarzeniami hurtem i żadne nie dotyczy już tego, co widać; kto ogląda od szczytu, dostaje wynik premii
+  async rozdzial(r) { this.mysz = -9; this.sprzatnij(); this.skok = r; try { await this.a.rozdzial?.(r); } finally { this.skok = null; this.odPremii = r === 'zjazd' ? 2 : null; } }
+  sprzatnij() { this.kol.length = 0; this.pokaz = null; this.odPremii = null; this.gr = null; this.bylo = {}; for (const x of [this.pas, this.pr, this.prof, this.pl]) x.classList.remove('jest'); this.zwykle(); }
   zwykle() { this.blad = 0; this.wej.classList.remove('blad'); napisz(this.wej.firstChild, ''); }
 
   tryb(t) {
     const byl = this.t; this.t = t; this.e.dataset.t = t; this.odst = 0; clearTimeout(this.tW); document.body.classList.toggle('wjazd', t === 'jazda'); if (t === 'jazda') this.tW = setTimeout(() => document.body.classList.remove('wjazd'), 1700);
     napisz(this.zywo, t === 'powtorka' ? 'POWTÓRKA' : 'NA ŻYWO'); if (t !== byl) this.sprzatnij(); this.odd.classList.toggle('jest', t === 'jazda'); if (t === 'jazda') this.tOdd = 6;
-    if (t === 'tv' && byl === 'zapowiedz') { this.pokaz = { e: this.pl, ile: 6.5, pri: 9 }; this.pl.classList.add('jest'); } else if (t === 'tv') this.odst = 1.6;
+    if (t === 'tv' && byl === 'zapowiedz') { this.pokaz = { e: this.pl, ile: 5.8, pri: 9 }; this.pl.classList.add('jest'); } else if (t === 'tv') this.odst = 1.6;
   }
 
   zdarzenie(z) {
-    if (this.t !== 'tv') return; const { co, kto } = z;
+    if (this.t !== 'tv') return; const { co, kto } = z; if (this.skok) return;
     if (co === 'blad') { this.pokazBlad(z.kto, z); return; } if (co === 'przejecie' || co === 'oddanie') return;
-    if (co === 'premia') { if (!this.premie.length) this.odPremii = 0; this.premie.push(z); return; } if (co === 'km' || co === 'peleton') { if (co === 'km') this.nastProf = this.zeg + 1.2; return; }
+    if (co === 'premia') { if (z.ile === 1) this.odPremii = 0; return; } if (co === 'km' || co === 'peleton') { if (co === 'km') this.nastProf = this.zeg + 1.2; return; }
     const s = SLOWA[co]; if (!s || !kto) return; const o = osoba(kto), ost = this.bylo[o.id + co]; if (ost && this.zeg - ost < 20) return; this.bylo[o.id + co] = this.zeg; this.dodaj({ typ: 'pasek', o, slowo: s[0], pri: s[1] + (o.gracz ? .5 : 0), ile: 5, wazne: 5 });
   }
   pokazBlad(rodzaj, z = {}) {
@@ -67,7 +68,7 @@ export class Studio {
   kolejka(dt, wys, bike, u) {
     const p = this.pokaz; if (p && (p.ile -= dt) <= 0) this.schowaj(); this.odst -= dt;
     const mysz = this.zeg - this.mysz < 3.2; if (mysz && this.pokaz?.e !== this.prof && (!this.pokaz || this.pokaz.pri < 5)) { this.schowaj(0); this.wlacz(this.prof, { ile: 3, pri: 4.5 }, wys, bike); } if (mysz && this.pokaz?.e === this.prof) this.pokaz.ile = Math.max(this.pokaz.ile, .5);
-    if (this.odPremii !== null && this.odPremii !== undefined && ((this.odPremii += dt) > 4 || this.premie.length >= 3)) { const L = this.premie.slice(0, 3); this.odPremii = null; this.dodaj({ typ: 'premia', L, pri: 7, ile: 7.5, wazne: 9 }); }
+    if (this.odPremii != null && (this.odPremii += dt) > .5) { const L = wys.jada.filter(r => r.tSzczyt != null).sort((a, b) => a.tSzczyt - b.tSzczyt).slice(0, 3); if (L.length === 3 || this.odPremii > 5) { this.odPremii = null; if (L.length) this.dodaj({ typ: 'premia', L, pri: 7, ile: 7.5, wazne: 9 }); } }
     if (u?.ciecie) this.uj = { kto: u.kto, t: 0, rodzaj: u.rodzaj }; if (this.uj) this.uj.t += dt;
     if (this.pokaz || this.odst > 0) return; this.kol = this.kol.filter(x => this.zeg - x.od < x.wazne); const x = this.kol.shift();
     if (x?.typ === 'premia') { this.premia(x.L, wys); this.wlacz(this.pr, x); return; } if (x) { this.pasek(x, wys, bike); return; }
@@ -77,14 +78,15 @@ export class Studio {
   wlacz(e, x, wys, bike) { this.pokaz = { ...x, e }; if (e === this.prof) this.znaczniki(wys, bike); e.classList.add('jest'); }
   pasek(x, wys, bike) {
     const e = this.pas, o = x.o; napisz(e.querySelector('.nr'), String(o.nr)); napisz(e.querySelector('.naz'), o.nazwisko); napisz(e.querySelector('.dr span'), o.gracz && domyslne() ? (bike.typ?.nazwa || 'Traguardo') : o.druzyna); napisz(e.querySelector('.dr em'), o.kraj); napisz(e.querySelector('strong'), x.slowo || ''); e.classList.toggle('slowo', !!x.slowo); e.classList.toggle('moj', !!o.gracz);
-    this.dane(o, wys, bike); this.wlacz(e, x);
+    this.dane(o, wys, bike, x); this.wlacz(e, x);
   }
-  dane(o, wys, bike) {
+  // komu ucieka koło, temu liczy się prędkość, nie moc
+  dane(o, wys, bike, x = this.pokaz) {
     const r = o.gracz ? bike : (wys.wsz || wys.jada).find(x => osoba(x).id === o.id); if (!r) return; const gora = r.s < this.szczyt, W = r.moc || 0, kg = r.T?.waga || r.typ?.waga || 75; this.wat = this.wat?.id === o.id ? { id: o.id, w: this.wat.w + (W - this.wat.w) * .4 } : { id: o.id, w: W };
-    const [a, b] = gora && this.wat.w > 60 ? [Math.round(this.wat.w / 5) * 5 + ' W', lb(this.wat.w / kg) + ' W/kg'] : [Math.round(r.v * 3.6) + ' km/h', gora ? '' : `${Math.round((r.spadek ?? 0) * 100)}%`.replace('-', '\u2212')]; const e = this.pas.querySelector('.dane'); napisz(e.firstChild, a); napisz(e.lastChild, b);
+    const [a, b] = gora && this.wat.w > 60 && x?.slowo !== 'Traci kontakt' ? [Math.round(this.wat.w / 5) * 5 + ' W', lb(this.wat.w / kg) + ' W/kg'] : [Math.round(r.v * 3.6) + ' km/h', gora ? '' : `${Math.round((r.spadek ?? 0) * 100)}%`.replace('-', '\u2212')]; const e = this.pas.querySelector('.dane'); napisz(e.firstChild, a); napisz(e.lastChild, b);
   }
   premia(L, wys) {
-    const ol = this.pr.querySelector('ol'); ol.textContent = ''; const t0 = L[0]?.t || 0; for (const [i, z] of L.entries()) { const o = osoba(z.kto), li = document.createElement('li'); if (o.gracz) li.className = 'moj'; for (const t of [`${z.ile || i + 1}.`, o.nr, o.nazwisko, i ? '+' + roznica(z.t - t0) : '', `${HC[i]} pkt`]) { const s = document.createElement('span'); s.textContent = t; li.append(s); } ol.append(li); }
+    const ol = this.pr.querySelector('ol'); ol.textContent = ''; for (const [i, r] of L.entries()) { const o = osoba(r), li = document.createElement('li'); if (o.gracz) li.className = 'moj'; for (const t of [`${i + 1}.`, o.nr, o.nazwisko, i ? '+' + roznica(r.tSzczyt - L[0].tSzczyt) : '', `${HC[i]} pkt`]) { const s = document.createElement('span'); s.textContent = t; li.append(s); } ol.append(li); }
   }
 
   // Grupy: kto jedzie dalej niż 1,2 s od poprzednika, ten jest już w następnej. Zmiana składu musi się utrzymać, zanim trafi na ekran.
@@ -112,7 +114,7 @@ export class Studio {
 
   // Wynik z transmisji kontra przejazd gracza. ile: jaka część końcówki była w siodle (0..1).
   wynik(wynik, tv, ile = 1) {
-    const e = $('#wmeta'), widz = ile < .03; e.classList.toggle('por', !!tv); e.classList.toggle('widz', widz); napisz($('#wm-rew'), widz ? 'Wchodzę' : 'Jeszcze raz'); if (tv) { const b = tv.blad?.rodzaj || tv.blad; napisz(e.querySelector('.tv b'), tv.miejsce + '.'); napisz(e.querySelector('.tv span'), [tv.miejsce === 1 ? 'zwycięstwo' : '+' + roznica(tv.strata), PO_BLEDZIE[b]].filter(Boolean).join(', ')); }
-    tabela(wynik, widz ? null : tv?.tab); napisz($('#wm-ile'), ile < .97 && !widz ? `W siodle ${lb(ile * (this.meta - this.start) / 1000)} z ${lb((this.meta - this.start) / 1000)} km. Resztę przejechał automat.` : '');
+    const e = $('#wmeta'), widz = ile < .03; e.classList.toggle('por', !!tv); e.classList.toggle('widz', widz); napisz($('#wm-rew'), widz ? 'Wchodzę' : 'Jeszcze raz'); if (tv) { const b = tv.blad?.rodzaj || tv.blad; napisz(e.querySelector('.tv b'), tv.miejsce + '.'); napisz(e.querySelector('.tv span'), tv.miejsce === 1 ? 'zwycięstwo' : ['+' + roznica(tv.strata), PO_BLEDZIE[b]].filter(Boolean).join(', ')); }
+    tabela(wynik, widz ? null : tv?.tab); napisz($('#wm-ile'), ile < .97 && !widz ? `W siodle ${lb(ile * (this.meta - this.start) / 1000)} z ${lb((this.meta - this.start) / 1000)} km, reszta jak w transmisji.` : '');
   }
 }

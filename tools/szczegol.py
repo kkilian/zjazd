@@ -18,11 +18,11 @@ for x, z in R[::4][:, [0, 2]]:
             if 0 <= i < nz and 0 <= j < nx: blisko[i, j] = True
 L_ = [(i, j) for i in range(nz) for j in range(nx) if blisko[i, j]]; print('kafli', len(L_), 'z', nx*nz, 'po %.0f m' % BOK)
 for f in glob.glob(CEL+'szczegol-*.webp'): os.remove(f)
-NA = 8; SIG, MOC = 1.5, 1.35; suma = 0; spis = [-1]*(nx*nz)
+NA = 8; SIG = 1.5; suma = 0; spis = [-1]*(nx*nz)
 for a in range(0, len(L_), NA):
     ark = np.full((2*N, 4*N), 128, np.uint8)
     for k, (i, j) in enumerate(L_[a:a+NA]):
-        P = 32; g = (np.arange(-P, N+P)+.5-BR)*M; X, Z = np.meshgrid(x0+j*BOK+g, z0+i*BOK+g); A, C, w = jasnosc(X, Z); D = np.ones_like(A); da, dc = stosunek(A, A > 0, SIG/M)**MOC, stosunek(C, C > 0, SIG/M)**MOC
+        P = 32; g = (np.arange(-P, N+P)+.5-BR)*M; X, Z = np.meshgrid(x0+j*BOK+g, z0+i*BOK+g); A, C, w = jasnosc(X, Z); D = np.ones_like(A); da, dc = [stosunek(q, q > 0, SIG/M)**1.2*stosunek(q, q > 0, .40/M)**.9 for q in (A, C)]
         w = np.where(A <= 0, 0, np.where(C <= 0, 1, w)); D = da*w+dc*(1-w); ee = map_coordinates(e, [(Z-z0)/dx, (X-x0)/dx], order=1, mode='nearest'); D = 1+(D-1)*np.clip((ee-.8)/1.6, 0, 1) # pod asfaltem i poboczem nic
         ark[k//4*N:k//4*N+N, k % 4*N:k % 4*N+N] = np.clip(np.sqrt(np.clip(D, 0, 4))*128, 0, 255)[P:-P, P:-P].round().astype(np.uint8); spis[i*nx+j] = a+k
     f = CEL+'szczegol-%d.webp' % (a//NA); Image.fromarray(ark).save(f, quality=int(os.environ.get('Q', 42)), method=6); suma += os.path.getsize(f); ch.pusc() if a % 32 == 0 else None

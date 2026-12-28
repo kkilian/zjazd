@@ -14,7 +14,7 @@ export class Tv {
     this.real = new Realizator(o.T, o.scena, o); this.studio = new Studio(o.akcje, o); this.kom = new Komentarz(o.dz); this.pilot = new Autopilot(o.dr, { szczyt: o.szczyt, meta: o.meta, ziarno: this.ziarno, typ: o.wys.typ });
   }
   // nowy wyścig: ziarno decyduje o wszystkim, co zrobią rywale i automat
-  nowy(ziarno = this.ziarno) { this.ziarno = ziarno; this.n = this.wys.dziennik?.length || 0; this.sam = this.auto = 0; this.lot = null; this.pilot = new Autopilot(this.dr, { szczyt: this.szczyt, meta: this.meta, ziarno, typ: this.wys.typ }); this.wersja = null; const zn = this.nr = (this.nr || 0) + 1; this.wys.wersjaTv(ziarno, this.wys.typ, this.tryb === 'zapowiedz' ? 14 : 4).then(w => { if (zn !== this.nr) return; if (w.miejsce === 1 && this.tryb === 'zapowiedz') { this.ziarno++; return this.akcje.inny(); } /* bez gracza 73 ma przegrać */ this.wersja = w; }); this.real.nowy?.(ziarno); this.kom.nowy?.(ziarno); }
+  nowy(ziarno = this.ziarno) { this.ziarno = ziarno; this.n = this.wys.dziennik?.length || 0; this.sam = this.auto = 0; this.lot = null; this.pilot = new Autopilot(this.dr, { szczyt: this.szczyt, meta: this.meta, ziarno, typ: this.wys.typ }); this.wersja = null; const zn = this.nr = (this.nr || 0) + 1; this.wys.wersjaTv(ziarno, this.wys.typ, this.tryb === 'zapowiedz' ? 14 : 4).then(w => { if (zn !== this.nr) return; if (w.miejsce === 1 && (this.tryb === 'zapowiedz' || this.tryb === 'tv' && this.wys.czas < 6)) { this.ziarno++; return this.tryb === 'tv' ? this.akcje.wlacz() : this.akcje.inny(); } /* bez gracza 73 ma przegrać */ this.wersja = w; }); this.real.nowy?.(ziarno); this.kom.nowy?.(ziarno); }
   ustaw(tryb) { this.tryb = tryb; this.studio.tryb?.(tryb); if (tryb !== 'zapowiedz') this.dz.scena?.(tryb, tryb === 'jazda' ? 1.1 : .8); }
   get nurkuje() { return !!this.lot; }
   // z bieżącego ujęcia prosto w siodło; dopóki kamera leci, rower prowadzi automat
@@ -23,11 +23,11 @@ export class Tv {
   // wołane co klatkę po wyścigu, gdy kamera siodła jest już policzona: albo ją zastępuje, albo do niej dolatuje
   klatka(dt, tryb, siodlo) {
     this.rozdaj(tryb);
-    if (tryb === 'tv' || tryb === 'zapowiedz') { this.ujecie = this.real.klatka(dt, this.wys, this.bike, this.kam); if (this.ujecie?.ciecie && tryb === 'tv') this.dz.przejscie?.('ciecie'); }
+    if (tryb === 'tv' || tryb === 'zapowiedz') { this.ujecie = this.real.klatka(dt, this.wys, this.bike, this.kam); if (this.ujecie?.ciecie && tryb === 'tv') this.dz.ujecie?.(this.ujecie.rodzaj); }
     else if (this.lot) { const l = this.lot; l.t += dt; const u = Math.min(1, l.t / l.dl), e = mieszaj(u), K = this.kam; // łuk: najpierw nad kolarza, potem w dół, z tyłu do przodu
       v1.set(this.bike.x - Math.cos(this.bike.th) * 5, this.bike.y + 3.2, this.bike.z - Math.sin(this.bike.th) * 5); v2.copy(l.od).lerp(v1, Math.min(1, e * 1.25)); v2.lerp(siodlo.p, mieszaj(Math.max(0, (u - .45) / .55))); v2.y = Math.max(v2.y, this.T.wys(v2.x, v2.z) + .9 * (1 - u) + .3);
       q1.copy(l.kw).slerp(siodlo.q, Math.min(1, e * 1.15)); K.position.copy(v2); K.quaternion.copy(q1); K.near = .06; K.fov = l.fov + (siodlo.fov - l.fov) * e; K.updateProjectionMatrix(); if (u >= 1) this.lot = null; }
-    this.studio.klatka?.(dt, this.wys, this.bike, this.dr, this.ujecie); if (tryb !== 'zapowiedz') this.kom.klatka?.(dt, this.wys, this.bike, { tryb, ujecie: this.ujecie });
+    this.studio.klatka?.(dt, this.wys, this.bike, this.dr, this.ujecie); if (tryb !== 'zapowiedz') this.kom.klatka?.(dt, this.wys, this.bike, { tryb, ujecie: this.ujecie, skup: this.skup || 0 });
   }
   // wpisy z dziennika wyścigu trafiają do realizatora, studia i komentatorów
   rozdaj(tryb) { const L = this.wys.dziennik; if (L) while (this.n < L.length) { const z = L[this.n++]; this.real.zdarzenie?.(z); this.studio.zdarzenie?.(z); if (tryb !== 'zapowiedz') this.kom.zdarzenie?.(z, this.wys, this.bike); } }

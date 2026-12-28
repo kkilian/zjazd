@@ -45,7 +45,7 @@ export class EkranWyscigu {
     this.p = w('przod'); this.ja = w('ja'); this.t = w('tyl'); this.pel = w('pel'); this.n = $('#w-nogi'); this.r = w('radio'); this.k = $('#w-klaw'); this.zegar = 9; this.rT = this.kT = this.m = this.s = this.wolno = 0; this.czucie = new Czucie();
     this.pole = Object.fromEntries(['moc', 'kg', 'te', 'ka', 'na'].map(k => [k, this.n.querySelector(`.${k} b`)])); this.zap = this.n.querySelector('.zap i'); this.suf = this.n.querySelector('.zap s'); this.st = this.n.querySelector('.st span'); this.zapas = 1; this.moc = null; this.win = [...document.querySelectorAll('.w-win')].map(e => ({ e, s: e.querySelector('strong') }));
     this.dot = $('#dotyk'); this.pedal = $('#dotyk .p4'); this.odPedalu = 9; try { this.ile = JSON.parse(localStorage.getItem(PAM)) || {}; } catch { this.ile = {}; }
-    $('#p-klaw').innerHTML = dotyk() ? '' : KL.pod + '<br>' + KL.dol; $('#wm-rew').addEventListener('click', () => rewanz?.());
+    $('#p-klaw').innerHTML = dotyk() ? '' : KL.pod + '<br>' + KL.dol + '<br><kbd>Q</kbd>z góry <kbd>T</kbd>transmisja'; $('#wm-rew').addEventListener('click', () => rewanz?.());
   }
   pokaz(tak) { for (const x of [this.n, $('#w-kol')]) x.classList.toggle('ukryj', !tak); if (!tak) this.cisza(); }
   cisza() { this.rT = this.kT = 0; this.r.e.classList.remove('jest'); this.k.classList.remove('jest'); this.czucie.zero(); }
@@ -74,9 +74,9 @@ export class EkranWyscigu {
   }
   // Oficjalne wyniki. Porównanie z transmisją i udział w etapie dopisuje studio.
   meta(wynik, czas, rekord) {
-    this.cisza(); this.ost = wynik; tabela(wynik); napisz($('#wm-zd'), (wynik.zdanie || '').replace(/(\d) (s|m|W|km)\b/g, '$1\u00a0$2')); $('#wmeta').classList.remove('por'); napisz($('#wm-ile'), ''); const p = rekord?.przed, ja = wynik.tabela.find(r => r.gracz);
+    this.cisza(); this.ost = wynik; tabela(wynik); napisz($('#wm-zd'), (wynik.zdanie || '').replace(/(\d) (s|m|W|km)\b|(agrafc\w+|agrafk\w+) (\d)/g, (_, a, b, c, d) => `${a || c}\u00a0${b || d}`)); $('#wmeta').classList.remove('por'); napisz($('#wm-ile'), ''); const p = rekord?.przed, ja = wynik.tabela.find(r => r.gracz);
     napisz($('#wm-por .ty b'), wynik.miejsce + '.'); napisz($('#wm-por .ty span'), wynik.miejsce === 1 ? 'zwycięstwo' : '+' + roznica(ja?.strata || 0));
-    napisz($('#wm-czas'), `Ostatnie 5,4 km: ${minuty(czas)}` + (p == null ? '' : rekord.nowy ? `, o ${lb(p - czas)} s szybciej niż dotąd` : `, najlepszy czas ${minuty(p)}`));
+    napisz($('#wm-czas'), `Czas końcówki: ${minuty(czas)}` + (p == null ? '' : rekord.nowy ? `, o ${lb(p - czas)} s szybciej niż dotąd` : `, najlepszy czas ${minuty(p)}`));
   }
 }
 const BAZA = 4 * 3600 + 26 * 60 + 40, hms = t => `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`; // tyle jechali, zanim zaczęła się końcówka
