@@ -1,6 +1,8 @@
 #!/bin/sh
 # Pierwsze uruchomienie na nowym komputerze: sh tools/nowy-mac.sh [ścieżka do zjazd-paczka.tar]
 set -e; cd "$(dirname "$0")/.."; P="$1"; [ -n "$P" ] || for p in "$HOME/Downloads" "$HOME/Desktop" "$HOME"; do [ -f "$p/zjazd-paczka.tar" ] && P="$p/zjazd-paczka.tar"; done
+# commity dalej pod adresem noreply, a nie pod danymi z ustawień tego komputera
+git config user.name "$(git log -1 --format=%an)"; git config user.email "$(git log -1 --format=%ae)"
 command -v node >/dev/null || { echo "Brakuje Node.js: brew install node"; exit 1; }; command -v ffmpeg >/dev/null || echo "Brakuje ffmpeg (potrzebny do dźwięku): brew install ffmpeg"
 [ -d "/Applications/Google Chrome.app" ] || echo "Brakuje Google Chrome (testy)"; [ -s "$HOME/.elevenlabs-key" ] || echo "Brakuje klucza ~/.elevenlabs-key (tylko do nagrywania głosów, przenieś osobno)"
 [ -d build/gra ] || { [ -f "$P" ] || { echo "Nie widzę zjazd-paczka.tar w Pobranych, na Biurku ani w katalogu domowym"; exit 1; }; tar -xf "$P"; }; npm install --no-audit --no-fund
