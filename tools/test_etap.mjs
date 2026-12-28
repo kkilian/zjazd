@@ -1,5 +1,5 @@
 // Cały etap bez grafiki: Gavia, Mortirolo i Stelvio z decyzjami po drodze. node tools/test_etap.mjs [ziaren] [od ziarna] [styl] [typ]
-// SLAD=co ile sekund (jeden przejazd), DZ=1 dziennik, TELEFON=1 mniejszy peleton. Dwa procesy naraz: drugi z innym „od ziarna”; WY=plik dopisuje wyniki, SUMA=plik[,plik] tylko podlicza.
+// WOLA=zwezenie:a,ucieczka:b wymusza odpowiedzi. SLAD=co ile sekund (jeden przejazd), DZ=1 dziennik, TELEFON=1 mniejszy peleton. Dwa procesy naraz: drugi z innym „od ziarna”; WY=plik dopisuje wyniki, SUMA=plik[,plik] tylko podlicza.
 import fs from 'fs'; import { Rower, KOLARZE, vBezp, G, wTlumie } from '../src/fizyka.js'; import { Wyscig } from '../src/wyscig.js'; import { Peleton } from '../src/peletonik.js'; import { Autopilot } from '../src/autopilot.js'; import * as E from '../src/etap.js'; import { droga, plik, rysunek } from './test_peleton.mjs'; import { Droga } from '../src/fizyka.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), kat = a => Math.atan2(Math.sin(a), Math.cos(a)), DR = [droga(1), droga(2)];
 { const { j, d } = plik('teren-ucieczka.dat'); DR.push({ dr: new Droga(d, j.meta, j.agrafki), start: j.start, szczyt: j.szczyt, id: 'ucieczka' }); const D = DR[2]; D.dr.tlum = [{ od: D.szczyt - 170, do: D.szczyt - 12, pol: 1.7 }]; D.vb = Float32Array.from({ length: D.dr.n }, (_, i) => vBezp(D.dr, i)); }
@@ -16,15 +16,16 @@ function bokWolny(w, r, c) { const A = w.A; for (let q = Math.max(0, A.poz[w.J] 
 function wPeletonie(S, st, w, r, t, rnd) {
   const dr = w.dr, A = w.A, L = Math.max(3.2, r.v * .8), hw = dr.wez(r.s + L, {}).hw - .5, D = w.decyzja, mad = S === STYLE.mądry, sred = S === STYLE.przeciętny, q = { skret: 0, przod: 0, tyl: 0, tuck: false, pedal: .5, calosc: false }, n = r.nogi, poz = w.pozycja, gl = w.doGlownej;
   // odpowiedź na pytanie: mądry patrzy na nogi, miejsce i na to, ile zostało; przeciętny rzuca monetą
-  if (D && D !== st.D) { st.D = D; st.dT = t; const T = D.id; st.wola = mad ? (T === 'zwezenie' ? poz > 26 && n > .5 : T === 'ucieczka' ? n > .62 && poz < 34 && rnd() < .6 : T === 'atak' ? n > .5 && w.zGrupy < 14 : T === 'kontra' ? n > .52 && w.zGrupy < 12 && rnd() < .75 : T === 'sartori' ? gl > 5 || n < .2 : false) : sred ? rnd() < .45 : rnd() < .5; st.wola = st.wola ? 'a' : 'b'; }
+  if (D && D !== st.D) { st.D = D; st.dT = t; const T = D.id; st.wola = mad ? (T === 'zwezenie' ? poz > 26 && n > .5 : T === 'ucieczka' ? n > .62 && poz < 34 && rnd() < .6 : T === 'atak' ? n > .5 && w.zGrupy < 14 : T === 'kontra' ? n > .52 && w.zGrupy < 12 && rnd() < .75 : T === 'sartori' ? gl > 5 || n < .2 : false) : sred ? rnd() < .45 : rnd() < .5; st.wola = st.wola ? 'a' : 'b'; const zm = (process.env.WOLA || '').split(',').find(x => x.startsWith(T + ':')); if (zm) st.wola = zm.slice(-1); }
   const idz = st.wola === 'a' && st.D && t - st.dT > (mad ? .5 : .9), T = st.D?.id, trwa = t - st.dT;
   // ile nóg
   const [dP, kP] = pas(w, r, r.off), slaby = kP >= 0 && A.stan[kP] > 0; let g = .5; // trzymanie klawisza samo pilnuje koła
   if (S === STYLE['bez głowy']) g = t % 23 < 1.2 ? 0 : t % 17 < 3 && n > .3 ? 1 : .5;
   else {
     const luka = dP - 2.7; if (mad) { if (luka > 6 && n > .12) g = .9; else if (luka > 2.2 && n > .35) g = .72; } else if (luka > 1.2 && n > .2) g = luka > 3 ? 1 : .8; if (mad && gl <= 1 && w.zGrupy < (w.akt === 1 ? 22 : 8) && dP < 5 && !idz) g = .5;
-    if (idz && T === 'zwezenie' && r.s < w.zw && n > (mad ? .4 : .25)) g = mad ? .82 : 1; if (idz && T === 'ucieczka' && trwa < (mad ? 22 : 14) && n > .25) g = 1; if (idz && T === 'atak' && trwa < 14 && n > .2) g = 1; if (idz && T === 'kontra' && trwa < (mad ? 20 : 12) && n > .22) g = 1;
+    if (idz && T === 'zwezenie' && r.s < w.zw && n > (mad ? .4 : .25)) g = mad ? .82 : 1; if (idz && T === 'ucieczka' && trwa < (mad ? 40 : 24) && n > (mad ? .12 : .2)) g = r.hol > .3 && dP < 4.5 ? .68 : mad ? .85 : 1; if (idz && T === 'atak' && trwa < (mad ? 26 : 14) && n > .2) g = r.hol > .3 && dP < 4.5 ? .68 : 1; if (idz && T === 'kontra' && trwa < (mad ? 20 : 12) && n > .22) g = 1;
     if (st.wola === 'b' && T === 'zwezenie' && r.s < w.zw + 40 && dP < 8) g = .5; // kto postanowił oszczędzać, oszczędza
+    if (g > .6 && dP < (mad ? 2.9 : 2.2) && kP >= 0 && A.v[kP] < r.v + .5 && r.hol < .3) g = mad ? .5 : .65; // w czyjeś plecy się nie stuka, najpierw trzeba go obejść
     if (gl > 1.5 && n > .12) g = mad ? (n > .3 || dP > 9 ? .9 : .5) : .8; if (mad && w.akt === 2 && r.s > w.meta - 140 && n > .1) g = 1; if (r.pusto) g = .5;
     if (idz && T === 'sartori' || mad && w.akt === 1 && gl > 3 && n < .5 && w.pomocnik.zostalo > 0 || mad && w.akt === 1 && T === 'zwezenie' && st.wola === 'a' && trwa > 2 && trwa < 3 || mad && w.akt === 2 && gl > 4 && w.ek.some(k => k.jest && !k.zuzyty)) if (t - (st.pom ?? -9) > 4) { st.pom = t; w.pomoc(); }
   }
@@ -32,7 +33,7 @@ function wPeletonie(S, st, w, r, t, rnd) {
   if (t > (st.nast ?? 0) || st.cel === undefined) {
     st.nast = t + S.patrzy * (.8 + .4 * rnd()); if (S === STYLE['bez głowy']) st.cel = clamp((rnd() - .5) * 1.4, -hw, hw); else {
       let naj = r.off, k0 = 1e9; const napor = (g > .7 || slaby || gl > 1 || poz > w.ilu * .5 ? 1 : .35); for (let c = -hw; c <= hw + .01; c += .3) { const [d, j] = pas(w, r, c); let k = .35 * Math.abs(c - r.off) + (bokWolny(w, r, c) ? 0 : 5); k -= napor * Math.min(9, d) * .32; if (j >= 0) { if (mad && A.stan[j] === 1) k += 1.6; if (A.stan[j] === 2) k += 2.4; k -= clamp(A.v[j] - r.v, -1, 1) * .8 * (mad ? 1 : .5); if (mad && A.rola[j] === 8 && idz) k -= 1.5; } if (j < 0) k += napor > .9 && g > .7 ? 0 : 2; if (k < k0) { k0 = k; naj = c; } } st.cel = naj;
-      if (idz && trwa < 22 && ['ucieczka', 'atak', 'kontra'].includes(T)) { let d0 = 16; for (let i = 0; i < w.J; i++) { const d = A.s[i] - r.s; if (d > .8 && d < d0 && (A.rola[i] === 2 || A.rola[i] === 6)) { d0 = d; st.cel = A.off[i] + (d < 3 ? 0 : clamp(r.off - A.off[i], -.3, .3)); st.nast = t + .3; } } } // za kołem tego, kto odskakuje
+      if (idz && trwa < 40 && ['ucieczka', 'atak', 'kontra'].includes(T)) { let d0 = 22; for (let i = 0; i < w.J; i++) { const d = A.s[i] - r.s; if (d > .8 && d < d0 && (A.rola[i] === 2 || A.rola[i] === 6)) { d0 = d; st.cel = A.off[i] + (d < 3 ? 0 : clamp(r.off - A.off[i], -.3, .3)); st.nast = t + .3; } } } // za kołem tego, kto odskakuje
       if (w.w2) { const p = w.im.find(x => x.id === w.w2); if (p && p.s > r.s && p.s - r.s < 12) { st.cel = p.off; st.nast = t + .3; } } } }
   if (dP < 1.9 && kP >= 0 && A.v[kP] < r.v - .5) q.tyl = .6; q.pedal = q.tyl ? 0 : g; q.skret = kieruj(dr, r, clamp(st.cel, -hw, hw), L); return q;
 }

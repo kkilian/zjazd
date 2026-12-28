@@ -1,12 +1,12 @@
-// Rysowanie tłumu kolarzy na karcie graficznej. Jeden kolarz to jeden wiersz w tablicy `tI`; pozy są upieczone raz (6 sylwetek × 6 postaw × 32 kąty korby),
+// Rysowanie tłumu kolarzy na karcie graficznej. Jeden kolarz to jeden wiersz w tablicy `tI`; pozy są upieczone raz (6 sylwetek × 8 postaw × 32 kąty korby),
 // karta sama miesza z nich co klatkę 150 szkieletów, a każda siatka (pięć dokładności i cień) czyta gotowy szkielet ze swojego wiersza.
 import * as THREE from 'three';
-import { dane, doMaterialu, kanwa, faldyStroju } from './szosa.js';
+import { dane, doMaterialu, kanwa, faldyStroju, ruchome, ROZMYCIE } from './szosa.js';
 import { POSTAWY } from './szkielet.js';
 import { maluj, strojDruzyny } from './stroj.js';
 import { DRUZYNY } from './obsada.js';
 const { sin, cos, min, max, PI } = Math;
-export const FAZ = 32, POZA = { schowany: 0, dolny: 1, klamki: 2, stojka: 3, gora: 4, zmeczony: 5 }, ILE_POZ = 6, SZEROKO = 8;
+export const FAZ = 32, POZA = { schowany: 0, dolny: 1, klamki: 2, stojka: 3, gora: 4, zmeczony: 5, zakretP: 6, zakretL: 7 }, ILE_POZ = 8, SZEROKO = 8;
 // sylwetki: masa, barki, poprawka postawy (miednica, brzuch, klatka, kark, głowa, łokcie w bok), ile pracują ramiona
 const SYLWETKI = [[1, 1, [0, 0, 0, 0, 0, 0], 1], [.91, .95, [-3, -3, -2, 0, 1, .06], .8], [1.07, 1.05, [4, 4, 2, -2, 0, -.08], 1.1], [.95, .97, [3, -4, 4, 2, -2, .20], 1.3], [1.03, 1.02, [-2, 5, -3, 3, 3, -.16], .9], [.97, 1, [6, 3, 4, -4, -3, .02], 1.05]];
 export const ILE_SYLWETEK = SYLWETKI.length;
@@ -16,9 +16,10 @@ let pozy = null, stroje = null, maska = null, cyfry = null;
 function upieczPozy(W) {
   if (pozy) return pozy; const { sz } = W, n = sz.ile, D = new Float32Array(n * 12 * FAZ * ILE_POZ * SYLWETKI.length), o = new Float32Array(n * 16), KL = { klamki: 1 }, DO = { dolny: 1 }, GO = { gora: 1 };
   const P = [ // postawa, chwyt, stoi, moc, praca ramion, głowa w dół
-    [POSTAWY.schowany, DO, 0, .1, 0, 0], [POSTAWY.dolny, DO, 0, .45, 0, 0], [POSTAWY.siedzi, KL, 0, .5, 0, 0], [POSTAWY.stojka, KL, 1, .8, .02, 2], [GORA, GO, 0, .55, 0, 0], [POSTAWY.siedzi.map((v, i) => v + ([0, 0, 0, 3, 5, 4][i] || 0)), KL, 0, .95, .06, 13]];
-  let k = 0; for (const [masa, bark, styl, praca] of SYLWETKI) { const budowa = sz.budowa(masa, bark); for (const [q0, chwyt, stoi, moc, garb, glowa] of P) { const q = [...q0]; for (let i = 0; i < 5; i++) q[2 + i] += styl[i]; q[7] += styl[5];
-    for (let f = 0; f < FAZ; f++) { const a = f / FAZ * 2 * PI, mo = moc * praca; sz.licz({ postawa: q, chwyt, f: a, kolo: 0, kol: 1, przech: (.004 + .003 * mo + (.085 + .075 * mo) * stoi) * praca * sin(a + 4.712389 - .25), ster: 0, stoi, zg: 0, bok: 0, glowa: [0, glowa, 0], garb: garb * praca, oddech: 0, siodlo: 0, moc: mo, rytm: 1, budowa }, o); for (let b = 0; b < n; b++) for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) D[k++] = o[b * 16 + c * 4 + r]; } } }
+    [POSTAWY.schowany, DO, 0, .1, 0, 0], [POSTAWY.dolny, DO, 0, .45, 0, 0], [POSTAWY.siedzi, KL, 0, .5, 0, 0], [POSTAWY.stojka, KL, 1, .8, .02, 2], [GORA, GO, 0, .55, 0, 0], [POSTAWY.siedzi.map((v, i) => v + ([0, 0, 0, 3, 5, 4][i] || 0)), KL, 0, .95, .06, 13],
+    [POSTAWY.dolny, DO, 0, .1, 0, 0, 1], [POSTAWY.dolny, DO, 0, .1, 0, 0, -1]]; // zakręt: wewnętrzne kolano wychodzi w bok, tułów idzie za nim
+  let k = 0; for (const [masa, bark, styl, praca] of SYLWETKI) { const budowa = sz.budowa(masa, bark); for (const [q0, chwyt, stoi, moc, garb, glowa, zg = 0] of P) { const q = [...q0]; for (let i = 0; i < 5; i++) q[2 + i] += styl[i]; q[7] += styl[5];
+    for (let f = 0; f < FAZ; f++) { const a = f / FAZ * 2 * PI, mo = moc * praca; sz.licz({ postawa: q, chwyt, f: a, kolo: 0, kol: 1, przech: (.004 + .003 * mo + (.085 + .075 * mo) * stoi) * praca * sin(a + 4.712389 - .25), ster: 0, stoi, zg, bok: zg * .022, glowa: [0, glowa, 0], garb: garb * praca, oddech: 0, siodlo: 0, moc: mo, rytm: 1, budowa }, o); for (let b = 0; b < n; b++) for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) D[k++] = o[b * 16 + c * 4 + r]; } } }
   pozy = new THREE.DataTexture(D, n * 3, FAZ * ILE_POZ * SYLWETKI.length, THREE.RGBAFormat, THREE.FloatType); pozy.needsUpdate = true; return pozy;
 }
 
@@ -65,35 +66,38 @@ export class Tlum {
   // ile: najwięcej kolarzy naraz
   constructor(scena, { telefon = false, ile = 160 } = {}) {
     const W = this.W = dane(), n = W.sz.ile; this.scena = scena; this.ile = ile; this.I = new Float32Array(SZEROKO * 4 * ile); this.tI = new THREE.DataTexture(this.I, SZEROKO, ile, THREE.RGBAFormat, THREE.FloatType); this.tI.needsUpdate = true; this.g = new THREE.Group(); this.g.name = 'tlum'; scena.add(this.g);
-    this.rt = null; this.pelnaPrecyzja = true; wszystkieStroje(W, telefon); const U = this.U = { tP: { value: null }, tI: { value: this.tI }, tS: { value: stroje.t }, tC: { value: obrazCyfr() } };
+    this.rt = null; this.pelnaPrecyzja = true; wszystkieStroje(W, telefon); const U = this.U = { uT: { value: 0 }, tP: { value: null }, tI: { value: this.tI }, tS: { value: stroje.t }, tC: { value: obrazCyfr() } };
     this.mPozy = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms: { tB: { value: upieczPozy(W) }, tI: { value: this.tI } }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: MIESZAJ(W, n) }); this.scPozy = new THREE.Scene(); { const g = new THREE.PlaneGeometry(2, 2), q = new THREE.Mesh(g, this.mPozy); q.frustumCulled = false; this.scPozy.add(q); } this.kPozy = new THREE.Camera(); this.szerPozy = n * 3;
     const m = [2, 1, 0].map(q => this.material(W, q)), cien = this.cien(), siatki = [telefon ? 1 : 0, 1, 2, 3, 4]; this.p = siatki.map((nr, i) => this.siatka(W.siatki[nr] || W.siatki[2], m[i < 2 ? 0 : i === 2 ? 1 : 2], POZIOMY[i]));
     for (const o of this.p) { o.o.receiveShadow = true; }
     this.c = [2, 3].map(nr => { const o = this.siatka(W.siatki[nr] || W.siatki[2], NIC, 'cien' + nr); o.o.castShadow = true; o.o.customDepthMaterial = cien; o.o.onBeforeRender = () => { o.G.instanceCount = 0; }; o.o.onBeforeShadow = () => { o.G.instanceCount = o.n; }; return o; });
+    this.m = this.siatka(W.mgla, this.mgla(), 'mgla'); this.m.o.renderOrder = 2; // rozmyte szprychy
     const stare = this.stare = scena.onBeforeRender; this.hak = scena.onBeforeRender = (R, ...r) => { stare.call(scena, R, ...r); this.przed(R); };
   }
   siatka(z, m, nazwa) { const G = new THREE.InstancedBufferGeometry(), a = new THREE.InstancedBufferAttribute(new Float32Array(this.ile), 1); G.setIndex(z.index); for (const k in z.attributes) G.setAttribute(k, z.attributes[k]); a.setUsage(THREE.DynamicDrawUsage); G.setAttribute('iR', a); G.instanceCount = 0; const o = new THREE.Mesh(G, m); o.frustumCulled = false; o.name = nazwa; o.visible = false; this.g.add(o); return { o, G, a, n: 0 }; }
   // ile: 2 fałdy i cyfry, 1 same cyfry, 0 ani jedno, ani drugie
   material(W, ile) {
     const { U } = this, t = W.j.karty.tyl, nx = (t[0] + t[2] / 2) / W.j.szer, ny = 56.4 / W.j.wys, m = new THREE.MeshStandardMaterial({ map: obrazMaski(W), roughness: 1, metalness: 1, normalMap: ile > 1 ? faldyStroju() : null });
-    return doMaterialu(m, s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + RUCH + '\nvarying vec4 vD; varying vec3 vS;').replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal, pozR = position; ruch(pozR, objectNormal); vD = texelFetch(tI, ivec2(5, int(iR+.5)), 0); vS = texelFetch(tI, ivec2(6, int(iR+.5)), 0).rgb;').replace('#include <begin_vertex>', 'vec3 transformed = pozR;');
+    return doMaterialu(m, s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + RUCH + '\nuniform float uT; varying vec4 vD; varying vec3 vS;').replace('#include <beginnormal_vertex>', `vec3 objectNormal = normal, pozR = position; vD = texelFetch(tI, ivec2(5, int(iR+.5)), 0); { vec4 e = texelFetch(tI, ivec2(6, int(iR+.5)), 0); vS = e.rgb; ${ile ? ruchome.SZPRYCHY('pozR', 'normal', 'e.a') + (ile > 1 ? ruchome.TRZEPOT('pozR', 'objectNormal', '(uT + vD.w*9.)', 'e.a*34.') : '') : ''} } ruch(pozR, objectNormal);`).replace('#include <begin_vertex>', 'vec3 transformed = pozR;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vD; varying vec3 vS; uniform mediump sampler2DArray tS; uniform sampler2D tC;').replace('#include <map_fragment>', `
       { vec3 k = texture(tS, vec3(vMapUv, floor(vD.x+.5))).rgb, ms = texture2D(map, vMapUv).rgb; k *= mix(vec3(1.), vS, ms.r); float bt = floor(vD.z+.5); if (bt > .5) k = mix(k, bt < 1.5 ? vec3(.012) : bt < 2.5 ? vec3(.40,.02,.02) : vec3(.05,.10,.30), ms.g); k = mix(k, k*(.6+1.6*vec3(fract(vD.w*7.), fract(vD.w*13.), fract(vD.w*23.))), ms.b);
       ${ile ? `vec2 q = vec2(abs(vMapUv.x-${nx.toFixed(5)})-${(7.2 / W.j.szer).toFixed(5)}, vMapUv.y-${ny.toFixed(5)})/vec2(${(10.5 / W.j.szer).toFixed(5)}, ${(8.4 / W.j.wys).toFixed(5)}); if (vMapUv.x < ${nx.toFixed(5)}) q.x = -q.x; vec2 gx = dFdx(vMapUv)*vec2(${(W.j.szer / 10.5).toFixed(4)}, ${(W.j.wys / 8.4).toFixed(4)}), gy = dFdy(vMapUv)*vec2(${(W.j.szer / 10.5).toFixed(4)}, ${(W.j.wys / 8.4).toFixed(4)});
       if (abs(q.x) < .5 && abs(q.y) < .42) { float N = floor(vD.y+.5), nd = N > 99.5 ? 3. : N > 9.5 ? 2. : 1., wd = nd > 2.5 ? .30 : .38, x = q.x/wd + nd*.5, i = floor(x); if (N > .5 && i >= 0. && i < nd) { float d = mod(floor(N/(nd-i < 1.5 ? 1. : nd-i < 2.5 ? 10. : 100.) + .001), 10.); vec2 sk = vec2(.1/wd, 1./.84); k = mix(k, vec3(.006,.007,.010), textureGrad(tC, vec2((d + fract(x))*.1, (q.y+.42)/.84), gx*sk, gy*sk).r); } }` : ''}
       diffuseColor.rgb = k; }`); }, '-tlum' + ile);
   }
+  mgla() { const { U } = this, m = new THREE.MeshBasicMaterial({ color: 0x0b0b0d, transparent: true, depthWrite: false, side: THREE.DoubleSide }); m.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + RUCH + '\nvarying vec2 vRz; varying float vO;').replace('#include <begin_vertex>', 'vec3 transformed = position, nieN = vec3(0.,1.,0.); ruch(transformed, nieN); vRz = uv; vO = texelFetch(tI, ivec2(6, int(iR+.5)), 0).a;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRz; varying float vO;').replace('#include <map_fragment>', ROZMYCIE('vO')); }; m.customProgramCacheKey = () => 'szosa-tlum-mgla'; return m; }
   cien() { const { U } = this, g = new THREE.MeshDepthMaterial(); g.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + RUCH).replace('#include <begin_vertex>', 'vec3 transformed = position, nieN = vec3(0.,1.,0.); ruch(transformed, nieN);').replace('#include <project_vertex>', 'float ro = step(' + (this.W.j.kosci.length - .5) + ', skinIndex.x); transformed.y += .045*ro;\n#include <project_vertex>\ngl_Position.z -= .0011*ro;'); }; /* rower odrobinę bliżej słońca: inaczej cień zaczyna się kilkanaście centymetrów za kołem */ g.customProgramCacheKey = () => 'szosa-tlum-cien'; return g; }
-  nowa() { for (const o of this.p) o.n = 0; for (const o of this.c) o.n = 0; }
+  nowa() { for (const o of this.p) o.n = 0; for (const o of this.c) o.n = 0; this.m.n = 0; }
   dodaj(l, w) { const o = this.p[l]; o.a.array[o.n++] = w; }
+  dodajMgle(w) { const o = this.m; o.a.array[o.n++] = w; }
   dodajCien(l, w) { const o = this.c[l]; o.a.array[o.n++] = w; }
   // po wypełnieniu wierszy: wysyła, co się zmieniło
-  wyslij() { for (const o of [...this.p, ...this.c]) { o.G.instanceCount = o.n; o.o.visible = o.n > 0; if (o.n) { o.a.clearUpdateRanges(); o.a.addUpdateRange(0, o.n); o.a.needsUpdate = true; } } this.tI.needsUpdate = true; this.brudne = true; }
+  wyslij() { for (const o of [...this.p, ...this.c, this.m]) { o.G.instanceCount = o.n; o.o.visible = o.n > 0; if (o.n) { o.a.clearUpdateRanges(); o.a.addUpdateRange(0, o.n); o.a.needsUpdate = true; } } this.tI.needsUpdate = true; this.brudne = true; }
   przed(R) {
     if (stroje.warstwy) wyslijStroje(R); if (!this.brudne) return; this.brudne = false;
     if (!this.rt) { const pelna = R.extensions.has('EXT_color_buffer_float'); this.rt = new THREE.WebGLRenderTarget(this.szerPozy, this.ile, { type: pelna ? THREE.FloatType : THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false, generateMipmaps: false }); this.U.tP.value = this.rt.texture; }
     const c = R.getRenderTarget(), t = R.toneMapping, inf = R.info.autoReset; R.info.autoReset = false; R.setRenderTarget(this.rt); R.render(this.scPozy, this.kPozy); R.setRenderTarget(c); R.info.autoReset = inf; R.toneMapping = t;
   }
-  zwolnij() { if (this.scena.onBeforeRender === this.hak) this.scena.onBeforeRender = this.stare; for (const o of [...this.p, ...this.c]) { o.G.dispose(); if (o.o.material !== NIC) o.o.material.dispose(); } this.c[0].o.customDepthMaterial.dispose(); this.rt?.dispose(); this.mPozy.dispose(); this.tI.dispose(); this.scPozy.children[0].geometry.dispose(); this.scena.remove(this.g); }
+  zwolnij() { if (this.scena.onBeforeRender === this.hak) this.scena.onBeforeRender = this.stare; for (const o of [...this.p, ...this.c, this.m]) { o.G.dispose(); if (o.o.material !== NIC) o.o.material.dispose(); } this.c[0].o.customDepthMaterial.dispose(); this.rt?.dispose(); this.mPozy.dispose(); this.tI.dispose(); this.scPozy.children[0].geometry.dispose(); this.scena.remove(this.g); }
 }
 const NIC = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });

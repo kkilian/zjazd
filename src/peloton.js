@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { FAZ, ILE_POZ, ILE_SYLWETEK, POZA, SZEROKO, Tlum } from './tlum.js';
 import { wczytajSzose } from './kolarz.js';
+import { KROK_KOLA, MIGAWKA } from './szosa.js';
 import { obraz } from './obraz.js';
 const { sin, cos, abs, min, max, floor, hypot, PI, exp } = Math, G = 9.81, clamp = (v, a, b) => min(b, max(a, v)), gladko = t => t * t * (3 - 2 * t), los = i => { const x = sin(i * 127.1 + 31.7) * 43758.5453; return x - floor(x); };
 // Jaką część wysokości kadru zajmuje kolarz na granicy poziomu i ilu najwyżej może być na poziomie: pełny, bliski, średni, daleki; reszta to plamka
@@ -15,7 +16,7 @@ const RZEDY = [1, 1, 1, 2, 2, 3, 3, 4, 4, 3, 4, 3, 2, 1], ODSTEP = 1.95, DRUZ_AK
 class Ktos { // to, co widok pamięta o jednym kolarzu
   constructor(i, druz, nr) {
     const l = q => los(i * 13 + q); this.i = i; this.syl = floor(l(1) * ILE_SYLWETEK) % ILE_SYLWETEK; this.skala = .955 + .085 * l(2); this.skora = KARNACJE[floor(l(3) * KARNACJE.length) % KARNACJE.length]; this.but = l(4) < .55 ? 0 : 1 + floor(l(4) * 97) % 3; this.z = l(5); this.druz = druz; this.nr = nr;
-    this.f = l(6) * 2 * PI; this.kb = null; this.kr = 1; this.kk = l(7) * 6; this.t = l(8) * 60; this.pa = this.pb = POZA.klamki; this.mix = 1; this.pDo = 0; this.lubi = l(9); this.dal = 0; this.poz = 9; this.gy = this.gp = this.gyC = this.gpC = 0; this.gDo = l(10) * 5; this.zm = 0; this.fi = 0; this.od = 0; this.w = 0; this.nowy = true;
+    this.f = l(6) * 2 * PI; this.kb = null; this.kr = 1; this.kk = l(7) * 6; this.t = l(8) * 60; this.pa = this.pb = POZA.klamki; this.mix = 1; this.pDo = 0; this.lubi = l(9); this.dal = 0; this.poz = 9; this.gy = this.gp = this.gyC = this.gpC = 0; this.gDo = l(10) * 5; this.zm = 0; this.wz = null; this.zerkC = 0; this.w = 0; this.nowy = true;
   }
 }
 export class PelotonWidok {
@@ -58,29 +59,31 @@ export class PelotonWidok {
       const p = dr.punkt(s, t.off[i], q), v = t.v[i], stan = t.stan ? t.stan[i] : 0, slaby = stan === 1 || stan === 2, fi0 = t.fi[i]; o.t += dt; o.zm += ((slaby ? 1 : 0) - o.zm) * min(1, dt * 1.5);
       // korba: kąt z wyścigu prowadzi przyrostami; bez pedałowania korby poziomo, w zakręcie zewnętrzna noga w dół
       let dk = 0, kr; if (t.korba) { dk = t.korba[i] - (o.kb ?? t.korba[i]); o.kb = t.korba[i]; if (dk < 0 || dk > 2) dk = 0; kr = dk > dt * 2.5; } else { kr = v > .4 && (p.spadek > -.012 || v < 6) && abs(fi0) < .3; if (kr) dk = dt * 2 * PI * clamp(v / 3.5 * (.92 + .16 * o.z), .75, 1.75); }
-      o.kr += ((kr ? 1 : 0) - o.kr) * min(1, dt * 7); if (kr) o.f += dk; else if (dt) { const cel = abs(fi0) > .22 && v > 3 ? (fi0 > 0 ? PI / 2 : -PI / 2) : 0, okr = cel ? 2 * PI : PI, r = o.f - cel; o.f -= (r - Math.round(r / okr) * okr) * (1 - exp(-dt * 4.5)); } if (abs(o.f) > 628.3185) o.f -= 628.3185 * Math.sign(o.f); o.kk = (o.kk + v / .34 * dt) % (2 * PI);
+      o.kr += ((kr ? 1 : 0) - o.kr) * min(1, dt * 7); if (kr) o.f += dk; else if (dt) { const cel = abs(fi0) > .22 && v > 3 ? (fi0 > 0 ? PI / 2 : -PI / 2) : 0, okr = cel ? 2 * PI : PI, r = o.f - cel; o.f -= (r - Math.round(r / okr) * okr) * (1 - exp(-dt * 4.5)); } if (abs(o.f) > 628.3185) o.f -= 628.3185 * Math.sign(o.f); o.kk = (o.kk + min(v / .34 * dt, KROK_KOLA)) % (2 * PI);
       const x = p.px - cx, y = p.py - cy, z = p.pz - cz; o.x = x; o.y = y; o.z_ = z; const dal = hypot(x, y + .8, z); o.wid = .9 * zoom / max(dal, .1); D.set(x, y + .8, z).applyQuaternion(this.odw); const gl = -D.z, widac = gl > -1.35 && abs(D.x) < max(gl, 0) * tg * as + rx && abs(D.y) < max(gl, 0) * tg + ry;
       // długi obiektyw ma daleką bliską płaszczyznę: kto by na niej stanął, znika cały, a nie przecięty na pół
-      const tuz = near > .3 && gl < near + .9; const cien = zc > 0 && hypot(p.px - sx, p.py - sy, p.pz - sz_) < zc * 1.05 + 1; if (tuz || !widac && !cien) { o.dal = 1e9; continue; }
-      o.dal = dal; o.w = widac ? 1 : 2; o.cien = cien; this.postawa(o, dt, t, i, v, p.spadek, slaby); this.glowa(o, dt, fi0, v);
+      const tuz = near > .3 && gl < near + .9; const cien = zc > 0 && hypot(p.px - sx, p.py - sy, p.pz - sz_) < zc * 1.05 + 1; if (tuz || !widac && !cien) { o.dal = 1e9; o.wz = null; continue; }
+      o.dal = dal; o.w = widac ? 1 : 2; o.cien = cien; { // kto mija kamerę albo jest mijany, rzuca w tę stronę krótkie spojrzenie
+        const wz = -x * cos(p.th) - z * sin(p.th), bo = x * sin(p.th) - z * cos(p.th), dw = o.wz === null || !dt ? 0 : (wz - o.wz) / dt; o.wz = wz; if (o.t > o.zerkC && abs(bo) > .3 && abs(bo) < 3 && abs(dw) > .5 && abs(dw) < 14 && abs(fi0) < .3 && (dw < 0 ? wz > -1.2 && wz < .8 : wz > -1.2 && wz < 1)) { o.zerkC = o.t + 6 + 9 * o.z; if (o.z < .7 && !slaby) { o.gyC = bo > 0 ? -.9 : .9; o.gpC = .05; o.gDo = .4 + .4 * o.z; } } }
+      this.postawa(o, dt, t, i, v, p.spadek, slaby, fi0); this.glowa(o, dt, fi0, v);
       // zmęczony i słaby pływa po drodze, stojący kołysze rowerem (to jest już w pozie)
       const zm = o.zm * clamp(1.3 - v / 12, 0, 1), chw = sin(o.t * 1.9 + o.z * 9) * .6 + sin(o.t * 1.13 + o.z * 5) * .4, bok = zm * chw * .07, le = -(fi0 + zm * cos(o.t * 1.9 + o.z * 9) * .035 + sin(o.t * .8 + o.z * 20) * .006), po = Math.atan(p.spadek) * .95, al = -p.th - PI / 2 + zm * cos(o.t * 1.9 + o.z * 9) * .03, m = o.skala;
       // macierz jak Euler YXZ (al, po, le), w skali kolarza; wiersze 3x4 względem kamery
       const c1 = cos(al), s1 = sin(al), c2 = cos(po), s2 = sin(po), c3 = cos(le), s3 = sin(le); let j = i * SZEROKO * 4;
       I[j] = (c1 * c3 + s1 * s2 * s3) * m; I[j + 1] = (s1 * s2 * c3 - c1 * s3) * m; I[j + 2] = s1 * c2 * m; I[j + 3] = x - sin(p.th) * bok; I[j + 4] = c2 * s3 * m; I[j + 5] = c2 * c3 * m; I[j + 6] = -s2 * m; I[j + 7] = y; I[j + 8] = (c1 * s2 * s3 - s1 * c3) * m; I[j + 9] = (c1 * s2 * c3 + s1 * s3) * m; I[j + 10] = c1 * c2 * m; I[j + 11] = z + cos(p.th) * bok; j += 12;
       const wa = o.syl * ILE_POZ; I[j] = wa + o.pa; I[j + 1] = wa + o.pb; I[j + 2] = gladko(o.mix); let fz = o.f / (2 * PI); fz = (fz - floor(fz)) * FAZ; I[j + 3] = fz; I[j + 4] = o.kk; I[j + 5] = o.gy - fi0 * .95; I[j + 6] = o.gp; I[j + 7] = fi0 * .55 + zm * chw * .10;
-      I[j + 8] = o.druz % 22; I[j + 9] = o.nr; I[j + 10] = o.but; I[j + 11] = o.z; I[j + 12] = o.skora[0]; I[j + 13] = o.skora[1]; I[j + 14] = o.skora[2];
+      I[j + 8] = o.druz % 22; I[j + 9] = o.nr; I[j + 10] = o.but; I[j + 11] = o.z; I[j + 12] = o.skora[0]; I[j + 13] = o.skora[1]; I[j + 14] = o.skora[2]; I[j + 15] = v / .34 * MIGAWKA;
       // plamy na asfalcie
       if (widac) { const d = o.wid; if (d > .012) this.plama(x, y + .034, z, p.th, p.bank, -p.spadek, .52, .62, 2.05); if (d > .09) for (const w of [.629, -.37]) this.plama(x + cos(p.th) * w * m, y + .036 + p.spadek * w * m, z + sin(p.th) * w * m, p.th, p.bank, -p.spadek, .62, .15, .46); if (!cien) { const h = .75 / max(.35, this.sl.y), px = x - this.sl.x * h, pz = z - this.sl.z * h; this.plama(px, y + .036 + (-this.sl.x * h * cos(p.th) - this.sl.z * h * sin(p.th)) * p.spadek, pz, p.th, p.bank, -p.spadek, .62, .95, 1.9); } } }
     // dokładność: najbliżsi pierwsi, z zapasem na granicy, żeby nikt nie skakał tam i z powrotem
     for (const o of kol) o.kolej = o.dal * (o.poz < 9 ? 1 + .05 * min(o.poz, 4) : 1.2); kol.sort((a, b) => a.kolej - b.kolej); licz.fill(0); let nCien = 0; const { ilu } = this, maksC = this.tel ? 34 : 90;
-    for (const o of kol) { if (o.dal > 1e8) { o.poz = 9; break; } if (o.w === 1) { let l = 0; while (l < 4 && (o.wid < PROGI[l] * (o.poz <= l ? 1 / ZAPAS : 1) || licz[l] >= ilu[l])) l++; licz[l]++; o.poz = l; T.dodaj(l, o.i); } else o.poz = 9; if (o.cien && nCien < maksC) { T.dodajCien(nCien < (this.tel ? 8 : 26) ? 0 : 1, o.i); nCien++; } }
-    T.wyslij(); const ci = this.ci; ci.geometry.instanceCount = this.nc; ci.visible = this.nc > 0; if (this.nc) for (const a of [this.cA, this.cB]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.nc * 4); a.needsUpdate = true; }
+    for (const o of kol) { if (o.dal > 1e8) { o.poz = 9; break; } if (o.w === 1) { let l = 0; while (l < 4 && (o.wid < PROGI[l] * (o.poz <= l ? 1 / ZAPAS : 1) || licz[l] >= ilu[l])) l++; licz[l]++; o.poz = l; T.dodaj(l, o.i); if (l < 3 && I[o.i * SZEROKO * 4 + 27] > .02) T.dodajMgle(o.i); } else o.poz = 9; if (o.cien && nCien < maksC) { T.dodajCien(nCien < (this.tel ? 8 : 26) ? 0 : 1, o.i); nCien++; } }
+    T.U.uT.value = this.czas = ((this.czas || 0) + dt) % 150.79645; T.wyslij(); const ci = this.ci; ci.geometry.instanceCount = this.nc; ci.visible = this.nc > 0; if (this.nc) for (const a of [this.cA, this.cB]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.nc * 4); a.needsUpdate = true; }
   }
   // która postawa: stoi, kto ma stać; pod górę część trzyma dłonie na środku kierownicy, w dół dolny chwyt i schowani
-  postawa(o, dt, t, i, v, spadek, slaby) {
+  postawa(o, dt, t, i, v, spadek, slaby, fi) {
     if (o.mix < 1) { o.mix = min(1, o.mix + dt * 2.3); if (o.mix < 1) return; o.pa = o.pb; } o.pDo -= dt; let c; const st = t.stoi ? t.stoi[i] > .5 : 0;
-    if (st) c = POZA.stojka; else if (o.pDo > 0 && o.pb !== POZA.stojka && (o.pb === POZA.zmeczony) === slaby) return; else { o.pDo = 5 + 16 * los(o.i + floor(o.t)); const u = los(o.i * 3 + floor(o.t * 7)); c = slaby ? POZA.zmeczony : spadek < -.03 && v > 10 ? (v > 14.5 && u < .55 ? POZA.schowany : POZA.dolny) : spadek > .025 || v < 8 ? (u * .7 + o.lubi * .3 < .36 ? POZA.gora : POZA.klamki) : u * .7 + o.lubi * .3 < .30 ? POZA.dolny : POZA.klamki; }
+    const zakret = v > 7 && abs(fi) > (o.pb >= POZA.zakretP ? .16 : .26); if (st) c = POZA.stojka; else if (zakret) { c = fi > 0 ? POZA.zakretP : POZA.zakretL; o.pDo = .4; } else if (o.pDo > 0 && o.pb !== POZA.stojka && (o.pb === POZA.zmeczony) === slaby) return; else { o.pDo = 5 + 16 * los(o.i + floor(o.t)); const u = los(o.i * 3 + floor(o.t * 7)); c = slaby ? POZA.zmeczony : spadek < -.03 && v > 10 ? (v > 14.5 && u < .55 ? POZA.schowany : POZA.dolny) : spadek > .025 || v < 8 ? (u * .7 + o.lubi * .3 < .36 ? POZA.gora : POZA.klamki) : u * .7 + o.lubi * .3 < .30 ? POZA.dolny : POZA.klamki; }
     if (o.nowy) { o.nowy = false; o.pa = o.pb = c; o.mix = 1; return; } if (c !== o.pb) { o.pa = o.pb; o.pb = c; o.mix = 0; }
   }
   // głowa: przeważnie przed siebie, czasem przez ramię, na sąsiada albo w dół na licznik
