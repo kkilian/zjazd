@@ -20,7 +20,8 @@ C.lights_fragment_begin = `vec2 gKor = vec2(1.);
  gKor = korony(cameraPosition+vFogR);
 #endif
 ` + C.lights_fragment_begin.replace(SW, SW + ' directLight.color *= gKor.x;');
-C.lights_fragment_end += '\nreflectedLight.indirectDiffuse *= mix(vec3(.30,.38,.24), vec3(1.), gKor.y); reflectedLight.indirectSpecular *= .22+.78*gKor.y;';
+// ludzie, stroje i rowery dostają w cieniu więcej światła odbitego niż ziemia: twarze mają być czytelne, a las ciemny
+C.lights_fragment_end += '\n#ifdef ZIEMIA\n#define CIEN_LASU vec3(.35,.42,.29)\n#else\n#define CIEN_LASU vec3(.62,.66,.53)\n#endif\nreflectedLight.indirectDiffuse *= mix(CIEN_LASU, vec3(1.), gKor.y); reflectedLight.indirectSpecular *= .22+.78*gKor.y;';
 
 const los = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); }, szum = (x, z) => { const a = Math.floor(x), b = Math.floor(z), f = x - a, g = z - b, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (los(a, b) * (1 - u) + los(a + 1, b) * u) * (1 - v) + (los(a, b + 1) * (1 - u) + los(a + 1, b + 1) * u) * v; };
 export function bezLasu() { uKor.fill(0); mapa.image = { data: new Uint8Array([0, 255]), width: 1, height: 1 }; mapa.needsUpdate = true; okno.dispose(); }

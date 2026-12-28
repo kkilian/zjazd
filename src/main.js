@@ -16,7 +16,8 @@ import { wczytajKolarza, zrobKolarza } from './kolarz.js';
 import { TRASY, KOLEJ, ZASTEPCZY } from './trasy.js';
 import { Pamiec } from './pamiec.js';
 import { wczytajModele } from './przeszkody.js';
-const $ = q => document.querySelector(q), par = new URLSearchParams(location.search), telefon = matchMedia('(pointer: coarse)').matches || par.has('dotyk'), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+function clamp0(x) { return Math.min(16, Math.max(1, x)); }
+const $ = q => document.querySelector(q), par = new URLSearchParams(location.search), telefon = matchMedia('(pointer: coarse)').matches || par.has('dotyk'), SZYBKO = ['127.0.0.1', 'localhost'].includes(location.hostname) ? clamp0(+par.get('szybko') || 1) : 1, /* przyspieszony czas tylko w testach na tym komputerze */ clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 document.title = 'Etap'; let nr = clamp((+par.get('akt') || (par.get('trasa') === 'ucieczka' ? 3 : 1)) - 1, 0, 2), tr = TRASY[KOLEJ[nr]]; // akt: 0 Gavia, 1 Mortirolo, 2 Stelvio
 if (telefon) document.body.classList.add('dotyk'); if (tr.wyscig) document.body.classList.add('wyscig');
 const plotno = $('canvas#gra'), R = new THREE.WebGLRenderer({ canvas: plotno, antialias: true, powerPreference: 'high-performance' });
@@ -131,7 +132,7 @@ const pom = { n: 0, t: 0, fps: 0 }; let ost = performance.now(), akum = 0, zegar
 // finisz na styk: ostatnie metry płyną wolniej (zegar wyścigu też, więc nikt na tym nie traci)
 function tempo() { if (tv?.nurkuje) return .7; if (skup?.m > 0) return skup.tempo; if (!wys || stan !== 'jazda' || spokojnie || bike.upadek) return 1; const d = dr.meta - bike.s; if (d > 16 || d < 0) return 1; return wys.jada.some(r => !r.gracz && !r.pomocnik && r.t === null && Math.abs(r.s - bike.s) < 7) ? .42 : 1; }
 function klatka(now) {
-  requestAnimationFrame(klatka); const surowe = (now - ost) / 1000; if (skup && stan !== 'pauza') skup.licz(Math.min(.05, surowe), stan === 'jazda' && !tv.nurkuje && !bike.upadek); if (skup) { dz.skupienie?.(skup.e); tv.skup = skup.e; } const dt = Math.min(.05, surowe) * tempo(); ost = now; zegar += dt; if (!bike || buduje) return;
+  requestAnimationFrame(klatka); const surowe = (now - ost) / 1000; if (skup && stan !== 'pauza') skup.licz(Math.min(.05, surowe), stan === 'jazda' && !tv.nurkuje && !bike.upadek); if (skup) { dz.skupienie?.(skup.e); tv.skup = skup.e; } const dt = Math.min(.05, surowe) * tempo() * (['jazda', 'tv'].includes(stan) ? SZYBKO : 1); ost = now; zegar += dt; if (!bike || buduje) return;
   if (stan === 'przejscie') { akum = Math.min(.12, akum + dt); while (akum >= 1 / 120 && bike.s < dr.n - 60) { wys.tyk(bike, we, tv.pilot); akum -= 1 / 120; } }
   if (zywo()) {
     if (bike.upadek && stan === 'jazda' && !tv?.nurkuje) { bike.upadek.t += dt; czas += dt; if (wys) { akum += dt; while (akum >= 1 / 120) { wys.tyk(bike, we); akum -= 1 / 120; } czas = wys.czas; } if (bike.upadek.t > 1.5) { const s = Math.max(4, bike.s); if (wys) wys.wstan(bike); else { bike.reset(s, .8); bike.v = Math.max(5, Math.min(11, vBezp(dr, s) * .7)); } tyl.a = null; tyl.m = 0; bike.duch = 2; prz.wznow(s); gl.roll = 0; gl.yaw = 0; pokaz('#gleba', false); } }

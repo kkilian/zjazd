@@ -93,7 +93,7 @@ export class Wyscig {
   }
   // Co zostało z Gavii i Mortirolo: nogi, zmiany Sartoriego i kto z rywali jest z przodu albo z tyłu (`przed` w sekundach względem gracza).
   zEtapu(st, bike) {
-    const n = clamp(st.nogi ?? .85, .3, 1); this.ja.nogi = n; if (bike) bike.nogi = n; this.pomocnik.zostalo = clamp(st.sartori ?? 3, 0, 3);
+    const n = clamp(st.nogi ?? .85, .3, 1); this.ja.nogi = n; if (bike) { bike.nogi = n; if (bike.typ) bike.typ = { ...bike.typ, tempo: bike.typ.tempo * clamp(.955 + .06 * n, .97, 1.01) }; } /* po dwóch przełęczach próg spada temu, kto przyjechał pusty */ this.pomocnik.zostalo = clamp(st.sartori ?? 3, 0, 3);
     for (const r of this.ry) { const o = st.rywale[r.id]; if (!o) continue; r.nogi = clamp(o.nogi ?? .85, .3, 1); r.forma += o.forma || 0; const d = clamp(o.przed || 0, -28, 28) * 5.3; if (Math.abs(d) > 4) { r.s = Math.max(6, r.s + d); r.v = this.wGrupie(r.s); r.off = clamp(this.gladko(r.s) + (r.off - 1.4) * .5, -1.6, 1.6); if (d < 0 || d > 30) { r.tryb = 'tempo'; r.plan = r.plan.filter(a => a.s > r.s + 60); } } r.do = Math.floor(r.s); for (let m = 0; m <= r.do; m++) r.cz[m] = (m - r.s) / 5.3; }
   }
   // Gdzie kto atakuje: zależy od charakteru, a dokładne miejsce co przejazd trochę inne. Trzy sceny podjazdu: pierwszy skok, atak na najbardziej stromym, walka o wejście w tłum.

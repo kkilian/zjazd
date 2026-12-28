@@ -68,7 +68,7 @@ export class Tlum {
   }
   constructor(E, P) {
     const { c, G, F, b } = E, N = this.wezly = [], Z = this.zrodla = [], g = (v, d) => { const n = G(v, d); N.push(n); return n; }, f = (...a) => { const n = F(...a); N.push(n); return n; }, pan = (x, d) => { const n = c.createStereoPanner(); n.pan.value = x; n.connect(d); N.push(n); return n; }, zr = (buf, d, r = 1) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; s.playbackRate.value = r; s.connect(d); s.start(0, Math.random() * buf.duration); Z.push(s); return s; }; Object.assign(this, { E, c, g, f, pan, zr, u: E.u.bind(E) });
-    const w = this.w = E.w.peleton = g(1, E.kLu), okol = E.w.miejsce = g(1, E.szyny.okolica), odbite = E.w.odbicie = g(1, E.szyny.okolica); this.wyr = f('lowpass', 14000, .5, w);
+    const w = this.w = E.w.peleton = g(.68, E.kLu), okol = E.w.miejsce = g(1, E.szyny.okolica), odbite = E.w.odbicie = g(1, E.szyny.okolica); this.wyr = f('lowpass', 14000, .5, w);
     const loze = (buf) => { const s = c.createChannelSplitter(2); N.push(s); const L = [0, 1].map(k => { const x = g(0, pan(k ? .85 : -.85, this.wyr)); s.connect(x, k); return x; }); return { L, s: zr(buf, s) }; }; this.lan = loze(P.lan); this.odd = loze(P.odd); if (P.beb) this.beb = loze(P.beb);
     this.op = [0, 1].map(k => { const x = g(0, pan(k ? .8 : -.8, this.wyr)); zr(b.grys, f('lowpass', 3400, .5, f('highpass', 260, .5, x)), .8 + k * .07); return x; });
     // najbliżsi osobno
@@ -87,6 +87,7 @@ export class Tlum {
     // podkłady: energia sumuje się z ludzi, więc dwudziestu obok to nie to samo co trzech
     const wl = x => k * sqrt(x) / sqrt(1 + x * .22), ped = ogr(m.kad / 78, .6, 1.4), wys_ = ogr(m.dol * 9, 0, 1); for (const i of [0, 1]) { u(this.lan.L[i].gain, wl(m.P[i]) * .5, .12); u(this.odd.L[i].gain, wl(m.O[i]) * (.38 + .3 * wys_), .25); if (this.beb) u(this.beb.L[i].gain, wl(m.W[i]) * .55, .08); u(this.op[i].gain, wl(m.P[i] + m.W[i]) * .30 * ogr(v / 9, .15, 1.6), .2); }
     u(this.lan.s.playbackRate, ogr(.72 + .28 * ped, .7, 1.25), .3); u(this.odd.s.playbackRate, .9 + .16 * wys_, .6); if (this.beb) u(this.beb.s.playbackRate, ogr(v / 3.6, .6, 1.9), .15);
+    u(this.w.gain, .7 * (.42 + .58 * min(1, m.g / .75)), .4); // im rzadziej wokół, tym wyraźniej ciszej: ucho ma liczyć ludzi
     const d0 = m.kol[0]?.[3] ?? 60; u(this.wyr.frequency, (1500 + 12500 * exp(-d0 / (26 - 12 * las))) * (1 - .4 * m.tyl), .2);
     this.osoby(m, t); for (const z of m.zm) this.zmiana(z, t); for (const z of m.ham) this.hamuje(z, t); for (const z of m.ok) this.okrzyk(z, t);
     u(this.odG.gain, .75 * las, .5); u(this.ec.gain, .3 * (1 - las) ** 2, .5);

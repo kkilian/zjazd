@@ -42,4 +42,9 @@ export class Gromada {
   wKadrze(o, f, asp, t, Zas = null, co = 3) {
     const { X, Y, Z, k } = this, a = min(KROKI - 1, Math.round(t)) * k, dx = o.cx - o.x, dy = o.cy - o.y, dz = o.cz - o.z, dh = hypot(dx, dz), az = atan2(dz, dx), el = atan2(dy, dh), tv = tan(f / 2) * .96, th = tv * asp; let ile = 0, spr = 0, wid = 0; for (let j = 0; j < k; j++) { const ex = X[a + j] - o.x, ey = Y[a + j] + .9 - o.y, ez = Z[a + j] - o.z, r = kat(atan2(ez, ex) - az); if (abs(r) > 1.2 || abs(tan(r)) > th || abs(tan(atan2(ey, hypot(ex, ez)) - el)) > tv) continue; ile++; if (Zas && ile % co === 0) { spr++; if (Zas.czysto(o.x, o.y, o.z, X[a + j], Y[a + j] + 1.2, Z[a + j])) wid++; } } return spr ? ile * wid / spr : ile;
   }
+  // z góry: czy przez drzewa naprawdę widać co najmniej `ile` osób i większość tych, którzy są w kadrze
+  widacZGory(o, f, asp, t, Zas, ile, czesc) {
+    const { X, Y, Z, k } = this, a = min(KROKI - 1, Math.round(t)) * k, dh = hypot(o.cx - o.x, o.cz - o.z), az = atan2(o.cz - o.z, o.cx - o.x), el = atan2(o.cy - o.y, dh), tv = tan(f / 2) * .92, th = tv * asp, L = this._wk ||= []; L.length = 0; for (let j = 0; j < k; j++) { const ex = X[a + j] - o.x, ez = Z[a + j] - o.z, r = kat(atan2(ez, ex) - az); if (abs(r) > 1.2 || abs(tan(r)) > th || abs(tan(atan2(Y[a + j] + .9 - o.y, hypot(ex, ez)) - el)) > tv) continue; L.push(a + j); }
+    if (L.length < ile) return false; const co = Math.max(1, floor(L.length / 14)); let n = 0, spr = 0; for (let i = 0; i < L.length; i += co) { const j = L[i]; spr++; if (Zas.czysto(o.x, o.y, o.z, X[j], Y[j] + 1.2, Z[j], .5)) n++; } return n * co >= ile && n / spr >= czesc;
+  }
 }

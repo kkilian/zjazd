@@ -19,16 +19,16 @@ export const KOLEDZY = [
 // Moc wszędzie w W na kilogram całości (kolarz z rowerem); na kilogram samego kolarza to ok. 13% więcej.
 export const NP = {
   gavia: {
-    ile: 138, telefon: 78, klasa: { goral: .782, wszechstronny: .815, zjazdowiec: .85 }, // jaką część progu z finału daje się dziś jechać: przed nimi jeszcze 150 km
-    rywale: { goral: .85, wszechstronny: .885, zjazdowiec: .93 }, odpocz: 1.25,
-    tempo: 4.42, walka: 5.0, rampa: 4.75, oddech: 4.2, koniec: 4.8, // peleton ok. 5 W/kg
-    mocni: 4.98, slabi: 3.88, rozrzut: .15, zapas: [24, 40], miejsce: [44, 70],
+    ile: 138, telefon: 78, klasa: { goral: .802, wszechstronny: .836, zjazdowiec: .872 }, // jaką część progu z finału daje się dziś jechać: przed nimi jeszcze 150 km
+    rywale: { goral: .875, wszechstronny: .91, zjazdowiec: .957 }, odpocz: 1.5,
+    tempo: 4.58, walka: 5.1, rampa: 4.92, oddech: 4.32, koniec: 4.95, // peleton ok. 5 W/kg
+    mocni: 5.13, slabi: 4.0, rozrzut: .15, zapas: [24, 40], miejsce: [44, 70],
   },
   mortirolo: {
-    ile: 25, telefon: 25, klasa: { goral: .905, wszechstronny: .94, zjazdowiec: .975 },
-    rywale: { goral: .95, wszechstronny: .98, zjazdowiec: 1.02 }, odpocz: 1.05,
-    tempo: 5.12, rampa: 5.5, oddech: 4.9, koniec: 5.45, // pociąg faworyta 5,7 do 6,2 W/kg
-    mocni: 5.35, slabi: 4.86, rozrzut: .1, zapas: [22, 34], miejsce: [10, 18],
+    ile: 25, telefon: 25, klasa: { goral: .937, wszechstronny: .973, zjazdowiec: 1.01 },
+    rywale: { goral: .985, wszechstronny: 1.015, zjazdowiec: 1.055 }, odpocz: 1.05,
+    tempo: 5.32, rampa: 5.72, oddech: 5.06, koniec: 5.66, // pociąg faworyta 5,7 do 6,2 W/kg
+    mocni: 5.55, slabi: 5.04, rozrzut: .1, zapas: [22, 34], miejsce: [10, 18],
   },
 };
 // role: 0 zwykły, 1 pociąg, 2 skok, 3 w ucieczce, 4 kolega gracza, 5 ciągnie gracza, 6 dochodzi do kogoś, 7 swoje tempo przed grupą, 8 z drużyną bokiem do przodu
@@ -64,7 +64,7 @@ export class Peleton extends Wyscig {
     // trasa: gdzie się zwęża, gdzie są rampy, ile miejsca ma kolarz od osi
     this.slad = { pust: null, kolo: 0, pod: 0, upadki: [], ataki: [], pelne: 0, bomby: [], nogiSz: 1, zwezenie: null, dziury: 0, puscili: 0, spawy: 0, przebieg: [] }; this.stromo = this.szczyt - 500; this.tunel = this.szczyt - 170;
     this.meta = dr.meta; this.zw = this.akt === 1 ? clamp(this.wasko0?.[0] ?? s + 270, s + 60, s + 460) : s; for (let i = 0; i < dr.n; i++) { const tl = wTlumie(dr, i); let x = dr.d[i * 7 + 5]; if (!this.wasko0 && this.akt === 1) x = min(x, 1.95 + clamp((this.zw - i) / 14, 0, 2)); if (tl) x = min(x, tl + .1); this.szer[i] = max(.75, x - .46); }
-    this.rampy = this.szukajRamp(this.akt === 1 ? this.zw + 170 : s + 90, this.meta - (this.akt === 1 ? 170 : 110), 3); this.T1 = { ...this.typ, tempo: this.typ.tempo * N.klasa[this.typ.id], odpocz: N.odpocz };
+    this.rampy = this.szukajRamp(this.akt === 1 ? this.zw + 70 : s + 90, this.meta - (this.akt === 1 ? 170 : 110), 3); this.T1 = { ...this.typ, tempo: this.typ.tempo * N.klasa[this.typ.id], odpocz: N.odpocz };
     // siły: nazwani z tej samej tabeli co gracz, reszta od mocnych na przedzie do słabych z tyłu
     for (const k of F32) A[k].fill(0); for (const k of ['stan', 'gr', 'rola', 'poz']) A[k].fill(0); A.za.fill(-1); this.zalogaAktu(st);
     const przod = { 1: 8, 8: 12, 2: 16, 3: 24, 5: 27, 7: 38 }, rkD = DRUZYNY.map((_, d) => { const x = 34 + this.los() * (this.akt === 1 ? 92 : 14); return przod[d] ?? x; }), ileD = {};
@@ -91,7 +91,7 @@ export class Peleton extends Wyscig {
   }
   szukajRamp(a, b, ile) {
     const L = [], sr = i => this.sr[clamp(i, 0, this.dr.n - 1)], w = []; for (let i = floor(a); i < b; i += 4) { let k = 0; for (let q = 0; q < 56; q += 8) k += sr(i + q) / 7; w.push([k, i]); }
-    while (L.length < ile && w.length) { let n = 0; for (let i = 1; i < w.length; i++) if (w[i][0] > w[n][0]) n = i; const [k, i] = w[n]; let e = i + 40, p = i; while (e < b && sr(e) > k * .86) e += 4; while (p > a && sr(p - 4) > k * .86) p -= 4; L.push({ od: p, do: e, sl: k }); for (let q = w.length - 1; q >= 0; q--) if (w[q][1] > p - 170 && w[q][1] < e + 110) w.splice(q, 1); }
+    while (L.length < ile && w.length) { let n = 0; for (let i = 1; i < w.length; i++) if (w[i][0] > w[n][0]) n = i; const [k, i] = w[n]; if (k < .1) break; let e = i + 40, p = i; while (e < b && sr(e) > k * .86) e += 4; while (p > a && sr(p - 4) > k * .86) p -= 4; L.push({ od: p, do: e, sl: k }); for (let q = w.length - 1; q >= 0; q--) if (w[q][1] > p - 105 && w[q][1] < e + 50) w.splice(q, 1); }
     return L.sort((x, y) => x.od - y.od);
   }
   // rozstawienie: drużyny w pociągach, pasy bez równych rzędów; potem model sam to dociska
@@ -124,9 +124,9 @@ export class Peleton extends Wyscig {
   jedzcie(h) { const { s, off, v, vf, korba, kad } = this.A, n = this.sucho ? this.J + 1 : this.J, kon = this.dr.n - 12; for (let i = 0; i < n; i++) { s[i] = min(kon, s[i] + v[i] * h); off[i] += vf[i] * h; korba[i] = (korba[i] + h * kad[i] / 60 * PI2) % (PI2 * 64); } }
   porzadek() { const S = this.A.s, o = this.ord, P = this.A.poz; for (let i = 1; i < o.length; i++) { const x = o[i], s = S[x]; let k = i - 1; while (k >= 0 && S[o[k]] < s) { o[k + 1] = o[k]; k--; } o[k + 1] = x; } for (let q = 0; q < o.length; q++) P[o[q]] = q; this.czolo = S[o[0]]; }
   // tempo grupy głównej w danym miejscu
-  tempo(s) {
-    const N = this.N, w = (a, b, x) => clamp((s - a) / x, 0, 1) * clamp((b - s) / x, 0, 1); let p = N.tempo; if (this.patrza > this.czas) return N.oddech * .84; if (this.luzDo > this.czas) p *= .965; if (this.akt === 1 && s < this.zw) p = mix(N.oddech, N.walka, clamp((s - this.zw + 215) / 40, 0, 1));
-    for (let k = 0; k < this.rampy.length; k++) { const r = this.rampy[k]; p = mix(p, N.rampa + (this.akt === 2 ? k * .05 : 0), w(r.od - 12, r.do + 8, 13)); p = mix(p, N.oddech, w(r.do + 14, r.do + (this.akt === 1 ? 130 : 80), 18)); } return mix(p, N.koniec, clamp((s - this.meta + (this.akt === 1 ? 230 : 130)) / 30, 0, 1));
+  tempo(s, sam = false) {
+    const N = this.N, w = (a, b, x) => clamp((s - a) / x, 0, 1) * clamp((b - s) / x, 0, 1); let p = N.tempo; if (this.patrza > this.czas) return N.oddech * .84;  if (this.akt === 1 && s < this.zw) p = mix(N.oddech, N.walka, clamp((s - this.zw + 215) / 40, 0, 1));
+    for (let k = 0; k < this.rampy.length; k++) { const r = this.rampy[k]; p = mix(p, N.rampa + (this.akt === 2 ? k * .05 : 0), w(r.od - 12, r.do + 8, 13)); p = mix(p, N.oddech, w(r.do + 14, r.do + (this.akt === 1 ? 130 : 80), 18)); } p = mix(p, N.koniec, clamp((s - this.meta + (this.akt === 1 ? 230 : 130)) / 30, 0, 1)); return this.luzDo > this.czas && !sam ? p * .93 : p; // puściwszy ucieczkę, peleton na minutę siada
   }
 
   // Myśli tłumu, 30 razy na sekundę, od czoła do ogona: kto ma miejsce, kto ma z czego jechać i gdzie jest wolny pas.
@@ -141,13 +141,13 @@ export class Peleton extends Wyscig {
       for (let a = q - 1; a >= 0; a--) { const j = ord[a], d = S[j] - s; if (d > 10.5) break; if (n < 30) nb[n++] = j; const obcy = zwykly && (rola[j] === SKOK || rola[j] === ODJAZD || rola[j] === SOLO); if (d < dp && !obcy) { dp = d; prz = j; } const dl = abs(O[j] - o);
         if (d < 1.72 && dl > .3) { if (O[j] > o) { hi = min(hi, O[j] - .62); } else lo = max(lo, O[j] + .62); const v1 = V[j] - .1 - (1.72 - d) * .5; if (v1 < vb) vb = v1; }
         if (dl < .56) { const g0 = dl < .3 ? 1.74 + luz : mix(1.74 + luz, .7, (dl - .3) / .26), v0 = V[j] + (d - g0) * (d < g0 ? 1.1 : .85); if (v0 < vl) vl = max(v0, V[j] - .9); if (d < dT && !obcy) { dT = d; tor = j; } } }
-      const ciasno = lo > hi || lo > kr || hi < -kr; if (ciasno && R !== CIAGNIE) vl = min(vl, vb); vl = max(vl, vG * .5); // nikt nie staje: ścisk rozciąga grupę, a nie zatrzymuje let lo2 = lo, hi2 = hi; for (let a = q + 1; a < M; a++) { const j = ord[a], d = s - S[j]; if (d > 3.4) break; if (n < 39) nb[n++] = j; const dl = abs(O[j] - o); if (d < 1.72 && dl > .3) { if (O[j] > o) hi2 = min(hi2, O[j] - .58); else lo2 = max(lo2, O[j] + .58); } } if (!ciasno && lo2 <= hi2) { lo = lo2; hi = hi2; } /* ustępuje się tym z przodu, na tych z tyłu tylko się uważa */
+      const ciasno = lo > hi || lo > kr || hi < -kr; if (ciasno && R !== CIAGNIE && !moje) vl = min(vl, vb); vl = max(vl, vG * (moje ? .8 : .5)); /* nikt nie staje: ścisk rozciąga grupę, a nie zatrzymuje */ let lo2 = lo, hi2 = hi; for (let a = q + 1; a < M; a++) { const j = ord[a], d = s - S[j]; if (d > 3.4) break; if (n < 39) nb[n++] = j; const dl = abs(O[j] - o); if (d < 1.72 && dl > .3) { if (O[j] > o) hi2 = min(hi2, O[j] - .58); else lo2 = max(lo2, O[j] + .58); } } if (!ciasno && lo2 <= hi2) { lo = lo2; hi = hi2; } /* ustępuje się tym z przodu, na tych z tyłu tylko się uważa */
       // nikt bez powodu nie wyjeżdża przed pociąg
       if (R !== SKOK && R !== ODJAZD && R < CIAGNIE && i !== wodz && wodz >= 0 && s > S[wodz] - 14 && st[wodz] === 0) { const zn = R === POCIAG ? 1.9 * P.kto.indexOf(i) : i === P.wodz ? 5.5 : 6.5 + (i % 5); if (s > S[wodz] - zn - 6) vl = min(vl, max(V[wodz] + (S[wodz] - zn - s) * .55, V[wodz] - .9, .84 * vG)); }
       // --- ile chce jechać
       const czolem = dp > 8.5 && R !== GONI, opor = G * sl / Math.sqrt(1 + sl * sl) + .049 + .0017 * w * w * (1 - .35 * osl[i]), g = nog[i], c = cp[i], x = st[i], wm = max(w, 2.2); let p; const sufit = x === 1 ? c * clamp(.99 - .035 * (6 - tst[i]), .86, .99) : x === 2 ? c * (tst[i] < 14 ? .77 : .87) : x === 3 ? c * .8 : R === SKOK || R === CIAGNIE ? c * mix(1.02, 1.62, clamp(g / .25, 0, 1)) : c * mix(.97, g > .55 || amb > .5 ? 1.34 : 1.2, clamp(g / .3, 0, 1));
       if (R === SKOK && atk[i] > 0) p = min(c * atM[i], wm * opor + wm * 1.6 * (vl - w)); else if (R === CIAGNIE) { const d = s - S[J], v = min(vl, max(jv + clamp((2.75 - d) * 1.1, -.7, 2.2) + .12, d < 4.2 && prz >= 0 ? V[prz] + .9 : 0)); p = wm * opor + wm * 1.6 * (v - w); }
-      else if (czolem || i === wodz || R === SOLO) { const G0 = this.tempo(s); p = R === ODJAZD ? min(c * .985, G0 * 1.03 + .04) : R === SOLO ? c * (g > .3 ? 1.03 : .97) : i === wodz ? (q > this.poza && S[ord[this.poza]] - s < 9 ? G0 + .55 : G0) : x ? 9 : this.czolem(i, s, G0, dp, g, c, wodz); czo[i] += h; }
+      else if (czolem || i === wodz || R === SOLO) { const G0 = this.tempo(s, R === ODJAZD); p = R === ODJAZD ? min(c * .985, G0 * 1.03 + .04) : R === SOLO ? c * (g > .3 ? 1.03 : .97) : i === wodz ? (q > this.poza && S[ord[this.poza]] - s < 9 ? G0 + .55 : G0) : x ? 9 : this.czolem(i, s, G0, dp, g, c, wodz); czo[i] += h; }
       else { let v; if (R === GONI && za[i] >= 0) { const d = S[za[i]] - s; v = V[za[i]] + clamp((d - 2.6) * .5, -.4, 1.7); if (d < 3.4 && atk[za[i]] <= 0 || d < -2 || g < .12 || d > 45) rola[i] = ZWYKLY; } else if (tor >= 0 && dT < 7) v = V[tor] + clamp((dT - 1.74 - luz) * .4, -.6, .8 + .4 * amb); else { v = V[prz] + (dp < 2 ? .28 : .12) + .5 * max(0, amb) + (dT > 4 ? .22 : 0); if (dp > 3) v = max(v, V[prz] + (dp - 2.6) * .42); if (R === MARSZ) v = max(v, V[prz] + 1.3); } p = wm * opor + wm * 1.3 * (min(v, vl) - w); czo[i] = 0; }
       p = clamp(p, 0, sufit);
       if (moje) { this.podp = { p, vl, off: O[J] }; pw[i] = p; } // automat z transmisji pyta tłum, co by tu zrobił kolarz bez nazwiska
@@ -160,7 +160,7 @@ export class Peleton extends Wyscig {
     }
   }
   // czoło grupy bez pociągu: nikt nie ma ochoty robić tego za innych; kto odpadł, goni swoim tempem
-  czolem(i, s, G0, dp, g, c, wodz) { const A = this.A, nast = this.ord[A.poz[i] + 1]; if (A.czo[i] > 13 && A.rola[i] === ZWYKLY && nast !== undefined && s - A.s[nast] < 4) { A.stan[i] = 3; A.tst[i] = 4; A.czo[i] = 0; } return wodz >= 0 && s < A.s[wodz] - 9 || wodz < 0 && this.glowna && s < this.glowna.s - 9 ? c * (g > .45 ? 1.08 : g > .15 ? 1 : .93) * (dp < 60 ? 1 : .985) : min(c * .97, G0 * .95); }
+  czolem(i, s, G0, dp, g, c, wodz) { const A = this.A, nast = this.ord[A.poz[i] + 1]; if (i !== this.J && A.czo[i] > 13 && A.rola[i] === ZWYKLY && nast !== undefined && s - A.s[nast] < 4) { A.stan[i] = 3; A.tst[i] = 4; A.czo[i] = 0; } return wodz >= 0 && s < A.s[wodz] - 9 || wodz < 0 && this.glowna && s < this.glowna.s - 9 ? c * (g > .45 ? 1.08 : g > .15 ? 1 : .93) * (dp < 60 ? 1 : .985) : min(c * .97, G0 * .95); }
   // nogi się kończą: najpierw widać (kołysze się, zostaje metr), potem puszcza
   zmeczenie(i, h, t, R) {
     const A = this.A, { stan: st, nog, tst } = A, x = st[i]; if (i === this.J) return;
@@ -263,8 +263,9 @@ export class Peleton extends Wyscig {
     if (!R.f && ja.s > Z - 225 && t > 2) { R.f = 1; this.pytaj('zwezenie', { czas: clamp((Z - ja.s) / 14, 5, 12), a: ['Do przodu', 'nogi'], b: ['W kołach', 'ryzyko dziur'] }); }
     if (!b.zwS && s0 > Z + 2) { b.zwS = 1; this.zdarz('zwezenie', DRUZYNY[this.poc.druz].nazwa, null, null, s0); }
     if (!b.zw && ja.s > Z) { b.zw = t; this.slad.zwezenie = this.pozycja; this.zdarz('zwezenie', ja, null, this.pozycja); this.mow(this.pozycja <= this.ilu / 5 ? 'zwezenie_dobrze' : 'zwezenie_zle', 3); R.uc = s0 + this.ok(70, 120); }
-    // odskok: rusza ucieczka dnia, peleton jej na to pozwala
-    if (R.uc && s0 > R.uc && !b.uc) { b.uc = t; const kto = this.uc.map(r => r.i); for (let i = 0, q = 0; i < this.n && q < 3; i++) if ([14, 15, 18, 4, 10].includes(A.druz[i]) && !A.stan[i] && A.poz[i] < 42 && A.nog[i] > .55) { kto.push(i); q++; } this.ucT = t; this.ucK = kto; this.luzDo = t + 40; for (const i of kto) { A.rola[i] = SKOK; A.stan[i] = 0; A.atk[i] = this.ok(11, 15); A.atM[i] = this.ok(1.36, 1.46); A.cp[i] = max(A.cp[i], 4.92); A.nog[i] = max(A.nog[i], .85); } this.zdarz('ucieczka', null, null, kto.length, s0); this.dziennik[this.dziennik.length - 1].kto = this.uc.map(r => r.id); this.pytaj('ucieczka', { czas: 6, a: ['Z nimi', 'nogi teraz'], b: ['Z faworytami', 'bez przewagi'] }); }
+    // odskok: ucieczka dnia rusza z sąsiedztwa gracza i mija go bokiem, więc jest czyje koło złapać; peleton jej na to pozwala
+    if (!b.uc) this.uc.forEach((r, q) => { if (r.jest && !A.stan[r.i]) { A.rk[r.i] = max(5, A.poz[this.J] - this.poza + [-3, 3, 6][q % 3]); A.nog[r.i] = max(A.nog[r.i], .7); } });
+    if (R.uc && s0 > R.uc && !b.uc) { b.uc = t; const kto = this.uc.map(r => r.i); for (let i = 0, q = 0; i < this.n && q < 3; i++) if ([14, 15, 18, 4, 10].includes(A.druz[i]) && !A.stan[i] && A.poz[i] < max(42, A.poz[this.J] + 4) && A.nog[i] > .55) { kto.push(i); q++; } this.ucT = t; this.ucK = kto; this.luzDo = t + 55; for (const i of kto) { A.rola[i] = SKOK; A.stan[i] = 0; A.atk[i] = this.ok(10, 13); A.atM[i] = this.ok(1.24, 1.32); A.cp[i] = max(A.cp[i], 5); A.nog[i] = max(A.nog[i], .85); } this.zdarz('ucieczka', null, null, kto.length, s0); this.dziennik[this.dziennik.length - 1].kto = this.uc.map(r => r.id); this.pytaj('ucieczka', { czas: 6, a: ['Z nimi', 'nogi teraz'], b: ['Z faworytami', 'bez przewagi'] }); }
     for (const r of this.rampy) { if (!r.z && s0 > r.od - 4) { r.z = 1; this.zdarz('rampa', null, null, round(r.sl * 100), s0); } if (!r.j && ja.s > r.od - 45) { r.j = 1; if (r.sl > .13) this.mow('rampa_16', 2); } }
     if (!b.koM && ja.s > this.meta - 90) { b.koM = 1; this.mow('gavia_koniec', 3); }
     if (!b.kon && s0 > this.meta - 235) { b.kon = 1; const d = this.poc.druz; if (this.poc.kto.length < 3) this.nowyPociag(s0); if (this.poc.druz === d) this.zdarz('pociag', DRUZYNY[d].nazwa, null, this.poc.kto.length, s0); }
@@ -280,11 +281,11 @@ export class Peleton extends Wyscig {
   rwij(h, t) {
     const A = this.A, b = this.byl, J = this.J, s = this.ja.s; if (s < this.zw + 25 || this.sr[clamp(floor(s), 0, this.dr.n - 1)] < .065) return; const tyl = clamp((this.zGrupy - (this.akt === 1 ? 18 : 5)) / (this.akt === 1 ? 45 : 14), 0, 1); b.rwT ??= 6; if ((b.rwT -= h) > 0) return; let kto = -1, k0 = 9;
     for (let q = A.poz[J] - 1; q >= 0; q--) { const i = this.ord[q], d = A.s[i] - s; if (d > 13) break; if (A.stan[i] === 1 || A.stan[i] === 2) { b.rwT = 3; return; } if (i >= this.n || d < 2 || A.stan[i] || A.rola[i] !== ZWYKLY && A.rola[i] !== MARSZ || abs(A.off[i] - this.ja.off) > .95) continue; const k = A.nog[i] + d * .02; if (k < k0) { k0 = k; kto = i; } }
-    if (kto < 0) { b.rwT = 1; return; } A.nog[kto] = min(A.nog[kto], .035); A.cp[kto] = min(A.cp[kto], this.akt === 1 ? 4.25 : 4.8); b.rwT = mix(30, 13, tyl) * this.ok(.8, 1.25);
+    if (kto < 0) { b.rwT = 1; return; } A.nog[kto] = min(A.nog[kto], .035); A.cp[kto] = min(A.cp[kto], this.akt === 1 ? 4.4 : 5); b.rwT = mix(30, 13, tyl) * this.ok(.8, 1.25);
   }
   // odskok zamienia się w ucieczkę, gdy się uda; kto nie ma nóg, wraca; w ucieczce też dają zmiany
   odjazd() {
-    const A = this.A, L = this.ucK; for (let q = L.length - 1; q >= 0; q--) { const i = L[q]; if (A.rola[i] === SKOK && A.atk[i] <= 0) A.rola[i] = ODJAZD; if (A.stan[i] === 2) { A.rola[i] = ZWYKLY; L.splice(q, 1); } }
+    const A = this.A, L = this.ucK; for (let q = L.length - 1; q >= 0; q--) { const i = L[q]; if (A.rola[i] === SKOK && A.atk[i] <= 0) { if (this.glowna && A.s[i] < this.glowna.s + 1 && this.czas - this.ucT < 32) { A.atk[i] = 2; A.atM[i] = 1.2; } else A.rola[i] = ODJAZD; } if (A.stan[i] === 2) { A.rola[i] = ZWYKLY; L.splice(q, 1); } }
     let pr = -1; for (const i of L) if (A.rola[i] === ODJAZD && (pr < 0 || A.s[i] > A.s[pr])) pr = i; if (pr >= 0 && A.czo[pr] > 12) { A.stan[pr] = 3; A.tst[pr] = 3.5; A.czo[pr] = 0; }
   }
   // Mortirolo: pociąg faworyta podkręca co rampę, na drugiej ktoś z wielkich rusza, potem wszyscy patrzą na siebie, na ostatniej idzie się do końca
@@ -331,7 +332,7 @@ export class Peleton extends Wyscig {
   // ---------- decyzje ----------
   // Pytanie pada jak w słuchawce, odpowiada się nogami: kto w oknie naprawdę przyspieszy, wybiera `a`, kto nie, `b`.
   pytaj(id, { czas = 5, a, b }, klucz = 'pyt_' + id) { if (this.decyzja && this.decyzja.wybor === null) return false; this.decyzja = { id, pytanie: klucz, a: { nazwa: a[0], koszt: a[1] }, b: { nazwa: b[0], koszt: b[1] }, zostalo: czas, wybor: null }; Object.assign(this.rez, { dT: 0, dF: 0, dP: this.pozycja }); this.zdarz('pytanie', id, null, null, this.ja.s); this.mow(klucz, 4); return true; }
-  odpowiedz(id, w) { const D = this.decyzja; if (!D || D.id !== id || D.wybor !== null) return; D.wybor = w; D.zostalo = 2.2; this.dec.push({ id, wybor: w, nazwa: D[w].nazwa.toLowerCase(), t: round(this.czas * 10) / 10, miejsce: this.pozycja, nogi: round(this.ja.nogi * 100) / 100, skutek: null }); this.zdarz('decyzja', id, w, null, this.ja.s); this.mow(`dec_${id}_${w}`, 3); }
+  odpowiedz(id, w) { const D = this.decyzja; if (!D || D.id !== id || D.wybor !== null) return; D.wybor = w; D.zostalo = 2.2; this.dec.push({ id, wybor: w, nazwa: D[w].nazwa[0].toLowerCase() + D[w].nazwa.slice(1), t: round(this.czas * 10) / 10, miejsce: this.pozycja, nogi: round(this.ja.nogi * 100) / 100, skutek: null }); this.zdarz('decyzja', id, w, null, this.ja.s); this.mow(`dec_${id}_${w}`, 3); }
   skutek(id, ile) { const d = this.dec.find(x => x.id === id && x.skutek === null); if (!d) return; d.skutek = round(ile * 10) / 10; this.zdarz('skutek', id, d.wybor, ile, this.ja.s); }
   pytania(h, t, bike) {
     const D = this.decyzja, R = this.rez, b = this.byl; if (D) { D.zostalo -= h; if (D.wybor !== null) { if (D.zostalo <= 0) this.decyzja = null; } else { const f = bike.moc / this.T1.tempo; R.dT += h; if (R.dT > .7 && (f > 1.1 || bike.calosc)) R.dF += h * (bike.calosc ? 2 : f > 1.2 ? 1.4 : 1); if (D.id === 'zwezenie' ? R.dF > 2.2 || R.dF > .8 && this.pozycja <= R.dP - 6 : D.id !== 'sartori' && R.dF > .9) this.odpowiedz(D.id, 'a'); else if (D.zostalo <= 0) this.odpowiedz(D.id, 'b'); } }

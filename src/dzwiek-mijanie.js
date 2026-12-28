@@ -1,7 +1,7 @@
 // Mijanie: najbliżsi kolarze jako osobne źródła dźwięku. Z tyłu narasta szum opon i wolnobieg, przy uchu podmuch, potem dźwięk ucieka do przodu.
 // W dół: guma, powietrze, niskie „wuu” wysokiej obręczy, cykanie piasty, tarcze przed zakrętem. Pod górę: łańcuch i oddech. Kto gdzie jest i jak szybko, liczy Sluch (dzwiek-tlum.js).
 const { min, max, abs, exp, floor, sin, sqrt } = Math, ogr = (v, a, b) => min(b, max(a, v)), los = (a, b) => a + Math.random() * (b - a), hasz = i => { const x = sin(i * 91.7 + 13.1) * 43758.5453; return x - floor(x); };
-const ILE = 5, pol = d => exp(-d / 40) / sqrt(1 + d * d / 3.2), bok = (x, y) => .95 * y / sqrt(y * y + .22 * x * x + .25);
+const ILE = 5, pol = d => 1.9 * exp(-d / 45) / (1 + d * d / 2.6) ** .6, bok = (x, y) => .95 * y / sqrt(y * y + .22 * x * x + .25);
 // Doppler z prawdziwej prędkości zbliżania. Przy kilku m/s różnicy to ledwie ćwierć tonu, więc wolne mijanie liczy się podwójnie, szybkie (kamera przy drodze) już nie.
 export const doppler = vr => 1 - vr * (1 + 1 / (1 + (vr / 6) ** 2)) / 343;
 
@@ -20,7 +20,7 @@ export class Mijani {
     for (const o of os) if (o.i >= 0 && !K.some(k => k[0] === o.i)) this.pusc(o, t);
     for (const i of chce) if (!os.some(o => o.i === i)) { let o = os.find(o => o.i < 0 && t >= o.wolny); if (!o && os.length < ILE + 2) os.push(o = this.zrob()); if (!o) { const zb = os.find(o => o.i >= 0 && !chce.includes(o.i)); if (zb) this.pusc(zb, t); continue; } this.wez(o, i, K.find(k => k[0] === i)); }
     const C = [0, 0]; for (const o of os) { if (o.i < 0) continue; const [, x, y, d, v, kad, moc, st, a, vr] = K.find(k => k[0] === o.i), R = ogr(doppler(vr), .8, 1.25), w = v / 19.4, luz = moc < 30, gora = ogr((9 - v) / 3, 0, 1), za = x < 0;
-      u(o.p.pan, bok(x, y), .03); u(o.g.gain, pol(d) * ile, .035); u(o.f.frequency, (1500 + 13000 * exp(-d / 13)) * (za ? .62 : 1), .06);
+      u(o.p.pan, bok(x, y), .03); u(o.g.gain, pol(d) * ile * (1 - .4 * ogr(x / 1.5, 0, 1) * ogr(1 - abs(vr) / 1.2, 0, 1) * ogr(1.2 - abs(y), 0, 1)), .06); /* jadę mu na kole: gra ciszej, inaczej po minucie męczy */ u(o.f.frequency, (1500 + 13000 * exp(-d / 13)) * (za ? .62 : 1), .06);
       u(o.po.gain, 1.15 * min(1.5, w ** 1.6), .1); u(o.pf.frequency, 900 + 1500 * w, .2); u(o.z.po.playbackRate, (.8 + .4 * min(1.3, w)) * R, .04);
       u(o.wu.gain, o.obr * .3 * min(1.5, w * w), .1); u(o.z.wu.playbackRate, ogr(v / 15, .3, 1.8) * R, .04);
       const mx = ogr(Math.log2(max(v, 4) / 7.6) / 1.03, 0, 1), bg = luz && v > 1.5 ? 3.2 * o.pia * ogr(.4 + .7 * w, 0, 1.2) : 0; u(o.b1.gain, bg * sqrt(1 - mx), .05); u(o.b2.gain, bg * sqrt(mx), .05); u(o.z.b1.playbackRate, ogr(v / 7.6, .4, 1.8) * R, .04); u(o.z.b2.playbackRate, ogr(v / 15.5, .4, 1.8) * R, .04);
@@ -32,9 +32,9 @@ export class Mijani {
   }
   // Podmuch w chwili mijania: uderzenie powietrza trwa tyle, ile rower mija ucho; rośnie z prędkością, różnicą prędkości i bliskością
   podmuch([x, y, d, vw, v], siodlo) {
-    const E = this.E, { c, b, G, F } = E, t = c.currentTime, S = ogr((max(v, siodlo ? this.E.v : v) / 19.4) ** 1.8, 0, 1.5) * ogr(.25 + vw / 5, .3, 1.5) / (1 + max(0, d - .7) ** 2 * .8), T = ogr(2 / max(vw, 1), .16, .75); if (S < .05 || !b.szum) return; const s = c.createBufferSource(), g = G(0), p = c.createStereoPanner(), st = Math.sign(y) || 1; s.buffer = b.szum; s.playbackRate.value = los(.85, 1.1);
-    const dol = F('lowpass', 240, .7, G(1.5, g)), sr = F('bandpass', 900, .6, G(1.7, g)), go = F('highpass', 2600, .5, G(1.1, g)); for (const f of [dol, sr, go]) s.connect(f); sr.frequency.setValueAtTime(1500, t); sr.frequency.exponentialRampToValueAtTime(520, t + T * 1.6); g.connect(p); p.connect(this.w); p.pan.setValueAtTime(st * .95, t); p.pan.linearRampToValueAtTime(st * .4, t + T * 2);
-    g.gain.setTargetAtTime(S * .85, t, T * .14); g.gain.setTargetAtTime(0, t + T * .55, T * .38); s.start(t, los(0, 4), T * 3 + .3); s.onended = () => p.disconnect();
+    const E = this.E, { c, b, G, F } = E, t = c.currentTime, S = ogr((max(v, siodlo ? this.E.v : v) / 19.4) ** 1.8, 0, 1.5) * ogr(.25 + vw / 5, .3, 1.5) / (1 + max(0, d - .7) ** 2 * .45), T = ogr(2 / max(vw, 1), .16, .75); if (S < .05 || !b.szum) return; const s = c.createBufferSource(), g = G(0), p = c.createStereoPanner(), st = Math.sign(y) || 1; s.buffer = b.szum; s.playbackRate.value = los(.85, 1.1);
+    const dol = F('lowpass', 240, .7, G(1.5, g)), sr = F('bandpass', 900, .6, G(2.1, g)), go = F('highpass', 2600, .5, G(1.1, g)); for (const f of [dol, sr, go]) s.connect(f); sr.frequency.setValueAtTime(1500, t); sr.frequency.exponentialRampToValueAtTime(520, t + T * 1.6); g.connect(p); p.connect(this.w); p.pan.setValueAtTime(st * .95, t); p.pan.linearRampToValueAtTime(st * .4, t + T * 2);
+    g.gain.setTargetAtTime(S * 1.5, t, T * .12); g.gain.setTargetAtTime(0, t + T * .6, T * .36); s.start(t, los(0, 4), T * 3 + .3); s.onended = () => p.disconnect();
   }
   pisk(x, y, d, s) { const { c, b, G } = this.E, t = c.currentTime; if (!b['e-pisk']) return; const q = c.createBufferSource(), p = c.createStereoPanner(), g = G(0, this.E.F('lowpass', 1500 + 9000 * exp(-d / 13), .5, p)), dl = los(.35, .9); q.buffer = b['e-pisk']; q.playbackRate.value = los(1, 1.25); q.connect(g); p.pan.value = bok(x, y); p.connect(this.w); g.gain.setTargetAtTime(.55 * s * pol(d), t, .06); g.gain.setTargetAtTime(0, t + dl, .07); q.start(t, los(0, .7), dl + .4); q.onended = () => p.disconnect(); }
 }

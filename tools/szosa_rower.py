@@ -41,7 +41,7 @@ def rower(lod=0):
     st = lambda t: BB + np.array([0, .959, .284]) * t  # punkt na osi rury podsiodłowej
     os_ = lambda t: GLO + OSK * t
     # --- rama ---
-    lak = dict(sz=.24, me=.12); g = lambda *k: z.dodaj(*k[:-1], **lak, **k[-1])
+    lak = dict(sz=.17, me=.10); g = lambda *k: z.dodaj(*k[:-1], **lak, **k[-1])
     dt = krzywa([os_(.125) + [0, 0, .012], [0, .62, -.330], [0, .42, -.166], [0, .287, -.052]], N(10)); z.dodaj(loft(dt, [.0200, .0210, .0220, .023], [.0310, .0325, .0325, .0325], M(18), 3.3, gora=(0, .6, -1)), GRANAT, n='dolna', **lak)
     z.dodaj(loft(krzywa([os_(.026) + [0, 0, .010], [0, .848, -.15], st(.572) + [0, .004, 0]], N(8)), [.0190, .0165, .0125], [.0215, .0165, .0160], M(14), 3.0), GRANAT, n='gorna', **lak)
     z.dodaj(loft(krzywa([os_(-.002), os_(.03), os_(.12), os_(.165)], N(6)), [.0190, .0190, .0210, .0240], [.0320, .0300, .0340, .0350], M(16), 2.5, gora=(0, .3, -1)), GRANAT, n='glowka', **lak)

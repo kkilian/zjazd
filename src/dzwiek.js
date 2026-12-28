@@ -64,20 +64,20 @@ export class Dzwiek {
   // --- ludzie wokół (dzwiek-tlum.js, dzwiek-mijanie.js) ---
   // raz na klatkę z main.js we wszystkich aktach (mijanie słychać też w finale), także przed pierwszym kliknięciem: po `wys.id` poznaje przełęcz, dociąga jej nagrania, a przed finałem je oddaje
   peleton(wys, bike, T, kam) {
-    if (wys.id !== this.akt) this.przelecz(wys.id); if (!this.e || this.stoi || this.sc === 'przewijanie') return; this.slyszy((this.sluch ??= new Sluch()).klatka(wys, bike, T, kam, this.sc === 'jazda', performance.now() / 1000));
+    if (wys.id !== this.akt && !(this.akt === null && this.sc === 'przewijanie')) this.przelecz(wys.id); if (!this.e || this.stoi || this.sc === 'przewijanie') return; this.slyszy((this.sluch ??= new Sluch()).klatka(wys, bike, T, kam, this.sc === 'jazda', performance.now() / 1000));
   }
   slyszy(m) { const e = this.e; if (!e) return; this.probuj('mija', () => e.mija.klatka(m, !!e.tlumA)); if (e.tlumA) this.probuj('tlumA', () => e.tlumA.klatka(m)); }
   // błąd w dźwięku nie może zatrzymać klatki: dziesiąty z rzędu wyłącza tę warstwę
   probuj(n, f) { const B = this.bledy ??= {}; if (B[n] > 9) return; try { f(); B[n] = 0; } catch (x) { B[n] = (B[n] || 0) + 1; if (B[n] === 1) console.warn('dźwięk', n, x.stack || x.message); } }
   przelecz(id) {
-    this.akt = id; if (!AKTY_TLUMU.has(id)) return this.bezTlumu(); this.plikRadia('radio-2'); return this.tlumG ??= this.nagrania(Object.fromEntries(Object.entries(NAGRANIA_TLUMU).filter(([n]) => !NAGRANIA[n]))).then(() => this.wczytaj()).then(() => { this.tlumJest = true; return this.zlozTlum(); });
+    this.akt = id; if (!AKTY_TLUMU.has(id)) return this.bezTlumu(); this.plikRadia('radio-2'); return this.tlumG ??= this.nagrania(Object.fromEntries(Object.entries(NAGRANIA_TLUMU).filter(([n]) => !NAGRANIA[n]))).then(() => this.wczytaj()).then(() => { if (!AKTY_TLUMU.has(this.akt)) return this.bezTlumu(); this.tlumJest = true; return this.zlozTlum(); });
   }
   async zlozTlum() { const e = this.e; if (!e || !this.tlumJest || e.tlumA || e.sklada) return; e.sklada = true; try { const T = await Tlum.zbuduj(e); if (AKTY_TLUMU.has(this.akt) && this.tlumJest) e.tlumA = T; else T.zwolnij(); } catch (x) { console.warn('dźwięk peletonu', x.message); } e.sklada = false; }
   bezTlumu() { this.tlumG = null; this.tlumJest = false; this.sluch = null; this.e?.tlumA?.zwolnij(); if (this.e) this.e.tlumA = null; for (const n in NAGRANIA_TLUMU) if (!NAGRANIA[n]) delete this.b[n]; delete this.pliki['radio-2']; this.zdania.clear(); }
 
   // --- sceny etapu ---
   // brzmienie: 'tv' (transmisja), 'jazda' (z siodła), 'meta', 'powtorka', 'przewijanie' (skrót z helikoptera między przełęczami); czas = sekundy przejścia
-  scena(nazwa, czas = 1.2) { const bylo = this.sc; this.sc = nazwa; this.e?.scena(nazwa, czas, bylo); if (nazwa === 'przewijanie' && this.akt === 'mortirolo') setTimeout(() => { if (this.sc === 'przewijanie') this.bezTlumu(); }, 4500); /* przed finałem pamięć wraca */ }
+  scena(nazwa, czas = 1.2) { const bylo = this.sc; this.sc = nazwa; this.e?.scena(nazwa, czas, bylo); if (nazwa === 'przewijanie' && this.akt === 'mortirolo') setTimeout(() => { if (this.sc === 'przewijanie' && this.akt === 'mortirolo') { this.akt = null; this.bezTlumu(); } }, 4500); /* przed finałem pamięć wraca */ }
   // przełączenie to zmiana perspektywy słuchu, nie efekt: przy 'wejscie' własny oddech i serce na kilka sekund wychodzą na wierzch, cięcie kamery jest niesłyszalne
   przejscie(rodzaj, ujecie) { if (rodzaj === 'wejscie') this.e?.wsiadasz(); else if (rodzaj === 'ciecie' && ujecie) this.ujecie(ujecie); }
   // z której kamery patrzy widz ('heli'|'moto'|'bok'|'statyw'|'zuraw'|'rower'): tło powoli idzie za obrazem

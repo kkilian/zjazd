@@ -1,7 +1,7 @@
 # Rozbiera jodłę z Poly Haven na pojedyncze gałęzie: każda główna gałąź z bocznymi i igłami dostaje numer. Wynik: dane/las/jodla.npz
 import json, numpy as np, os, sys
 from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components; from scipy.spatial import cKDTree
-D = os.path.expanduser('~/zjazd/dane/las/fir_sapling_medium/'); G = json.load(open(D + 'fir_sapling_medium.gltf')); B = np.memmap(D + G['buffers'][0]['uri'], np.uint8, 'r')
+D = (os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/dane/las/fir_sapling_medium/'); G = json.load(open(D + 'fir_sapling_medium.gltf')); B = np.memmap(D + G['buffers'][0]['uri'], np.uint8, 'r')
 T = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}; K = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
 def acc(i): a = G['accessors'][i]; v = G['bufferViews'][a['bufferView']]; o = v.get('byteOffset', 0) + a.get('byteOffset', 0); n = a['count'] * K[a['type']]; return np.frombuffer(B[o:o + n * np.dtype(T[a['componentType']]).itemsize].tobytes(), T[a['componentType']]).reshape(a['count'], -1)
 def czesci(P, I): # spójne kawałki siatki po sklejeniu punktów w tym samym miejscu
@@ -25,4 +25,4 @@ for nr, m in enumerate(G['meshes']):
     fb = lab[L]; vb = P[I].mean(1); d2 = cKDTree(vb[fb >= 0]); Pt, Ut, It, Nt = W['twigs']; Lt = czesci(Pt, It); s = np.bincount(Lt); cc = np.stack([np.bincount(Lt, Pt[It].mean(1)[:, c]) / s for c in range(3)], 1); q = d2.query(cc)[1]; ft = fb[fb >= 0][q][Lt]
     print('  igły: części', len(s), 'gałąź → trójkąty', np.sort(np.bincount(ft[ft >= 0]))[::-1][:20])
     for n2, (a, u, i, f, no) in {'g': (P, U, I, fb, N), 't': (Pt, Ut, It, ft, Nt)}.items(): wy.update({f'{nr}{n2}P': a, f'{nr}{n2}U': u, f'{nr}{n2}I': i, f'{nr}{n2}F': f, f'{nr}{n2}N': no})
-np.savez(os.path.expanduser('~/zjazd/dane/las/jodla.npz'), **wy)
+np.savez((os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/dane/las/jodla.npz'), **wy)

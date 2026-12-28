@@ -1,7 +1,7 @@
 # Gałęzie drzew na przełęcze: układa prawdziwe gałęzie (jodła z Poly Haven, pocięta w drzewa_etykiety.py) i ulistnione gałęzie z liści ambientCG w siatce i fotografuje je z góry w równym świetle.
 # blender -b --python tools/drzewa.py -- wyjście.png lista.json ; lista: { cell: [w, h], kol, wier, co: [{ t: 'jodla', nr, gal } | { t: 'modrzew'|'buk'|'kasztan'|'susz', z }] }
 import bpy, sys, os, json, math, numpy as np
-D = os.path.expanduser('~/zjazd/dane/las/'); A = sys.argv[sys.argv.index('--') + 1:]; J = json.load(open(A[1])); bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene
+D = (os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/dane/las/'); A = sys.argv[sys.argv.index('--') + 1:]; J = json.load(open(A[1])); bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene
 def obraz(p, kol=True): im = bpy.data.images.load(D + p, check_existing=True); im.colorspace_settings.name = 'sRGB' if kol else 'Non-Color'; return im
 def material(n, dif, alfa=None, barwa=(1, 1, 1), nas=1, przes=.35):
     m = bpy.data.materials.new(n); m.use_nodes = True; N, L = m.node_tree.nodes, m.node_tree.links; N.clear(); out = N.new('ShaderNodeOutputMaterial')
