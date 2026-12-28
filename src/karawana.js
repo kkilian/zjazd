@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { kolor, pret, pudlo, profil, kolo, mergeGeometries } from './bryla.js';
 import { auto } from './pobocze.js';
+import { obraz } from './obraz.js';
 const NOC = [.022, .040, .10], BIEL = [.80, .80, .78], ROZ = [.90, .24, .44], CIEMNY = [.03, .03, .035], SZKLO = [.012, .018, .028], METAL = [.32, .33, .35], clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const kula = (r, x, y, z, c, s = [1, 1, 1]) => kolor(new THREE.SphereGeometry(r, 18, 14).scale(...s).translate(x, y, z), c), opona = (x, r = .32) => [kolor(new THREE.TorusGeometry(r - .05, .062, 8, 22).translate(x, r, 0), [.018, .018, .02]), kolor(new THREE.CylinderGeometry(r * .5, r * .5, .05, 12).rotateX(Math.PI / 2).translate(x, r, 0), METAL)];
 function motocykl(kamera) { // turystyczny, 2,3 m; kierowca, a z tyłu operator siedzący tyłem do jazdy albo sędzia
@@ -20,11 +21,15 @@ export class Karawana {
   // jada: wszyscy z ucieczki razem z graczem ({ s, v }); peloton: { s, v } albo nic. Zwraca pojazdy, przed którymi kibice mają się rozstąpić.
   klatka(dt, jada, peloton, kam) {
     const { a, b, c, dr, J } = this; J.length = 0; let mx = -1e9, mn = 1e9, vx = 0, vn = 0; for (const r of jada) { if (r.s > mx) { mx = r.s; vx = r.v; } if (r.s < mn) { mn = r.s; vn = r.v; } } if (mx < 0) return J;
-    const blisko = peloton && mn - peloton.s < 62; const cel = [[a, mx + 46 + clamp(vx, 0, 24) * 1.7, vx, 1], [b, mn - 15 - clamp(vn, 0, 24) * .35, vn, -1], [c, mn - 27 - clamp(vn, 0, 24) * .55, vn, 0]];
+    const blisko = peloton && mn - peloton.s < 62; const cel = [[a, mx + (obraz.tv ? 46 : 80) + clamp(vx, 0, 24) * 1.7, vx, 1], [b, mn - 15 - clamp(vn, 0, 24) * .35, vn, -1], [c, mn - 27 - clamp(vn, 0, 24) * .55, vn, 0]];
     for (const [k, s, v, st] of cel) {
       if (!k.jest || Math.abs(s - k.s) > 90) { k.s = s; k.v = v; k.jest = true; } else if (dt > 0) { const e = s - k.s; k.v += clamp((v + clamp(e * .55, -6, 9) - k.v) * 1.6, -9, 7) * dt; k.v = Math.max(0, k.v); k.s += k.v * dt; k.s = k === a ? Math.max(k.s, mx + 34) : Math.min(k.s, mn - (k === b ? 9 : 17)); }
-      const o = k.o, kon = this.meta + (k === a ? 60 : 30); o.visible = k.s > 8 && k.s < Math.min(kon, dr.n - 8) && !(blisko && k !== a); if (!o.visible) continue; const p = dr.wez(k.s, this.p), hw = p.hw, kr = dr.wez(k.s + 6, this.q).k, off = clamp(-Math.sign(kr) * Math.min(1, Math.abs(kr) * 30) * (hw - 1.6) * -.6 + st * .7, -(hw - 1.3), hw - 1.3); k.off += (off - k.off) * Math.min(1, dt * 1.4);
+      const o = k.o, kon = this.meta + (k === a ? 60 : 30); o.visible = k.s > 8 && k.s < Math.min(kon, dr.n - 8) && !(blisko && k !== a) && !(k === a && !obraz.tv && k.s - mx < 60); /* z siodła przed kolarzami pusto na co najmniej 60 m */ if (!o.visible) continue; const p = dr.wez(k.s, this.p), hw = p.hw, kr = dr.wez(k.s + 6, this.q).k, off = clamp(-Math.sign(kr) * Math.min(1, Math.abs(kr) * 30) * (hw - 1.6) * -.6 + st * .7, -(hw - 1.3), hw - 1.3); k.off += (off - k.off) * Math.min(1, dt * 1.4);
       const P = dr.punkt(k.s, k.off, this.p), th = P.th - (k.off - off) * .02, fi = k === c ? 0 : clamp(Math.atan(k.v * k.v * P.k / 9.81), -.6, .6), X = this.X.set(Math.cos(th), P.spadek, Math.sin(th)).normalize(), Z = this.Z.set(-Math.sin(th), P.bank, Math.cos(th)), Y = this.Y.crossVectors(Z, X).normalize(); Z.crossVectors(X, Y).normalize(); const cf = Math.cos(fi), sf = Math.sin(fi), yx = Y.x, yy = Y.y, yz = Y.z; Y.set(yx * cf + Z.x * sf, yy * cf + Z.y * sf, yz * cf + Z.z * sf); Z.crossVectors(X, Y); this.M.makeBasis(X, Y, Z).setPosition(P.px, P.py + .01, P.pz); o.matrix.copy(this.M); o.matrixWorldNeedsUpdate = true; J.push({ s: k.s, off: k.off, v: k.v, dl: k.dl }); }
-    if (kam) for (const k of this.w) if (k.o.visible) { const e = k.o.matrix.elements; if (Math.hypot(e[12] - kam.position.x, e[14] - kam.position.z) < 5) k.o.visible = false; } return J;
+    if (kam) { // tuż przed obiektywem ani między obiektywem a kolarzami nie ma prawa stanąć; z góry nic nie zasłania
+      const { x, y, z } = kam.position; let naj = 1e9; if (obraz.tv) for (const r of jada) if (r.x !== undefined) naj = Math.min(naj, Math.hypot(r.x - x, r.z - z));
+      for (const k of this.w) if (k.o.visible) { const e = k.o.matrix.elements, d = Math.hypot(e[12] - x, e[14] - z); if (d < (obraz.tv ? 26 : 5) || obraz.tv && d < naj && y - e[13] < d * .35) k.o.visible = false; }
+    }
+    return J;
   }
 }

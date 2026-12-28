@@ -134,7 +134,7 @@ def buty(lod):  # but szosowy: przekroje wzdłuż stopy, osobno cholewka, brzeg 
     spod = tr([[i * q + j, (i + 1) * q + j, (i + 1) * q + j + 1, i * q + j + 1] for i in range(n - 1) for j in range(q - 1)] + [list(range(q)), list(range((n - 1) * q, n * q))[::-1]])
     ka = [22, 10, 6][lod]; f = np.arange(ka) / ka * 2 * np.pi  # kołnierz: odsunięty od skarpety o stałą grubość, więc idzie za kostką i nigdy jej nie przecina
     ys = -.7405 + .0085 * np.exp(-(np.angle(np.exp(1j * (f + np.pi / 2))) / .62) ** 2) + .0050 * np.exp(-(np.angle(np.exp(1j * (f - np.pi / 2))) / .60) ** 2)
-    ps = [(-.030, .0010), (-.017, .0030), (-.005, .0042), (-.0012, .0040), (0, .0024), (-.0012, .0004)]; gr = [0, .0012, .003][lod]
+    ps = [(-.030, -.0070), (-.018, .0018), (-.005, .0042), (-.0012, .0040), (0, .0024), (-.0012, .0004)]; gr = [0, .0012, .003][lod]
     for q_, zz in (('P', 1), ('L', -1)):
         st_ = dict(kos=NR['stopa' + q_], tr='foot.' + ('R' if q_ == 'P' else 'L')); od_ = lambda t_: t_ if zz > 0 else t_[:, ::-1]; L_ = [(X, gora, 'but', .34, 0., 60), (S, spod, 'podeszwa', .36, .1, 40)]
         if not lod:
@@ -159,13 +159,13 @@ dl = WK[:, [NR[k + s] for s in 'LP' for k in ('dlon', 'wsk1', 'wsk2', 'pal1', 'p
 print('trójkąty ciała', len(FB)); dec = blender(P=Q, F=FB, ile=np.array(ILE), waz=waz) if '--bez' not in sys.argv or not os.path.exists(B + 'dec.npz') else np.load(B + 'dec.npz')
 if '--bez' not in sys.argv: np.savez(B + 'dec.npz', **{k: dec[k] for k in dec.files})
 def zagesc(X, Tt, prog):  # długie krawędzie kończyn, barków i karku dostają środek wysunięty na krzywiznę (Phong), żeby udo i ramię z bliska nie były graniaste
-    pA, wk, N, _ = z_pelnego(X); ok = (wk[:, [NR[k + s] for s in 'LP' for k in ('dlon', 'wsk1', 'wsk2', 'pal1', 'pal2')]].sum(1) < .3) & (pA[:, 1] < .84) & (pA[:, 1] > -.70); sr = {}; X = list(X); W_ = []
+    pA, wk, N, pc = z_pelnego(X); C = [list(pA), list(wk), list(N), list(pc)]; ok = (wk[:, [NR[k + s] for s in 'LP' for k in ('dlon', 'wsk1', 'wsk2', 'pal1', 'pal2')]].sum(1) < .3) & (wk[:, [NR[k + s] for s in 'LP' for k in ('ramie', 'przed', 'udo', 'podudzie')]].sum(1) > .94) & (pA[:, 1] > -.66); sr = {}; X = list(X); W_ = []
     def mid(i, j):
         k = (min(i, j), max(i, j))
         if k not in sr:
             a_, b_ = X[i], X[j]
             if not (ok[i] and ok[j]) or np.linalg.norm(a_ - b_) < prog: sr[k] = -1
-            else: m = (a_ + b_) / 2; pr = m - .5 * ((m - a_) @ N[i] * N[i] + (m - b_) @ N[j] * N[j]); sr[k] = len(X); X.append(m + .72 * (pr - m))
+            else: m = (a_ + b_) / 2; pr = m - .5 * ((m - a_) @ N[i] * N[i] + (m - b_) @ N[j] * N[j]); sr[k] = len(X); X.append(m + .72 * (pr - m)); [q.append((q[i] + q[j]) / 2) for q in C]
         return sr[k]
     for a_, b_, c_ in Tt.tolist():
         m = [mid(a_, b_), mid(b_, c_), mid(c_, a_)]; v = [a_, b_, c_]; n = sum(x >= 0 for x in m)
@@ -174,8 +174,8 @@ def zagesc(X, Tt, prog):  # długie krawędzie kończyn, barków i karku dostaj�
         else:
             while not (m[0] >= 0 and m[2] < 0): m = m[1:] + m[:1]; v = v[1:] + v[:1]
             W_ += [[v[0], m[0], v[2]], [m[0], v[1], v[2]]] if n == 1 else [[m[0], v[1], m[1]], [v[0], m[0], m[1]], [v[0], m[1], v[2]]]
-    return np.array(X), np.array(W_)
-dec = {k: dec[k] for k in (dec.files if hasattr(dec, 'files') else dec)}; dec['P0'], dec['F0'] = zagesc(dec['P0'], dec['F0'], .0125); print('zagęszczone', len(dec['F0']))
+    C = [np.array(q) for q in C]; C[2] /= np.linalg.norm(C[2], axis=1)[:, None]; return np.array(X), np.array(W_), C  # cechy środka to średnia z końców: szukanie najbliższego miejsca trafiało w fałdach na drugą stronę
+dec = {k: dec[k] for k in (dec.files if hasattr(dec, 'files') else dec)}; dec['P0'], dec['F0'], GESTE = zagesc(dec['P0'], dec['F0'], .0155); print('zagęszczone', len(dec['F0']))
 KOL_ROW = {tuple(np.round(getattr(RO, n), 4)): m for n, m in dict(GRANAT='lakier', CARBON='karbon', GUMA='guma', OWIJKA='owijka', BIALY='bidon', ROZ='nakretka', METAL='metal', CIEMNY='ciemny', SREBRO='srebro').items()} | {(.035, .035, .038): 'ciemny'}
 SZWY = []
 def szwy(Tt, u, k):  # miejsca, gdzie dwie karty obrazu spotykają się na ciele: tam mapa fałd musi wygasnąć, inaczej światło łamie się na krawędzi (cm w obrazie)
@@ -189,7 +189,7 @@ def szwy(Tt, u, k):  # miejsca, gdzie dwie karty obrazu spotykają się na ciele
 def zloz(lod):
     rogi = []  # P, N, uv, kosci, wagi, sz, me, kol, grupa (0 rower, 1 kończyny, 2 tułów z głową)
     def dod(X, N, uv, kI, kW, sz, me, grp, kol=1.): n = len(X); rogi.append([X.reshape(-1, 3), N.reshape(-1, 3), np.broadcast_to(uv, (n, 3, 2)).reshape(-1, 2), np.broadcast_to(kI, (n, 3, 4)).reshape(-1, 4), np.broadcast_to(kW, (n, 3, 4)).reshape(-1, 4), np.broadcast_to(np.reshape(sz, (-1, 1)), (n, 3)).ravel(), np.broadcast_to(np.reshape(me, (-1, 1)), (n, 3)).ravel(), np.broadcast_to(kol, (n, 3, 3)).reshape(-1, 3), np.broadcast_to(np.reshape(grp, (-1, 1)), (n, 3)).ravel()])
-    X, Tt = dec[f'P{lod}'], dec[f'F{lod}']; pA, wk, N, pc = z_pelnego(X); u, k = uv_ciala(pA, wk, Tt, pc); c = pA[Tt].mean(1); wc = wk[Tt].mean(1); I4 = np.argsort(-wk, 1)[:, :4]; W4 = np.take_along_axis(wk, I4, 1); W4 = W4 / W4.sum(1)[:, None]
+    X, Tt = dec[f'P{lod}'], dec[f'F{lod}']; pA, wk, N, pc = z_pelnego(X) if lod else GESTE; u, k = uv_ciala(pA, wk, Tt, pc); c = pA[Tt].mean(1); wc = wk[Tt].mean(1); I4 = np.argsort(-wk, 1)[:, :4]; W4 = np.take_along_axis(wk, I4, 1); W4 = W4 / W4.sum(1)[:, None]
     if not lod: SZWY.extend(szwy(Tt, u, k))
     gw = k == 9; wl = gw & (c[:, 1] > .893)
     # grupy w kolejności rysowania: 0 rower, 1 ręce i nogi, 2 tułów, głowa i kask; miednica idzie z nogami, bo z siodła widać uda
@@ -219,7 +219,7 @@ def bufor(n, A): global wyj; wyj += b'\0' * (-len(wyj) % 4); hd['bufory'][n] = [
 for i, r in enumerate(L):
     X, N, UV, KI, KW, SZ, ME, KO, GR, q = r; A = np.ones(len(X)); s = np.ones(len(q[0])); row = KI[:, 0] >= len(KOSCI)
     for n, m in (('c', ~row), ('r', row)): s[m[q[1]]] = ao[f'{n}{i}']
-    A = s[q[2].ravel()]; A = np.clip(.30 + .70 * A ** 1.15, 0, 1); A = np.where(np.abs(UV[:, 0] - pal('bidon')[0]) + np.abs(UV[:, 1] - 179.5) < .5, np.maximum(A, .82), A); nk = np.array([k[:-1] for k in KOSCI if 1] + ['-'] * 40)[np.minimum(KI[:, 0], len(KOSCI) + 39)]; A = np.maximum(A, np.where(np.isin(nk, ['ramie', 'przed', 'nadg', 'obojczyk']) | np.isin(KI[:, 0], [NR['klatka'], NR['brzuch']]), .90, np.where(np.isin(nk, ['podudzie', 'stopa']) | np.isin(KI[:, 0], [NR[k] for k in ('szyja', 'glowa', 'korba', 'kaseta', 'lanP', 'lanT', 'wozek')]), .80, np.where(np.isin(nk, ['dlon', 'wsk1', 'wsk2', 'pal1', 'pal2']), .66, 0)))); W8 = np.floor(KW * 255 + .5); W8[:, 0] += 255 - W8.sum(1)
+    A = s[q[2].ravel()]; A = np.clip(.30 + .70 * A ** 1.15, 0, 1); A = np.where(np.abs(UV[:, 0] - pal('bidon')[0]) + np.abs(UV[:, 1] - 179.5) < .5, np.maximum(A, .82), A); nk = np.array([k[:-1] for k in KOSCI if 1] + ['-'] * 40)[np.minimum(KI[:, 0], len(KOSCI) + 39)]; A = np.maximum(A, np.where(np.isin(nk, ['ramie', 'przed', 'nadg', 'obojczyk']) | np.isin(KI[:, 0], [NR['klatka'], NR['brzuch']]), .90, np.where(np.isin(nk, ['podudzie', 'stopa']) | np.isin(KI[:, 0], [NR[k] for k in ('szyja', 'glowa', 'korba', 'kaseta', 'lanP', 'lanT', 'wozek')]), .80, np.where(np.isin(nk, ['dlon', 'wsk1', 'wsk2', 'pal1', 'pal2']), .66, 0)))); A = np.maximum(A, .82 * np.any([(UV[:, 0] >= KART[n][0]) & (UV[:, 0] <= KART[n][0] + KART[n][2]) & (UV[:, 1] > KART[n][1] + 34) & (UV[:, 1] <= KART[n][1] + KART[n][3]) for n in ('nogaP', 'nogaL')], 0)); W8 = np.floor(KW * 255 + .5); W8[:, 0] += 255 - W8.sum(1)
     Z = np.c_[np.round((X - [0, .85, 0]) * 32000), np.round(N * 126), np.round(UV / [SZER, WYS] * 65535), KI * (W8 > 0), W8, np.round(A * 255), np.round(SZ * 255), np.round(ME * 255)].astype(int); Zg = np.c_[Z[:, :3], np.round(Z[:, 3:6] / 6), Z[:, 6:]]; _, pi, inv = np.unique(Zg, axis=0, return_index=True, return_inverse=True); I = inv.ravel().reshape(-1, 3); g = GR[::3]; ok = (I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2]); I, g = I[ok], g[ok]; o = np.argsort(g, kind='stable'); I = I[o]; Z = Z[pi]
     pr = np.unique(I.ravel(), return_index=True); kolej = pr[0][np.argsort(pr[1])]; mp = np.empty(len(Z), int); mp[kolej] = np.arange(len(kolej)); Z = Z[kolej]; I = mp[I]
     bufor(f'poz{i}', Z[:, :3].astype('<i2')); bufor(f'nor{i}', Z[:, 3:6].astype('i1')); bufor(f'uv{i}', Z[:, 6:8].astype('<u2')); bufor(f'ki{i}', Z[:, 8:12].astype('u1')); bufor(f'kw{i}', Z[:, 12:16].astype('u1')); bufor(f'mat{i}', Z[:, 16:19].astype('u1')); bufor(f'ix{i}', I.astype('<u2').ravel()); cz = [int((g == q_).sum()) for q_ in range(3)]; hd['siatki'].append(dict(n=len(Z), tr=len(I), cz=cz)); print('lod', i, 'trójkątów', len(I), 'rower, kończyny, tułów', cz, 'wierzchołków', len(Z))

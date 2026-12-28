@@ -71,6 +71,7 @@ export class Szkielet {
       const noga = (n, A, C, u) => K(n + s, mm(rama(od(C, A), zk).map((v, i) => i < 3 && si ? v * hypot(...od(C, A)) / u : v), this.F0t[nr[n + s]]), A); noga('udo', Hb, Kn, u1); noga('podudzie', Kn, Wk, u2); // z siodła kolana są bliżej kierownicy, więc uda się wydłużają
       if (p.diag) (p.diag[s] = { kolano: Kn, biodro: Hb, lokiec: E, bark: Sb, nadg: W, sn, sk, zgK: 180 - Math.acos(max(-1, min(1, il(jd(od(Hb, Kn)), jd(od(Wk, Kn)))))) / ST, zgL: 180 - Math.acos(max(-1, min(1, il(jd(od(Sb, E)), jd(od(W, E)))))) / ST });
     }
+    if (!si) for (let i = 13; i < out.length; i += 16) out[i] += .02; // siatka jezdni leży 2 cm nad punktem drogi (swiat.js), bez tego opony są w nią wcięte
     return out;
   }
 }

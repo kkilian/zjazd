@@ -3,6 +3,7 @@ import os, json, gzip, numpy as np
 G = os.path.expanduser('~/zjazd/build/gra/')
 def wez(f):
     raw = gzip.decompress(open(G+f, 'rb').read()); n = int(np.frombuffer(raw[:4], '<u4')[0]); j = json.loads(raw[4:4+n]); q = next(d for d in j['dane'] if d['n'] == 'droga'); return j, np.frombuffer(raw, '<f4', q['k'][0]*7, 4+n+q['o']).reshape(-1, 7)
+if not os.path.exists(G+'teren.dat'): print('pomijam: porównanie ze zjazdem Stelvio wymaga build/gra/teren.dat (tools/stelvio.sh)'); raise SystemExit(0)
 (a, A), (b, B) = wez('teren.dat'), wez('teren-ucieczka.dat'); p = int(b['przes'])
 print({k: (v if not isinstance(v, list) or len(v) < 8 else f'{len(v)} szt.') for k, v in b.items() if k not in ('siatki', 'dane', 'sun')}, 'agrafki', b['agrafki'], 'numery', [b['numery']+i for i in range(len(b['agrafki']))])
 r = np.abs(B[p:p+len(A)]-A).max(1); od = int(np.argmax(r == 0)); print('wspólne wiersze od Stelvio s =', od, 'do', len(A)-1, 'wszystkie równe:', bool((r[od:] == 0).all()), '| meta', b['meta'], '=', a['meta'], '+', p)
