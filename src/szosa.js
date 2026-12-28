@@ -2,7 +2,8 @@
 // Gracz ok. 44 tys. trójkątów w dwóch rysowaniach, rywal ok. 9 tys. w jednym, peleton instancjami z tych samych póz.
 import * as THREE from 'three';
 import { KASETA, POSTAWY, Szkielet, prom, zebX } from './szkielet.js';
-import { faldy, maluj } from './stroj.js';
+import { faldy, maluj, strojDruzyny, TRAGUARDO } from './stroj.js';
+import { DRUZYNY } from './obsada.js';
 const { sin, cos, min, max, abs, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), lerp = (a, b, t) => a + (b - a) * t, gladko = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const obraz = async n => { const i = new Image(); i.src = `t/${n}.webp`; await i.decode(); return i; };
 let W = null, czeka = null; // wspólne dane: siatki, szkielet, znaki
@@ -15,12 +16,10 @@ export const wczytajSzose = () => czeka ??= (async () => {
 const wycinek = (G, a, n) => { const g = new THREE.BufferGeometry(); for (const k in G.attributes) g.setAttribute(k, G.attributes[k]); g.setIndex(G.index); g.setDrawRange(a, n); g.boundingSphere = G.boundingSphere; return g; };
 
 // --- stroje ---
-const TRAGUARDO = { A: '#c3c0b8', B: '#17213d', C: '#c3c0b8', akcent: '#c8587e', lakier: '#16254c', kask: '#cbc8c0', buty: '#cbc8c0', skarpety: '#cbc8c0', spodenki: '#11141d', rekawiczka: '#151b2e', szklo: '#3a5f96', wzor: 0 };
-const hex = c => '#' + new THREE.Color(c).getHexString(), jasny = c => { const h = {}; new THREE.Color(c).getHSL(h); return h.l; };
-const kanwa = (c, sr = true) => { const t = new THREE.CanvasTexture(c); t.flipY = false; if (sr) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-export const NUMERY = [11, 24, 37, 52, 68, 73, 81, 95, 102, 115, 126, 133, 141, 154, 162, 177, 183, 191, 204, 213, 12, 25, 38, 53, 69, 74, 82, 96, 103, 116, 127, 0];
+export const kanwa = (c, sr = true) => { const t = new THREE.CanvasTexture(c); t.flipY = false; if (sr) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 let kolejny = 0;
-function strojRywala(stroj, drugi, numer) { const i = kolejny++, A = hex(stroj), l = jasny(stroj), B = drugi === null || drugi === undefined ? (l > .55 ? '#15171d' : '#cfccc3') : hex(drugi); return { A, B, C: l > .55 ? '#15171d' : '#cfccc3', akcent: A, lakier: l > .3 ? A : '#1a1c22', kask: i % 2 ? '#cbc8c0' : '#15171d', buty: i % 3 ? '#cbc8c0' : '#17181d', skarpety: i % 2 ? '#cbc8c0' : '#15171d', skora: ['#a87a5c', '#b58a6c', '#976a4d', '#bd9274'][i % 4], szklo: ['#33507c', '#7c3a2c', '#2c6a52', '#6b5a24'][i % 4], wzor: 1 + i % 5, numer: numer || NUMERY[i % 10], ziarno: i + 2 }; }
+// Rywal jedzie w stroju swojej drużyny (numer 24 to drużyna 2), a karnację, buty i okulary ma własne
+function strojRywala(stroj, numer) { const i = kolejny++, nr = numer || 1 + i % 8, d = numer ? DRUZYNY[Math.floor(numer / 10)] : null; return { ...strojDruzyny(d || { nazwa: '', kolory: [stroj, 0x15161b, 0xf4f1e8] }, d ? Math.floor(numer / 10) : i, W), skora: ['#a87a5c', '#b58a6c', '#976a4d', '#bd9274'][i % 4], szklo: ['#33507c', '#7c3a2c', '#2c6a52', '#6b5a24'][i % 4], numer: nr, ziarno: i + 2 }; }
 
 // Sylwetki: numer startowy -> wzrost, masa, barki, poprawka postawy (miednica, brzuch, klatka, kark, głowa, łokcie w bok). Góral lekki i wyżej na siodle, zjazdowiec cięższy i niżej.
 const BUDOWA = { 11: [.968, .92, .96, [-3, -3, -2, 0, 1, .06]], 24: [.956, .90, .95, [-1, -4, 0, 2, 0, -.10]], 37: [1.016, 1.03, 1.02, [4, 4, 2, -2, 0, -.06]], 52: [1.030, 1.08, 1.05, [3, 5, 3, -1, -1, .10]], 86: [1, .99, 1, [2, 0, 0, 0, 0, -.12]], 78: [1.012, 1.03, 1.02, [0, 2, 1, 0, 1, .04]], 73: [1, 1, 1, null] };
@@ -30,14 +29,14 @@ const los = i => { const x = Math.sin(i * 91.7 + 13.1) * 43758.5; return x - Mat
 // Łańcuch to taśma, na której cieniowanie rysuje ogniwa; uN.x przesuwa je w centymetrach, uN.y zwęża szprychy, uN.z rozmywa ogniwa
 const LANCUCH = () => { const k = W.j.karty.lancuch, f = x => x.toFixed(6); return `if (vMapUv.y > ${f((k[1] + .1) / W.j.wys)} && vMapUv.x > ${f((k[0] + .1) / W.j.szer)} && vMapUv.y < ${f((k[1] + k[3]) / W.j.wys)}) { float s = (vMapUv.x*${f(W.j.szer)} - ${f(k[0] + .5)})*${f(137 / 31)} + uN.x, q = (vMapUv.y*${f(W.j.wys)} - ${f(k[1] + 3)})/2.4*.4;
   float w = max(fwidth(s), uN.z), o = fract(s/2.54), pd = abs(fract(s/1.27 + .5) - .5)*1.27, h = max(.25, sqrt(max(0., .1764 - pd*pd))), pl = smoothstep(.03, -.03, abs(q) - h); vec3 kol = mix(vec3(.030), mix(vec3(.30,.31,.33), vec3(.50,.51,.53), step(.5, o)), pl); kol = mix(kol, vec3(.72), smoothstep(.03, -.03, length(vec2(pd, q)) - .15)); diffuseColor.rgb = mix(kol, vec3(.27), smoothstep(.35, 1.5, w))*vM.x; }`; };
-function doMaterialu(m, dodaj) {
+export function doMaterialu(m, dodaj, klucz = dodaj ? '-i' : '') {
   m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aM; varying vec3 vM;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvM = aM;').replace('#include <shadowmap_vertex>', '#ifdef USE_SHADOWMAP\nworldPosition.xyz += transformNormalByInverseViewMatrix(transformedNormal, viewMatrix) * .014;\n#endif\n#include <shadowmap_vertex>'); // odsunięcie cienia: bez niego skraj światła na barkach i udach łamie się w trójkąty
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vM;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= vM.x;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vM.y;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vM.z;').replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= vM.x; reflectedLight.directSpecular *= vM.x;'); dodaj?.(s); };
-  m.customProgramCacheKey = () => 'szosa' + (dodaj ? '-i' : ''); return m;
+  m.customProgramCacheKey = () => 'szosa' + klucz; return m;
 }
 function material(map, uN) {
   const pas = `abs(uv.x - ${((W.j.paleta.indexOf('szprycha') * 4 + 2) / W.j.szer).toFixed(5)}) < .004 && uv.y > ${(178 / W.j.wys).toFixed(5)}`;
-  return doMaterialu(new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 1, normalMap: W.faldy ??= kanwa(faldy(W.j, matchMedia('(pointer: coarse)').matches ? 512 : 1024), false) }), s => { s.uniforms.uN = { value: uN }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uN;').replace('#include <begin_vertex>', `#include <begin_vertex>\nif (${pas}) transformed -= normal*.0014*uN.y;`);
+  return doMaterialu(new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 1, normalMap: faldyStroju() }), s => { s.uniforms.uN = { value: uN }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uN;').replace('#include <begin_vertex>', `#include <begin_vertex>\nif (${pas}) transformed -= normal*.0014*uN.y;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uN;').replace('float roughnessFactor', LANCUCH() + '\nfloat roughnessFactor'); });
 }
 // Szprychy w ruchu: dwie przezroczyste tarcze w kołach, gęstsze przy piaście
@@ -93,9 +92,9 @@ export class Krok {
 
 // Z siodła oko gry siedzi za plecami prawdziwego kolarza. Barki podchodzą pod oko i patrzą razem z nim, nogi trochę do przodu, żeby było widać kolana.
 export const OKO = { dol: .165, tyl: .105, biodra: [-.10, .10], nogi: [0, .030, -.060], nogiSt: [0, .02, -.04] }; const CIECIE = .9, pomoc = new THREE.Vector3(), okoW = new THREE.Vector3(), odw = new THREE.Matrix4();
-// stroj: kolor koszulki rywala, bez niego Traguardo; lekki: uproszczony; numer startowy i drugi kolor dla rywali
-export function zrobKolarza(rodzic, stroj = null, { lekki = false, numer = 0, drugi = null, rozmiar = 0 } = {}) {
-  const gracz = stroj === null, telefon = matchMedia('(pointer: coarse)').matches, bok = rozmiar || (gracz ? telefon ? 1024 : 2048 : telefon ? 512 : 1024), ryw = gracz ? null : strojRywala(stroj, drugi, numer), kolega = numer === 78, /* Sartori jedzie w tej samej drużynie, tylko w ciemnym kasku */ spec = gracz || kolega ? { ...TRAGUARDO, logo: W, numer: gracz ? 73 : numer, ...(kolega ? { kask: '#17213d', szklo: '#7c3a2c' } : {}) } : ryw;
+// stroj: kolor koszulki rywala, bez niego Traguardo; lekki: uproszczony; numer startowy mówi, z jakiej jest drużyny
+export function zrobKolarza(rodzic, stroj = null, { lekki = false, numer = 0, rozmiar = 0 } = {}) {
+  const gracz = stroj === null, telefon = matchMedia('(pointer: coarse)').matches, bok = rozmiar || (gracz ? telefon ? 1024 : 2048 : telefon ? 512 : 1024), kolega = numer === 78, /* Sartori jedzie w tej samej drużynie, tylko w ciemnym kasku */ spec = gracz || kolega ? { ...TRAGUARDO, logo: W, numer: gracz ? 73 : numer, ...(kolega ? { kask: '#17213d', szklo: '#7c3a2c' } : {}) } : strojRywala(stroj, numer);
   const uN = new THREE.Vector3(), map = kanwa(maluj(W.j, bok, bok, spec)), m = material(map, uN), sk = new Kosci(W.sz.ile), g = new THREE.Group(), kr = new Krok(gracz ? 0 : Math.random()), pelny = W.siatki[lekki ? 1 : 0], [nR, nK, nT] = pelny.userData.cz.map(x => x * 3); rodzic.add(g); if (gracz) kr.f = 0;
   const bud = BUDOWA[gracz ? 73 : numer] || [.97 + .06 * los(kolejny), .94 + .13 * los(kolejny + 40), 1, [4 * los(kolejny + 7) - 2, 0, 3 * los(kolejny + 9) - 1, 0, 0, .2 * los(kolejny + 3) - .1]]; if (!gracz) g.scale.setScalar(bud[0]); kr.budowa = W.sz.budowa(bud[1], bud[2]); kr.styl = bud[3];
   const mgla = new THREE.SkinnedMesh(W.mgla.G, new THREE.MeshBasicMaterial({ map: W.mgla.t, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0 })); mgla.bind(sk, new THREE.Matrix4()); mgla.bindMode = 'detached'; mgla.boundingSphere = W.mgla.G.boundingSphere; mgla.visible = false; mgla.name = 'mgla'; g.add(mgla);
@@ -132,31 +131,6 @@ export function budujRower(scena) {
   return { g, st, klamki, kolo, dlonie: { zegnij() {} }, zOczu() {}, lic: { rysuj(t, r, S) { if (t - ost < .2) return; ost = t; x.fillStyle = '#dfe5dc'; x.fillRect(0, 0, 240, 384); x.fillStyle = '#10140f'; x.textAlign = 'center'; cz(204, Math.round(r.v * 3.6), 120, 168); cz(34, 'km/h', 120, 204); x.fillRect(14, 218, 212, 3); cz(88, (r.spadek * 100).toFixed(0).replace('-', '\u2212') + '%', 120, 296); cz(62, Math.round(r.y / S) + ' m', 120, 362); tx.needsUpdate = true; } } };
 }
 
-// --- peleton: te same pozy zapisane w obrazie (32 kąty korby, 4 postawy), instancje czytają je w shaderze ---
-const FAZ = 32, POST = 4; let pozy = null, maski = null, numery = null;
-function obrazPoz() {
-  if (pozy) return pozy; const { sz } = W, n = sz.ile, D = new Float32Array(n * 3 * 4 * FAZ * POST), o = new Float32Array(n * 16), kr = new Krok(0);
-  for (let q = 0; q < POST; q++) for (let i = 0; i < FAZ; i++) { Object.assign(kr, { f: i / FAZ * 2 * PI, sto: q === 3 ? 1 : 0, dolny: q < 2 ? 1 : 0, tuck: q === 0 ? 1 : 0, k: 0, kr: 1, glowa: [0, 0, 0] }); kr.przech = (.004 + .110 * kr.sto) * sin(kr.f + 4.712389 - .25); const p = kr.poza(); p.oddech = 0; sz.licz(p, o); for (let b = 0; b < n; b++) for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) D[((q * FAZ + i) * n * 3 + b * 3 + r) * 4 + k] = o[b * 16 + k * 4 + r]; }
-  pozy = new THREE.DataTexture(D, n * 3, FAZ * POST, THREE.RGBAFormat, THREE.FloatType); pozy.needsUpdate = true; return pozy;
-}
-function obrazNumerow() { if (numery) return numery; const c = document.createElement('canvas'); c.width = 1024; c.height = 384; const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; NUMERY.forEach((n, i) => { const u = i % 8 * 128, v = Math.floor(i / 8) * 96; x.fillStyle = '#d8d5cb'; x.fillRect(u, v, 128, 96); x.fillStyle = '#12151c'; x.font = '700 92px "Barlow Condensed", sans-serif'; if (n) x.fillText(n, u + 64, v + 53, 112); }); numery = kanwa(c); return numery; }
-const RUCH = () => { const n = W.sz.nr, w = [[.34, -.629], [.34, .37]].map(a => `vec2(${a.map(x => x.toFixed(3))})`); return `
-attribute vec4 iR, skinIndex, skinWeight; uniform sampler2D tP;
-mat4 kosc(float b, int w){ int x = int(b+.5)*3; vec4 r0 = texelFetch(tP, ivec2(x,w), 0), r1 = texelFetch(tP, ivec2(x+1,w), 0), r2 = texelFetch(tP, ivec2(x+2,w), 0); return mat4(r0.x,r1.x,r2.x,0., r0.y,r1.y,r2.y,0., r0.z,r1.z,r2.z,0., r0.w,r1.w,r2.w,1.); }
-// iR: kąt korby, postawa (-2 schowany, -1 dolny chwyt, 0 siedzi, 1 stoi), kąt koła, przechył ciała
-void ruch(inout vec3 p, inout vec3 n){
-  float b = skinIndex.x; if (b > ${n.przod - .5} && b < ${n.tyl + .5}) { vec2 o = b < ${n.przod + .5} ? ${w[0]} : ${w[1]}; float c = cos(iR.z), s = -sin(iR.z); mat2 M = mat2(c,s,-s,c); p.yz = o + M*(p.yz-o); n.yz = M*n.yz; }
-  int f = int(floor(fract(iR.x/6.2831853)*${FAZ}.+.5)) % ${FAZ}; float q = clamp(iR.y+2., 0., 2.999); int w = int(q)*${FAZ}+f; float t = q-floor(q);
-  mat4 A = kosc(b,w)*skinWeight.x, B = kosc(b,w+${FAZ})*skinWeight.x; if (skinWeight.y > .01) { A += kosc(skinIndex.y,w)*skinWeight.y; B += kosc(skinIndex.y,w+${FAZ})*skinWeight.y; } if (skinWeight.z > .01) { A += kosc(skinIndex.z,w)*skinWeight.z; B += kosc(skinIndex.z,w+${FAZ})*skinWeight.z; } if (skinWeight.w > .01) { A += kosc(skinIndex.w,w)*skinWeight.w; B += kosc(skinIndex.w,w+${FAZ})*skinWeight.w; }
-  A = A*(1.-t)+B*t; float g = step(b, ${W.j.kosci.length - .5})*smoothstep(.95,1.5,p.y); p = (A*vec4(p,1.)).xyz; n = mat3(A)*n; p.x += g*iR.w*.03;
-}`; };
-export const wczytajLekkiego = wczytajSzose, siatkaLekka = n => W.siatki[n === 'bliski' ? 1 : 2];
-export function materialLekki(uni = {}) {
-  if (!maski) { const s = { A: '#f00', B: '#0f0', C: '#cbc8c0', akcent: '#25272d', lakier: '#17191f', kask: '#cbc8c0', buty: '#cbc8c0', wzor: 4 }; maski = ['baza', 'maska'].map(tryb => kanwa(maluj(W.j, 512, 512, { ...s, tryb }), tryb === 'baza')); }
-  const U = { tP: { value: obrazPoz() }, tN: { value: obrazNumerow() }, tK: { value: maski[1] }, ...uni }, inst = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + RUCH()); }, t = W.j.karty.tyl, nx = (t[0] + t[2] / 2) / W.j.szer, ny = 56.4 / W.j.wys;
-  const m = doMaterialu(new THREE.MeshStandardMaterial({ map: maski[0], roughness: 1, metalness: 1 }), s => { inst(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 iA, iB; attribute float iN; varying vec3 vA, vB; varying float vN;').replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal, pozR = position; ruch(pozR, objectNormal); vA = iA; vB = iB; vN = iN;').replace('#include <begin_vertex>', 'vec3 transformed = pozR;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vA, vB; varying float vN; uniform sampler2D tK, tN;').replace('#include <map_fragment>', `#include <map_fragment>
-      { vec2 ms = texture2D(tK, vMapUv).rg; ms *= ms; diffuseColor.rgb += vA*ms.r + vB*ms.g; vec2 q = vec2(abs(vMapUv.x-${nx.toFixed(5)})-${(7.2 / W.j.szer).toFixed(5)}, vMapUv.y-${ny.toFixed(5)})/vec2(${(10.5 / W.j.szer).toFixed(5)}, ${(8.4 / W.j.wys).toFixed(5)}); if (vMapUv.x < ${(nx).toFixed(5)}) q.x = -q.x; q += .5; if (vN < 30.5 && q.x > 0. && q.x < 1. && q.y > 0. && q.y < 1.) { float i = floor(vN+.5); diffuseColor.rgb = texture2D(tN, (vec2(mod(i,8.), floor(i/8.))+q)/vec2(8.,4.)).rgb; } }`); });
-  const g = new THREE.MeshDepthMaterial(); g.onBeforeCompile = s => { inst(s); s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position, nieN = vec3(0.,1.,0.); ruch(transformed, nieN);'); }; g.customProgramCacheKey = () => 'szosa-cien-i'; return { m, g };
-}
+// --- to, z czego korzysta tłum (tlum.js): dane po wczytaniu i wspólna mapa fałd ---
+export const dane = () => W, faldyStroju = () => W.faldy ??= kanwa(faldy(W.j, matchMedia('(pointer: coarse)').matches ? 512 : 1024), false);
 export async function wczytajKolarza() { const w = await wczytajSzose(); return { plecy: w.plecy, rower: w.rower, kask: w.kask }; }

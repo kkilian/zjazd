@@ -25,7 +25,7 @@ class Zbior {
 const co = (a, b, krok) => { const n = Math.max(1, Math.ceil((b - a) / krok)); return Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n); };
 
 export function brzegStelvio(T) { // 0 zbocze, 1 murek, 3 mur oporowy
-  const n = T.droga.n, b = { '-1': new Uint8Array(n), '1': new Uint8Array(n) }; for (const [st, a, c] of T.j.opor) b[st].fill(3, a, c + 1); for (const [st, a, c, d = 0] of T.j.mury) if (d < .5) b[st].fill(1, Math.max(0, Math.floor(a) - 1), Math.ceil(c) + 1); for (const [st, a, c] of [...T.j.bariery || [], ...T.j.plotki || []]) b[st].fill(2, Math.floor(a), Math.ceil(c)); return b;
+  const n = T.droga.n, b = { '-1': new Uint8Array(n), '1': new Uint8Array(n) }; for (const [st, a, c] of T.j.opor || []) b[st].fill(3, a, c + 1); for (const [st, a, c, d = 0] of T.j.mury) if (d < .5) b[st].fill(1, Math.max(0, Math.floor(a) - 1), Math.ceil(c) + 1); for (const [st, a, c] of [...T.j.bariery || [], ...T.j.plotki || []]) b[st].fill(2, Math.floor(a), Math.ceil(c)); return b;
 }
 
 export function murki(T, scena, matMur, matTeren) {
@@ -39,7 +39,7 @@ export function murki(T, scena, matMur, matTeren) {
   // pod blokami jeden ciągły mur aż do ziemi: to on trzyma drogę nad niższą nitką
   for (const [st, a, b, d0, d1] of ciagi) { const L = co(a, b, 1.25), D = i => d0 + (d1 - d0) * i / (L.length - 1); const dno = (i, p) => { const o = st * (p.hw + 1.75 + D(i)), y = T.wys(p.x - Math.sin(p.th) * o, p.z + Math.cos(p.th) * o), gora = p.y + p.bank * st * (p.hw + .5), g = Math.max(.5, gora - y + .5); return [1.09 + D(i) + Math.min(.55, g * .1), 0, gora - g]; }; M.pas(L, st, dno, i => [1.09 + D(i), .01], .93); M.pas(L, st, i => [1.09 + D(i), .01], i => [.48 + D(i), .005], 1.1); }
   // od strony zbocza: mur trzyma ziemię nad drogą, za nim od razu trawa
-  for (const [st, a, b, H] of T.j.opor) {
+  for (const [st, a, b, H] of T.j.opor || []) {
     const L = H.map((_, i) => a + i); if (L.length < 3 || b > dr.n - 3) continue; const hh = i => Math.max(.25, H[i] * Math.min(1, (i + .5) / 3, (H.length - .5 - i) / 3)), g = i => .62 + .13 * hh(i);
     M.pas(L, st, i => [g(i), hh(i)], [.62, -.3], .95); M.pas(L, st, i => [g(i) + .38, hh(i) + .03], i => [g(i), hh(i)], 1.25);
     Z.pas(L, st, (i, p) => { const o = st * (p.hw + 3.3); return [3.3, 0, T.wys(p.x - Math.sin(p.th) * o, p.z + Math.cos(p.th) * o) + .03]; }, i => [g(i) + .38, hh(i) + .02]);
@@ -54,7 +54,7 @@ export function tablice(T, scena) { // na Stelvio: czarna tablica z białą strz
   if (T.j.szewrony) szewrony(T, scena, str, tyl);
   const zb = new Map(), daj = (m, g) => { g.clearGroups(); if (!zb.has(m)) zb.set(m, []); zb.get(m).push(g); };
   dr.agrafki.forEach((a, i) => { if (a > dr.meta || T.j.numery + i < 1) return; const w = Math.sign(dr.wez(a, {}).k), th = dr.wez(a - 15, {}).th, nr = rys(192, 224, x => { x.fillStyle = '#f3f2ec'; x.fillRect(0, 0, 192, 224); x.fillStyle = '#14161a'; x.textAlign = 'center'; x.font = '700 124px "Barlow Condensed", sans-serif'; x.fillText(T.j.numery + i + '°', 100, 112); x.font = '600 42px "Barlow Condensed", sans-serif'; x.fillText('Kehre', 96, 160); x.fillText('tornante', 96, 202); });
-    for (const [s, m, W, H, y] of [[a - 9, str[w], .8, .8, 1.5], [a - 3.5, str[w], .8, .8, 1.5], [a + 2, str[w], .8, .8, 1.5], [a - 14, nr, .62, .72, 1.75]]) { const o = T.j.opor.find(o => o[0] === -w && s >= o[1] && s <= o[2]), h = o ? o[3][Math.floor(s) - o[1]] || 0 : 0, q = dr.punkt(s, -w * (dr.wez(s, {}).hw + (h ? .95 : 1.45)), {}), t = new THREE.BoxGeometry(W, H, .03), z = Math.max(.6, q.py - T.wys(q.px, q.pz) + .3), Y = h ? h + .75 : y, r = rura.clone(), M = new THREE.Matrix4().makeRotationY(-th - Math.PI / 2).setPosition(q.px, q.py, q.pz);
+    for (const [s, m, W, H, y] of [[a - 9, str[w], .8, .8, 1.5], [a - 3.5, str[w], .8, .8, 1.5], [a + 2, str[w], .8, .8, 1.5], [a - 14, nr, .62, .72, 1.75]]) { const o = (T.j.opor || []).find(o => o[0] === -w && s >= o[1] && s <= o[2]), h = o ? o[3][Math.floor(s) - o[1]] || 0 : 0, q = dr.punkt(s, -w * (dr.wez(s, {}).hw + (h ? .95 : 1.45)), {}), t = new THREE.BoxGeometry(W, H, .03), z = Math.max(.6, q.py - T.wys(q.px, q.pz) + .3), Y = h ? h + .75 : y, r = rura.clone(), M = new THREE.Matrix4().makeRotationY(-th - Math.PI / 2).setPosition(q.px, q.py, q.pz);
       t.translate(0, Y, 0); r.scale(1, h ? .9 : y + z, 1).translate(0, h ? h + .4 : (y - z) / 2, -.04); for (const f of [t, r]) f.applyMatrix4(M); const I = [...t.index.array], przod = t.clone(); przod.setIndex(I.slice(24, 30)); t.setIndex([...I.slice(0, 24), ...I.slice(30)]); daj(m, przod); daj(tyl, t); daj(tyl, r); } });
   for (const [m, l] of zb) { const s = new THREE.Mesh(mergeGeometries(l), m); s.castShadow = true; s.matrixAutoUpdate = false; scena.add(s); } // wszystkie tablice jednym rysowaniem na materiał
 }

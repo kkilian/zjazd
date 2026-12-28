@@ -1,6 +1,6 @@
 # Etap
 
-Gra w przeglądarce: oglądasz końcówkę górskiego etapu jak w telewizji i w dowolnej chwili wchodzisz w siodło kolarza z numerem 73, żeby dojechać ją po swojemu. Kilometr podjazdu na Passo dello Stelvio od strony Bormio, premia górska i 4,4 km zjazdu przez czternaście agrafek, wszystko z pomiarów prawdziwej drogi.
+Gra w przeglądarce: oglądasz królewski etap jak w telewizji i w dowolnej chwili wchodzisz w siodło kolarza z numerem 73, żeby pojechać go po swojemu. 207 km z Ponte di Legno przez Gavię, Mortirolo i Stelvio. Jedzie się trzy decydujące kawałki: zwężenie na Gavii w peletonie 150 kolarzy, najstromszy las Mortirolo z grupą faworytów oraz końcówkę Stelvio z 4,4 km zjazdu do mety. Nudne kilometry są przewijane, a decyzje i nogi przechodzą z jednej przełęczy na następną. Drogi i góry są z pomiarów, wyścig jest wymyślony.
 
 Graj: https://kkilian.github.io/zjazd/
 
@@ -14,7 +14,9 @@ Sterowanie: spacja wchodzi w siodło, T wraca do transmisji. Strzałka w górę 
 - Zjazd, kolory ziemi, szerokość drogi i murki: ortofoto 2023 co 20 cm, © Provincia autonoma di Bolzano – Alto Adige, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), przerobione: zmniejszone, zdjęta droga i cienie, wyrównana jasność
 - Podjazd od Bormio i przełęcz: swissALTI3D (rzeźba co 0,5 m, 2023), swissSURFACE3D (dachy i mury co 0,5 m, 2021) i SWISSIMAGE (zdjęcie co 10 cm, 2025), przerobione. Źródło: © swisstopo, https://www.swisstopo.admin.ch
 - Mapa etapu: [Sentinel-2 cloudless 2016](https://s2maps.eu), EOX IT Services GmbH, CC BY 4.0, zawiera zmienione dane Copernicus Sentinel; przebieg etapu wyznaczony przez OSRM na danych OpenStreetMap
-- Tekstury i niebo: Poly Haven, CC0
+- Gavia i Mortirolo, rzeźba: [TINITALY 1.1](https://tinitaly.pi.ingv.it), INGV, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), przerobione: droga, skarpy i rowy wymodelowane od nowa
+- Gavia i Mortirolo, kolory ziemi: zawiera zmienione dane Copernicus Sentinel-2, szczegół dorysowany
+- Tekstury, drzewa i niebo: Poly Haven, CC0
 - Kibice: postacie i animacje z [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), © 2020 Microsoft, MIT, przerobione (uproszczone, wspólny atlas); treść licencji w `docs/m/kibice-LICENCJA.txt`
 - Sylwetka kolarza: MakeHuman, CC0 1.0; rower, kask i strój własne
 - Dźwięki i głosy: ElevenLabs. Zawodnicy, drużyny, stacja i komentatorzy są wymyśleni

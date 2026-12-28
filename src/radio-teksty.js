@@ -148,3 +148,44 @@ export const KOMUNIKATY = {
 };
 // tylko te zdania podniesionym głosem: najwyżej trzy w jednym wyścigu i radość po wygranej
 export const GLOSNO = ['tunel_teraz', 'szansa', 'finisz_teraz', 'finisz_przod', 'meta_1', 'meta_1#2'];
+
+// Akty 1 i 2 (Gavia, Mortirolo): nagrania w d/radio-2.mp3, spis RADIO2 w glosy2.js. Kiedy co wolno: tabela w UMOWA-4 i peletonik.js.
+export const KOMUNIKATY2 = {
+  gavia_start: 'Kuba, słychać mnie? Zaraz się zwęża. Siedź za Zormanem i powoli do przodu.',
+  mortirolo_start: 'Kuba, to jest Mortirolo. Teraz długo będzie stromo, długo. Trzymaj się ich.',
+  zwez_300: 'Do przodu, Kuba. Za trzysta metrów zwężenie, trzysta.',
+  zwez_100: 'Sto metrów i wąsko! Przesuwaj się, teraz!',
+  zwezenie_dobrze: 'Dobrze, dobrze. Jesteś z przodu. Teraz tylko trzymaj koło.',
+  zwezenie_zle: 'Za daleko, Kuba, za daleko. Tam się zaraz będzie rwało, pilnuj koła.',
+  pyt_zwezenie: 'Zaraz wąsko. Idziesz teraz do przodu czy oszczędzasz? Jak nogi?',
+  pyt_ucieczka: 'Poszła ucieczka, Marsac i Corrigan też. Idziesz z nimi czy zostajesz?',
+  pyt_atak_salcedo: 'Salcedo rusza! Za nim czy swoim tempem?',
+  pyt_atak_ocampo: 'Ocampo poszedł! Za nim czy swoje?',
+  pyt_atak: 'Atak, jest atak! Idziesz za nim czy swoim tempem?',
+  pyt_kontra: 'Patrzą na siebie, nikt nie jedzie. Próbujesz teraz czy siedzisz?',
+  pyt_sartori: 'Kuba, Sartori pyta, czy ma pracować. Teraz czy dopiero na Stelvio?',
+  dec_a: 'Dobra, idź. Idź, Kuba!',
+  dec_b: 'Dobrze, spokojnie. Swoim tempem.',
+  dec_ucieczka_a: 'Dobra, jedź. Dojedź do nich i od razu na koło.',
+  dec_ucieczka_b: 'Dobra, zostajemy. Niech sobie jadą.',
+  puscil: 'Puścił, ten przed Tobą puścił! Omijaj go!',
+  'puscil#2': 'Dziura, Kuba, dziura! Obejdź go i dojeżdżaj.',
+  dziura: 'Urwało się przed Tobą. Dojeżdżaj równo, nie skokiem.',
+  dziura_duza: 'Kilkanaście metrów masz do nich. Zamknij to teraz, Kuba, teraz.',
+  spaw: 'Masz ich, masz. Schowaj się i oddychaj.',
+  za_tylem: 'Kuba, za daleko jedziesz. Po kilka miejsc do przodu, spokojnie.',
+  rampa_16: 'Zaraz szesnaście procent. Zrzuć wcześniej, zrzuć.',
+  rampa_18: 'Osiemnaście procent, Kuba, osiemnaście. Miękko i równo.',
+  uciek_2: 'Do ucieczki dwie minuty, dwie. Na razie jest dobrze.',
+  ekipa1_idzie: 'Zorman idzie, siadaj mu na koło, na koło!',
+  ekipa2_idzie: 'Masz Galvaniego przed sobą. Siedź za nim.',
+  zostalo_15: 'Zostało Was piętnastu, Kuba, piętnastu. Siedź tam.',
+  zostalo_8: 'Ośmiu! Ośmiu Was zostało! Dobrze, Kuba, dobrze!',
+  grupa_tyl: 'Kuba, za Tobą jedzie grupa. Nie szarp się, siądź z nimi, razem dojedziecie.',
+  w_ucieczce: 'Dobra, jesteś w ucieczce. Krótkie zmiany, Kuba, i nie za mocno.',
+  gavia_koniec: 'Dobra, najgorsze pchanie za Tobą. Teraz równo do szczytu, jedz i pij.',
+  mortirolo_koniec: 'Najgorsze za Tobą, Kuba, najgorsze. Na dole jemy i jedziemy na Stelvio.',
+};
+// to samo nagranie pod drugim kluczem: krótkie potwierdzenie decyzji pasuje do kilku pytań
+export const TAK_SAMO2 = { dec_zwezenie_a: 'dec_a', dec_zwezenie_b: 'dec_b', dec_atak_a: 'dec_a', dec_atak_b: 'dec_b', dec_kontra_a: 'dec_a', dec_kontra_b: 'dec_b', dec_sartori_b: 'dec_b' };
+for (const k in TAK_SAMO2) KOMUNIKATY2[k] = KOMUNIKATY2[TAK_SAMO2[k]];

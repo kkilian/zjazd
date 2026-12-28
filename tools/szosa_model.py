@@ -65,7 +65,7 @@ for k in KOSCI:
 ROW = ['rama', 'kier', 'przod', 'tyl', 'korba', 'pedalL', 'pedalP', 'klamkaL', 'klamkaP', 'kaseta', 'lanP', 'lanT', 'wozek']; NR = {k: i for i, k in enumerate(KOSCI + ROW)}
 # --- wykrój: kawałki stroju w centymetrach, każdy w swoim prostokącie obrazu ---
 SZER, WYS = 136., 183.; KART = {'przod': (0, 0, 52, 77), 'tyl': (52, 0, 52, 77), 'rekaP': (104, 0, 32, 64), 'rekaL': (104, 64, 32, 64), 'nogaP': (0, 77, 44, 92), 'nogaL': (44, 77, 44, 92), 'kaskP': (88, 128, 32, 14), 'kaskL': (88, 142, 32, 14), 'owijka': (88, 77, 11, 51), 'ramaP': (0, 169, 52, 7), 'ramaL': (52, 169, 52, 7), 'glowa': (88, 156, 48, 13), 'lancuch': (104, 169.5, 32, 6)}
-PAL = ['bialy', 'lakier', 'akcent', 'karbon', 'guma', 'owijka', 'metal', 'ciemny', 'srebro', 'skora', 'rekawiczka', 'but', 'podeszwa', 'szklo', 'wlosy', 'bidon', 'nakretka', 'pasek', 'usta', 'obrecz', 'piankakasku', 'skarpeta', 'palec', 'szprycha', 'blok', 'sciegno', 'kaseta', 'kaseta2']; pal = lambda n: np.array([(PAL.index(n) * 4 + 2) , 179.5])
+PAL = ['bialy', 'lakier', 'akcent', 'karbon', 'guma', 'owijka', 'metal', 'ciemny', 'srebro', 'skora', 'rekawiczka', 'but', 'podeszwa', 'szklo', 'wlosy', 'bidon', 'nakretka', 'pasek', 'usta', 'obrecz', 'piankakasku', 'skarpeta', 'palec', 'szprycha', 'blok', 'sciegno', 'kaseta', 'kaseta2', 'bokopony', 'pasobr']; pal = lambda n: np.array([(PAL.index(n) * 4 + 2) , 179.5])
 BARK, LOK, NAD = a['upperarm01.R'], a['lowerarm01.R'], a['wrist.R']; BIO, KOL, KOS = a['upperleg01.R'], a['lowerleg01.R'], a['foot.R']
 def lamana(p, A, B_, C_):  # odległość wzdłuż łamanej i wektor od osi
     l1, l2 = np.linalg.norm(B_ - A), np.linalg.norm(C_ - B_); u1, u2 = (B_ - A) / l1, (C_ - B_) / l2; t1 = (p - A) @ u1; t2 = (p - B_) @ u2; dw = jd(u1 + u2); s = glad((p - B_) @ dw, -.05, .05); t = np.where((p - B_) @ dw < 0, np.minimum(t1, l1 + .03), l1 + t2); os_ = np.where(((p - B_) @ dw)[:, None] < 0, A + t1[:, None] * u1, B_ + t2[:, None] * u2); return t, p - os_, u1 + (u2 - u1) * s[:, None]
@@ -176,7 +176,7 @@ def zagesc(X, Tt, prog):  # długie krawędzie kończyn, barków i karku dostaj�
             W_ += [[v[0], m[0], v[2]], [m[0], v[1], v[2]]] if n == 1 else [[m[0], v[1], m[1]], [v[0], m[0], m[1]], [v[0], m[1], v[2]]]
     C = [np.array(q) for q in C]; C[2] /= np.linalg.norm(C[2], axis=1)[:, None]; return np.array(X), np.array(W_), C  # cechy środka to średnia z końców: szukanie najbliższego miejsca trafiało w fałdach na drugą stronę
 dec = {k: dec[k] for k in (dec.files if hasattr(dec, 'files') else dec)}; dec['P0'], dec['F0'], GESTE = zagesc(dec['P0'], dec['F0'], .0155); print('zagęszczone', len(dec['F0']))
-KOL_ROW = {tuple(np.round(getattr(RO, n), 4)): m for n, m in dict(GRANAT='lakier', CARBON='karbon', GUMA='guma', OWIJKA='owijka', BIALY='bidon', ROZ='nakretka', METAL='metal', CIEMNY='ciemny', SREBRO='srebro').items()} | {(.035, .035, .038): 'ciemny'}
+KOL_ROW = {tuple(np.round(getattr(RO, n), 4)): m for n, m in dict(GRANAT='lakier', CARBON='karbon', GUMA='guma', OWIJKA='owijka', BIALY='bidon', ROZ='nakretka', METAL='metal', CIEMNY='ciemny', SREBRO='srebro', BOK='bokopony', PAS='pasobr').items()} | {(.035, .035, .038): 'ciemny'}
 SZWY = []
 def szwy(Tt, u, k):  # miejsca, gdzie dwie karty obrazu spotykają się na ciele: tam mapa fałd musi wygasnąć, inaczej światło łamie się na krawędzi (cm w obrazie)
     w = {}; o = set()
@@ -202,9 +202,10 @@ def zloz(lod):
         else: I_, W_ = [d['kos'], 0, 0, 0], [1, 0, 0, 0]
         dod(Xq[Tt], N, uv, I_, W_, d['sz'], d['me'], 2 if d['kos'] == GL else 1)
     for d in RO.rower(lod):
-        Tt, N = rozetnij(d['P'], zwrot(d['P'], tr(d['F'])), d['kat'] if lod < 2 else 60); n = d['n']; X = d['P']; kol = 1.
+        Tt, N = rozetnij(d['P'], tr(d['F']) if d.get('w') else zwrot(d['P'], tr(d['F'])), d['kat'] if lod < 2 else 60); n = d['n']; X = d['P']; kol = 1.
         if n == 'dolna': o0, o1 = np.array([0, .287, -.052]), RO.GLO + RO.OSK * .125 + [0, 0, .012]; t_ = jd(o1 - o0); p_ = np.array([0, -t_[2], t_[1]]) * -1; p_ = p_ if p_[1] > 0 else -p_; e = np.stack([(X - o0) @ t_ * 100, (X - o0) @ p_ * 100], 1)[Tt]; pr = X[Tt][:, :, 0].mean(1) > 0; uv = np.where(pr[:, None, None], np.stack([np.clip(e[:, :, 0] + 1, .3, 51.7), 172.5 - e[:, :, 1]], 2), np.stack([52 + np.clip(51 - e[:, :, 0], .3, 51.7), 172.5 - e[:, :, 1]], 2))
         elif n == 'owijka': m_ = d['m']; c_ = X[:len(X) // m_ * m_].reshape(-1, m_, 3).mean(1); dl_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c_, axis=0), axis=1))] * 100; j_ = Tt % m_; i_ = np.minimum(Tt // m_, len(c_) - 1); j_ = np.where((j_.max(1) - j_.min(1) > m_ / 2)[:, None] & (j_ < m_ / 2), j_ + m_, j_); uv = np.stack([88.3 + j_ / m_ * 10.4, 77.3 + dl_[i_]], 2)
+        elif n == 'tabliczka': k_ = KART['tyl']; uv = np.array([[k_[0] + k_[2] / 2 + 7.2 + a_ * 5.1, 56.4 - b_ * 4.0] for a_, b_ in d['uv']])[Tt]
         elif n == 'lancuch': uv = np.stack([104.5 + d['s'] / 137. * 31, 172.5 + d['q'] * 2.4], 1)[Tt]
         elif n == 'widelec': f = np.clip((.60 - X[:, 1]) / .16, 0, 1); f = f * f * (3 - 2 * f); uv = np.stack([PAL.index('lakier') * 4 + 2 + 4 * f, np.full(len(f), 179.5)], 1)[Tt]
         else: kl = np.array([KOL_ROW.get(tuple(np.round(x, 4)), None) or ('kaseta2' if n == 'kaseta' and x[0] < .4 else 'kaseta' if n == 'kaseta' else 'obrecz' if n == 'obrecz' else 'szprycha' if n == 'szprychy' else 'metal' if d['me'] > .7 else 'ciemny') for x in d['kol']]); uv = np.array([pal(x) for x in kl])[Tt]; uv[:] = uv[:, :1]

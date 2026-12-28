@@ -44,7 +44,17 @@ export class Autopilot {
     this.t += dt; const dr = this.dr, s = bike.s, v = Math.max(bike.v, .5), pod = s < this.szczyt, p = dr.wez(s, this.p);
     we.skret = we.przod = we.tyl = we.pedal = 0; we.tuck = we.calosc = we.wstan = false; we.wprost = true; if (bike.upadek) return;
     if (!this.blad.bylo && s > this.blad.s) { this.blad.bylo = true; this.bT = this.t; wys?.zdarz?.('blad', this.blad.rodzaj, null, null, s); }
+    if (wys?.peletonowy) return this.wPeletonie(dt, bike, wys, we, p, v);
     this.linia(dt, bike, wys, pod, p); this.steruj(bike, v, p, we); if (pod) this.podjazd(dt, bike, wys, we, p); else this.zjazd(dt, bike, wys, we, v);
+  }
+  // Akty 1 i 2: w peletonie jedzie tak, jak pojechałby na jego miejscu każdy zawodowiec (podpowiada to sam model grupy), a na pytania odpowiada z ziarna.
+  wPeletonie(dt, bike, wys, we, p, v) {
+    wys.radz = true; const R = wys.podp, A = wys.A, J = wys.J, T = bike.typ, D = wys.decyzja; if (!R) { we.pedal = .5; return; }
+    if (D && D !== this.dec) { this.dec = D; this.wola = this.los() < ({ zwezenie: .6, ucieczka: .25, atak: .5, kontra: .35, sartori: .3 }[D.id] ?? .4) && bike.nogi > .3 ? 'a' : 'b'; this.decT = 0; } if (D && D.wybor === null && this.wola === 'a') { this.decT += dt; if (D.id === 'sartori' && this.decT > 2) wys.pomoc(); }
+    const rwie = this.wola === 'a' && this.dec && this.dec.wybor !== 'b' && this.dec.id !== 'sartori' && this.dec.id !== 'zwezenie' && this.dec.zostalo > 0 && this.decT > 1; A.rk[J] = this.dec?.id === 'zwezenie' && this.wola === 'a' ? 22 : wys.akt === 1 ? 38 : 9;
+    const i = Math.min(this.dr.n - 2, Math.floor(bike.s)), kr = p.hw - .5, cel = clamp(R.off, -kr, kr) - this.tor[i], a = clamp((cel - this.dev) * 3.2 - 3.4 * this.vd, -2.6, 2.6); this.vd = clamp(this.vd + a * dt, -1.1, 1.1); this.dev += this.vd * dt; this.steruj(bike, v, p, we);
+    let f = R.p / Math.max(1, T.tempo / T.waga); if (rwie) f = 1.3; if (bike.pusto) f = Math.min(f, .95); const ped = f <= 1 ? f * .5 : .5 + (f - 1) / T.mocniej * .5; this.ped += (clamp(ped, 0, 1) - this.ped) * Math.min(1, dt * 5); we.pedal = clamp(this.ped, 0, 1); if (v > R.vl + .25) this.hamuj(bike, (v - R.vl) * 1.6, we);
+    this.wstT -= dt; if (this.stoje > 0) { this.stoje -= dt; we.wstan = true; } else if (this.wstT <= 0 && p.spadek > .075) { this.stoje = this.ok(3.5, 6); this.wstT = this.stoje + this.ok(14, 24); }
   }
   // gdzie w poprzek: własna linia albo koło przed nosem; zmiany zawsze łagodne
   linia(dt, bike, wys, pod, p) {

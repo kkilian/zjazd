@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { wypiecz } from './swiat.js';
 import { losuj, maluj } from './pismo.js';
+import { planFarby, stromo } from './rozstaw-akt.js';
 const mapa = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }, plotno = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w); c.height = Math.round(h); return [c, c.getContext('2d')]; };
 
 const RYSUNKI = [['SALCEDO'], ['OCAMPO'], ['BRANDVOLD'], ['HOEKSTRA'], ['LINDNER'], ['SARTORI'], ['FORZA'], ['ALLEZ'], ['VENGA'], ['73'], ['SARTORI', 'SARTORI'], ['FORZA', '78']];
@@ -9,9 +10,9 @@ const [SA, OC, BR, HO, LI, SR, FO, AL, VE, N7, S2, F7] = RYSUNKI.keys();
 // [ile metrów do szczytu, rysunek, przesunięcie od osi, szerokość, długość]: nazwiska kolarzy, gospodarze najczęściej; im bliżej szczytu, tym gęściej
 const PLAN = [[930, SR, .5, 4.2, 3.4], [905, SA, -.6, 4.4, 3.2], [842, OC, .9, 3.8, 3.4], [774, FO, .2, 3.4, 3.8], [768, SR, .4, 4.4, 3.2], [700, BR, -.3, 5, 3.4], [652, VE, 1.1, 3.2, 3.6], [646, SA, .9, 4.2, 3], [588, HO, .2, 4.8, 3.2], [540, S2, -.4, 4.2, 5.2], [486, AL, 1, 3.2, 3.8], [480, OC, .8, 3.8, 3.2], [436, LI, -.7, 4.2, 3.2], [392, SA, .3, 4.6, 3.4], [352, F7, 1, 3, 5], [316, N7, -1.2, 2, 3.6], [288, BR, .5, 5, 3.4], [262, VE, -.6, 3.4, 3.8], [257, OC, -.2, 4, 3.2], [226, SR, .8, 4.4, 3.4], [200, HO, -.3, 4.8, 3.2], [178, FO, .9, 3.4, 3.6], [172, SR, .6, 4.4, 3.2], [146, AL, -.9, 3.2, 3.6], [128, SA, .4, 4.6, 3.4], [122, VE, .7, 3.4, 3.2], [104, LI, -.5, 4.2, 3.2], [88, S2, .5, 4.4, 5], [72, OC, -.6, 4, 3.2], [58, N7, 1.2, 1.9, 3.4], [50, BR, 0, 5, 3.2], [38, SR, -.3, 4.6, 3.4], [26, FO, .5, 3.6, 3.6], [14, SA, -.2, 4.6, 3.2]];
 
-function farba(T, scena, start, szczyt) {
+function farba(T, scena, start, szczyt, plan) {
   const N = 512, [c, x] = plotno(4 * N, 3 * N); RYSUNKI.forEach((r, i) => { const [k, y] = plotno(N, N); maluj(y, N, N, losuj(i * 7919 + 3), r); x.drawImage(k, i % 4 * N, Math.floor(i / 4) * N); });
-  const dr = T.droga, P = [], U = [], L = [], C = [], I = [], los = losuj(41); for (const [d, r, off0, sz, dl0] of PLAN) { const dl = dl0 * 1.35; // słowa wydłużone jak na znakach drogowych: z siodła widać je w skrócie
+  const dr = T.droga, P = [], U = [], L = [], C = [], I = [], los = losuj(41); for (const [d, r, off0, sz, dl0] of plan) { const dl = dl0 * 1.35; // słowa wydłużone jak na znakach drogowych: z siodła widać je w skrócie
     const s0 = szczyt - d; if (s0 < start + 14) continue; const hw = dr.wez(s0, {}).hw, sze = Math.min(sz, 2 * hw - .9), off = Math.min(hw - .3 - sze / 2, Math.max(-hw + .3 + sze / 2, off0)), kos = (los() - .5) * .16, b0 = P.length / 3, NX = 4, NS = Math.ceil(dl), u0 = r % 4 / 4, v0 = 1 - Math.floor(r / 4) / 3, wid = .82 + los() * .18;
     for (let i = 0; i <= NS; i++) for (let j = 0; j <= NX; j++) { const f = i / NS, g = j / NX, q = dr.punkt(s0 + (f - .5) * dl + (g - .5) * sze * kos * 1.4, off + (g - .5) * sze + (f - .5) * dl * kos * .5, {}), l = T.swiatlo(q.px, q.pz); P.push(q.px, q.py + .03, q.pz); U.push(u0 + (.004 + g * .992) / 4, v0 - (.004 + (1 - f) * .992) / 3); L.push(l[0], Math.max(l[1], 120)); C.push(wid, wid, wid); }
     for (let i = 0; i < NS; i++) for (let j = 0; j < NX; j++) { const a = b0 + i * (NX + 1) + j; I.push(a, a + 1, a + NX + 1, a + 1, a + NX + 2, a + NX + 1); }
@@ -41,12 +42,22 @@ function finisz(T, scena, meta, { w, deska, cien, mg }) {
   for (const d of [300, 200, 100]) { const s = meta - d, q = dr.wez(s, {}), st = [1, -1].map(st => { const p = dr.punkt(s, st * (q.hw + 1.3), {}); return [st, Math.abs(T.wys(p.px, p.pz) - p.py)]; }).sort((a, b) => a[1] - b[1])[0][0], g = w(s, st * (q.hw + 1.25)), [k, y] = plotno(256, 200); y.fillStyle = '#e8436f'; y.fillRect(0, 0, 256, 200); y.fillStyle = '#fff'; y.textAlign = 'center'; y.textBaseline = 'middle'; y.font = `700 150px ${CZ}`; y.fillText(d, 128, 110); const b = deska(1.15, .9, mapa(k)); b.position.y = 2.9; g.add(b); const o = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, 3.2, 8), mg); o.position.set(0, 1.1, -.03); g.add(o); cien(g); }
 }
 
+// --- przełęcz, której szczyt jest za końcem granego kawałka: ile jeszcze i jak stromo ---
+function doSzczytu(T, { start, szczyt, dalej, w, deska, cien, mg }) {
+  const dr = T.droga, rampa = stromo(dr, start + 40, szczyt - 20, 60), wybrane = [start + 34, (start + szczyt) / 2, szczyt - 150]; const stan = (s, W, H, rys, y = 1.75) => { const q = dr.wez(s, {}), { st, dy } = [1, -1].map(st => { const p = dr.punkt(s, st * (q.hw + 1.05), {}); return { st, dy: T.wys(p.px, p.pz) - p.py }; }).sort((a, b) => Math.abs(a.dy) - Math.abs(b.dy))[0], g = w(s, st * (q.hw + 1.05 + W * .2)), y0 = clamp_(dy, -1.2, .6) + .1, [c, x] = plotno(W * 300, H * 300); x.textAlign = 'center'; x.textBaseline = 'middle'; rys(x, c.width, c.height); const b = deska(W, H, mapa(c)); b.position.y = Math.max(0, y0) + y; g.add(b); for (const e of [-W * .38, W * .38]) { const h = Math.max(0, y0) + y - y0 + .4, o = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, h, 8), mg); o.position.set(e, y0 + h / 2 - .4, -.05); g.add(o); } g.rotation.y += st * -.14; cien(g); };
+  for (const s of wybrane) { const km = (dalej + szczyt - s) / 1000, gr = (dr.wez(Math.min(dr.n - 4, s + 400), {}).y - dr.wez(s, {}).y) / Math.min(dr.n - 4 - s, 400) * 100; stan(s, 1.25, 1.05, (x, W, H) => { x.fillStyle = noc; x.fillRect(0, 0, W, H); x.fillStyle = krem; x.font = `600 ${H * .17}px ${CZ}`; x.fillText('do szczytu', W / 2, H * .17); x.fillStyle = roz; x.font = `700 ${H * .42}px ${CZ}`; x.fillText(km.toFixed(1).replace('.', ',') + ' km', W / 2, H * .48); x.fillStyle = krem; x.fillRect(W * .08, H * .72, W * .84, H * .012); x.font = `600 ${H * .16}px ${CZ}`; x.fillText('najbliższe 400 m: ' + gr.toFixed(0) + '%', W / 2, H * .85); }); }
+  // znak drogowy przed najstromszym miejscem
+  stan(Math.max(start + 60, rampa[0] - 22), .78, .78, (x, W, H) => { x.fillStyle = '#f4f2ea'; x.fillRect(0, 0, W, H); x.fillStyle = '#c4161c'; x.beginPath(); x.moveTo(W * .5, H * .04); x.lineTo(W * .97, H * .9); x.lineTo(W * .03, H * .9); x.fill(); x.fillStyle = '#f4f2ea'; x.beginPath(); x.moveTo(W * .5, H * .19); x.lineTo(W * .84, H * .82); x.lineTo(W * .16, H * .82); x.fill(); x.fillStyle = '#14161a'; x.beginPath(); x.moveTo(W * .30, H * .79); x.lineTo(W * .72, H * .79); x.lineTo(W * .72, H * .58); x.fill(); x.font = `700 ${H * .19}px ${CZ}`; x.fillText(Math.round(rampa[2]) + '%', W * .47, H * .55); }, 1.9);
+}
+const clamp_ = (v, a, b) => Math.min(b, Math.max(a, v));
+
 // --- brama i tablice ---
 const CZ = '"Barlow Condensed", sans-serif', roz = '#f7a8c4', noc = '#16233f', krem = '#f6f3ea';
 const mat = (o, r = .6) => new THREE.MeshStandardMaterial({ roughness: r, ...(o.isTexture ? { map: o } : { color: o }) });
-export function oprawa(T, scena, { start = 0, szczyt, meta, logo } = {}) {
-  if (!szczyt) return; const dr = T.droga; farba(T, scena, start, szczyt); if (meta - 1000 > szczyt) ostatniKilometr(T, scena, meta - 1000);
+export function oprawa(T, scena, { start = 0, szczyt, meta, logo, tr = {} } = {}) {
+  if (!szczyt) return; const dr = T.droga, akt = tr.akt, niżej = akt && tr.npm ? tr.npm - dr.wez(szczyt, {}).y / T.S : 0, dalej = akt ? T.j.doSzczytu ?? (niżej > 40 ? niżej / .079 : 0) : 0; /* bez liczby w danych: z wysokości i średniego nachylenia */ farba(T, scena, start, szczyt, akt ? planFarby(T, tr, start, szczyt, RYSUNKI.length).map(([s, ...r]) => [szczyt - s, ...r]) : PLAN); if (!akt && meta - 1000 > szczyt) ostatniKilometr(T, scena, meta - 1000);
   const w = (s, off) => { const p = dr.punkt(s, off, {}), g = new THREE.Group(); g.position.set(p.px, p.py - .1, p.pz); g.rotation.y = -p.th - Math.PI / 2; scena.add(g); return g; }, cien = g => g.traverse(o => { o.castShadow = true; }), ciemny = mat(0x16233f, .7), deska = (sz, wy, t, tyl = ciemny) => new THREE.Mesh(new THREE.BoxGeometry(sz, wy, .06), [tyl, tyl, tyl, tyl, mat(t), tyl]);
+  const mg0 = mat(0x8d9294, .5); if (dalej) return doSzczytu(T, { start, szczyt, dalej, w, deska, cien, mg: mg0 }); // szczyt przełęczy leży dalej: bez bramy
   // brama: jak START i META, ale słupy w grochy, bo to premia górska
   const hw = dr.wez(szczyt, {}).hw, sz = 2 * hw + 1.9, g = w(szczyt, 0), [k, x] = plotno(256, 1024); x.fillStyle = krem; x.fillRect(0, 0, 256, 1024); x.fillStyle = '#f28ab0'; for (let r = 0; r < 16; r++) for (let i = 0; i < 4; i++) { x.beginPath(); x.ellipse((i + (r % 2 ? .5 : 0)) * 64 + 16, r * 64 + 32, 15, 21, 0, 0, 7); x.fill(); } const groch = mapa(k); groch.wrapS = THREE.RepeatWrapping; const mg = mat(groch, .5);
   for (const st of [-1, 1]) { const o = new THREE.Mesh(new THREE.CylinderGeometry(.19, .19, 6.3, 18), mg); o.position.set(st * (hw + .8), 3.15, 0); g.add(o); }
@@ -56,7 +67,7 @@ export function oprawa(T, scena, { start = 0, szczyt, meta, logo } = {}) {
   // kilometr przed premią: brama stoi tam, gdzie wchodzi transmisja
   if (start && szczyt - start > 900) { const m = Math.max(start + 9, szczyt - 1000), hw = dr.wez(m, {}).hw, sz = 2 * hw + 1.9, g = w(m, 0); for (const st of [-1, 1]) { const o = new THREE.Mesh(new THREE.CylinderGeometry(.15, .15, 6, 16), mg); o.position.set(st * (hw + .8), 3, 0); g.add(o); }
     const [c, y] = plotno(sz * 150, 1.3 * 150), T1 = '1 KM', T2 = 'PREMIA GÓRSKA'; y.fillStyle = noc; y.fillRect(0, 0, c.width, c.height); y.textBaseline = 'middle'; y.font = `700 ${c.height * .98}px ${CZ}`; const a = y.measureText(T1).width; y.fillStyle = krem; y.fillRect(0, 0, a + 60, c.height); y.fillStyle = noc; y.fillText(T1, 30, c.height * .56); let f = c.height * .74; y.font = `700 ${f}px ${CZ}`; const l = y.measureText(T2).width, wol = c.width - a - 110; if (l > wol) { f *= wol / l; y.font = `700 ${f}px ${CZ}`; } y.fillStyle = roz; y.fillText(T2, a + 85, c.height * .55); const b = deska(sz, 1.3, mapa(c)); b.position.y = 5.2; g.add(b); cien(g); }
-  if (meta - 900 > szczyt) finisz(T, scena, meta, { w, deska, cien, mg });
+  if (!akt && meta - 900 > szczyt) finisz(T, scena, meta, { w, deska, cien, mg });
   // ile zostało do szczytu: tablica na tym poboczu, na którym jest gdzie stanąć
   for (const [d, t] of [[1000, '1 km'], [500, '500 m'], [200, '200 m']]) {
     const s = szczyt - d; if (s < start + 25) continue; const q = dr.wez(s, {}), miejsca = [1, -1].map(st => { const p = dr.punkt(s, st * (q.hw + 1.15), {}); return { st, dy: T.wys(p.px, p.pz) - p.py }; }).sort((a, b) => Math.abs(a.dy) - Math.abs(b.dy)), { st, dy } = miejsca[0], g = w(s, st * (q.hw + 1.15)), y0 = Math.min(.6, dy) + .1;

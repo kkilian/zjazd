@@ -446,6 +446,135 @@ export const WEJSCIA = {
   konec: ['M: Siedemnasty etap za nami, ale zostajemy z państwem, czekamy na kolejnych.\nA: No bo tam z tyłu jeszcze dużo ludzi jedzie.'],
 };
 export const KWESTIE = { ...ROZMOWY, ...WEJSCIA };
+// ================= AKTY 1 i 2 oraz przewijania (nagrania w d/komentarz-2.bin, spis w glosy2.js) =================
+// Zorman 29, Słoweniec, tempo pod górę; Galvani 24, najmłodszy w drużynie; Marsac 33, Francuz, trzeci raz w ucieczce; Havlik 27, Czech; Corrigan 25, Australijczyk, góral, daleko w generalce.
+// Numeru w grupie nie podają, gdy go nie widać na grafice. Początek klucza: g Gavia, m Mortirolo, d decyzja Zaręby, p przewijanie, s Stelvio po całym dniu.
+export const ROZMOWY2 = {
+  g_otw: [`
+M: Dzień dobry państwu, siedemnasty etap, królewski. Ponad dwieście kilometrów, Gavia, Mortirolo, Stelvio, i my jesteśmy już na Gavii.
+A: Bo oni prosto ze startu wjechali w podjazd, nawet się nie zdążyli rozgrzać. Cały peleton jeszcze razem.
+M: Jeszcze razem. / A zaraz droga się zwęża do jednego pasa--
+A: Do jednego, tak, i tam się wszyscy nie zmieszczą. No to teraz każdy, yy, każdy chce być z przodu.`, `
+M: Andrzej, trzy przełęcze dzisiaj.
+A: Trzy. Jak zobaczyłem ten profil, to się ucieszyłem, że już nie jeżdżę.
+M: [chuckles] Na razie Gavia, peleton w komplecie, i tempo jeszcze takie, no, ludzkie.
+A: Ludzkie, ale nerwowe. / Zaraz będzie wąsko i każda drużyna chce tam wprowadzić swojego z przodu.`],
+  g_poz: [`
+M: Wytłumacz, czemu oni się tak pchają.
+A: Bo jak jest miejsce na dwa rowery, a Ty jedziesz osiemdziesiąty, to któryś przed Tobą w końcu puści koło. I stoisz.
+M: Można go obejść.
+A: Nie ma którędy. A jak już obejdziesz, to masz dziurę i musisz ją sam zaspawać. Dwa razy coś takiego zrobisz i, yy, i masz po nogach.`],
+  g_droga: [`
+M: Passo Gavia, dwa tysiące sześćset dwadzieścia jeden metrów, od Ponte di Legno siedemnaście kilometrów pod górę.
+A: Średnio prawie osiem procent, tylko że kawałek puści i zaraz, yy, zaraz masz szesnaście.
+M: Pierwszy raz wielki wyścig wjechał tu w sześćdziesiątym roku.
+A: I to jeszcze po ziemi.`],
+  g_uc: [`
+M: To kogo my tam mamy z przodu. Marsac, Francuz, trzydzieści trzy lata...
+A: Trzeci raz w tym wyścigu. Ledwo wystartują, a jego już nie ma.
+M: Havlik, Czech, i Corrigan, Australijczyk.
+A: I Corrigana bym pilnował. W generalce jest daleko, to go puszczą, a pod górę, yy, pod górę on naprawdę umie.`],
+  m_otw: [`
+M: Jesteśmy z powrotem i to jest Mortirolo. Dwanaście kilometrów, średnio ponad dziesięć procent. / Popatrzmy, co zostało z peletonu--
+A: Niewiele. Z trzydziestu paru ludzi. Część została na Gavii, a część, yy, część już tutaj na dole.
+M: Ucieczka dalej z przodu.
+A: Z przodu, ale ja bym patrzył na tę grupę. Tu zaraz ktoś ruszy.`, `
+M: Las, wąska droga i ponad dziesięć procent, czyli, no, Mortirolo.
+A: Ja tu kiedyś szedłem. Nie żartuję. Zsiadłem i szedłem.
+M: Na wyścigu?
+A: Na treningu! [chuckles] I powiem Ci, że jak tu raz zsiądziesz, to już nie ruszysz, bo za stromo. / A oni tu jeszcze będą atakować.`],
+  m_droga: [`
+M: Mortirolo w wielkim wyścigu jest dopiero od dziewięćdziesiątego roku, Andrzej.
+A: Niby niedawno, a wszyscy się go od razu bali. I od Mazzo to jest ta gorsza strona, w środku masz parę kilometrów, gdzie w ogóle nie puszcza.
+M: A to nawet nie jest wysoko, tysiąc osiemset pięćdziesiąt dwa metry.`],
+  m_temp: [`
+A: Zwróć uwagę, że na kole się tu prawie nic nie zyskuje. Przy dwunastu na godzinę osłony nie ma.
+M: To po co siedzieć?
+A: Dla rytmu. Ktoś Ci trzyma tempo i jedziesz. A najgorsze są szarpnięcia, jeden skoczy, zwolni, skoczy drugi, i po trzech takich, yy, nie masz nóg.
+M: I ktoś to robi specjalnie.
+A: No pewnie.`],
+  s_otw: [`
+M: I jesteśmy na Stelvio. Kilometr do szczytu, za nimi Gavia, za nimi Mortirolo, dwieście kilometrów w nogach.
+A: I z całego peletonu, co rano stanął w Ponte di Legno, z przodu jedzie siedmiu.
+M: Siedmiu, / a w tej siódemce Zaręba.
+A: Jest, jest. A za nimi, jakieś czterdzieści parę sekund, grupa, która, no, która jeszcze niczego nie odpuściła.`],
+};
+export const WEJSCIA2 = {
+  // Gavia: zwężenie, pociągi, dziury
+  g_przed: ['M: Zaraz zwężenie i popatrz, jadą całą szerokością drogi.\nA: Łokciami się rozpychają, zobacz. Bo wiedzą, że zaraz się nie da.', 'M: To już zaraz, zaraz będzie wąsko.\nA: Popatrz, jak drużyny wychodzą. Jedna lewą stroną, druga prawą.'],
+  g_waz: ['M: [excited] I pierwsi są już na wąskim!\nA: No i masz lejek. Z przodu jadą, a z tyłu, popatrz, z tyłu prawie stoją.'],
+  g_w1: ['M: Zaręba wjeżdża z przodu, w pierwszej dwudziestce.\nA: O to chodziło. Trochę go to kosztowało, ale teraz ma przed sobą, no, ludzi, którzy nie puszczą.'],
+  g_w3: ['M: Zaręba z tyłu. Daleko z tyłu wjeżdża.\nA: Oj, niedobrze. Każda dziura, jaka się teraz zrobi, będzie przed nim.'],
+  g_ods: ['M: [excited] I ktoś próbuje! Kilku odjechało, popatrz!\nA: Wybrali sobie moment, wszyscy patrzyli na to zwężenie.', 'M: [excited] Jest odskok! Marsac, na pewno Marsac, i jeszcze paru.\nA: I peleton, yy, peleton na razie nie reaguje.'],
+  g_zlap: ['M: I po ucieczce, mają ich z powrotem.\nA: Komuś się ten skład nie spodobał.'],
+  poc_sierra: ['M: Sierra Nova na czele, a Salcedo schowany zaraz za nimi.\nA: Pierwszy ciągnie, ile może, zjeżdża, i następny.'],
+  poc_eisen: ['M: Eisenwerk wychodzi na przód, pracują na Lindnera.\nA: I od razu równo, popatrz. Oni wszyscy jadą z licznika.'],
+  poc_cafe: ['M: Prowadzi Cafetal, czyli to jest tempo dla Ocampo.\nA: Mocne. Może nawet za mocne jak na to miejsce.'],
+  poc_trag: ['M: A kto to prowadzi... Traguardo!\nA: No proszę. Mała drużyna i ciągną całą grupę.'],
+  poc_x: ['M: Nowa drużyna na czele i tempo od razu w górę.\nA: Widać, jak się z tyłu rozciągnęło.'],
+  zmiana: ['M: I zjeżdża na bok, swoje zrobił.\nA: Teraz musi się jeszcze sam doczłapać na górę.'],
+  puscil: ['M: Uwaga, ktoś przed Zarębą puścił koło.\nA: No i masz. Musi go obejść, i to już.', 'M: Robi się dziura przed Zarębą.\nA: To nie on puścił, to ten przed nim. Ale ucieka jemu.'],
+  odcieci: ['M: [excited] Pękło! Popatrz, grupa pękła!\nA: Na takiej drodze to się dzieje w sekundę. Jeden puści i za nim zostają wszyscy.', 'M: Urwało się, jest dziura.\nA: I ktoś to musi zaspawać, a każdy patrzy na sąsiada.'],
+  spaw: ['M: Dojechał! Zaręba to zaspawał, sam.\nA: Sam, tak. Dobrze, tylko to było, yy, to było dużo watów.'],
+  za_dz: ['M: Zaręba cały czas za tą dziurą.\nA: Im dłużej czeka, tym mu dalej uciekną. Teraz musi.'],
+  rampa_16: ['M: Szesnaście procent, proszę państwa, szesnaście.\nA: Tu już każdy jedzie sam. Koło nic nie daje, a tylne lubi zabuksować.'],
+  rampa_18: ['M: I to jest to najgorsze miejsce, osiemnaście procent.\nA: Osiemnaście. Tu się nawet iść nie chce.'],
+  poz_3: ['M: Zaręba na samym końcu tej grupy.\nA: Nie podoba mi się to. Tam się każde szarpnięcie czuje najmocniej.'],
+  przes: ['M: O, Zaręba się przesuwa. Bokiem, bokiem idzie do przodu.\nA: Znalazł lukę i idzie. Ładnie.'],
+  // różnice do ucieczki
+  uc_60: ['M: Minuta, ucieczka ma już minutę.\nA: I nikt się do gonienia nie wyrywa.'],
+  uc_120: ['M: Dwie minuty, tyle jeszcze ma ucieczka.\nA: Na Mortirolo to jest mało. Tu się minutę traci na jednym kilometrze.'],
+  uc_180: ['M: Ucieczka trzy minuty przed nimi.\nA: Trochę się tego zrobiło. Zobaczymy, ile zostanie na szczycie.'],
+  // Mortirolo: selekcja i ataki
+  m_12: ['M: Kilkunastu, już nie więcej.\nA: To samo tempo ich tak odsiało, popatrz.'],
+  m_8: ['M: Ośmiu. Z całego peletonu ośmiu.\nA: I ktoś z tej ósemki to dzisiaj wygra, tak mi się wydaje.'],
+  m_8z: ['M: Zostało ośmiu i jest tam Zaręba! Jest Zaręba!\nA: Jest. Świeżo nie wygląda, ale, no, tam nikt świeżo nie wygląda.'],
+  ma_salcedo: ['M: [excited] Salcedo! Salcedo ruszył!\nA: Rozglądał się, rozglądał, i pojechał. Na najbardziej stromym, oczywiście.'],
+  ma_ocampo: ['M: [excited] Ocampo pojechał!\nA: Popatrz na różnicę prędkości. Tamci jakby stanęli.'],
+  ma_lindner: ['M: [excited] Lindner odjeżdża! Lindner!\nA: Nie skoczył, wiesz? Po prostu, yy, po prostu pojechał mocniej i reszta została.'],
+  ma_x: ['M: [excited] I jest atak! Jest atak na Mortirolo!\nA: No, w końcu.'],
+  ma_ty: ['M: [excited] Zaręba! Zaręba atakuje na Mortirolo!\nA: Patrzyli na Salcedo, a poszedł on. No proszę!'],
+  kontra: ['M: [excited] Złapali go, i od razu idzie następny!\nA: Kontra. Wszyscy chcieli przez chwilę odetchnąć, no i nie odetchną.'],
+  patrza: ['M: I co, i nikt? Nikt nie jedzie?\nA: Patrzą na siebie. Każdy czeka, aż się drugi weźmie do roboty.', 'M: Zwolnili. Popatrz, praktycznie stanęli.\nA: No i teraz by trzeba pojechać. Tylko trzeba mieć czym.'],
+  ods_hoekstra: ['M: Hoekstra puścił.\nA: I tak długo wytrzymał, jak na osiemdziesiąt cztery kilo.'],
+  ods_brandvold: ['M: Brandvold odpada z grupy.\nA: On się tym nie przejmie. Pojedzie swoje i będzie gonił w dół.'],
+  ods_salcedo: ['M: Salcedo zostaje! No, tego się nie spodziewałem.\nA: Ja też nie. Może po prostu gorszy dzień.'],
+  ods_ocampo: ['M: Ocampo odpada.\nA: Pierwszy raz jedzie coś takiego. Trzeci tydzień, trzy przełęcze.'],
+  ods_lindner: ['M: Lindner stracił koło.\nA: Nie szarpał się z nimi i tyle. On jeszcze może wrócić.'],
+  ods_ty: ['M: Niestety, Zaręba. Parę metrów, kilkanaście... zostaje.\nA: Ech. Byle się teraz nie zagotował. Swoje, niech jedzie swoje.', 'M: Zaręba traci koło, popatrz.\nA: Już po ramionach widać. No nic, za nim ktoś jedzie, może się z kimś zabierze.'],
+  wraca: ['M: Zaręba wraca! Doszedł ich!\nA: I to spokojnie, bez skoku. Metr po metrze.'],
+  // decyzje: co wybrał Zaręba
+  d_zw_a: ['M: Zaręba idzie do przodu, mocno idzie.\nA: Wydaje na to sporo siły. Ale chce wjechać z przodu.'],
+  d_zw_b: ['M: Zaręba się nie pcha, jedzie swoje.\nA: Oszczędza nogi. Ryzykuje trochę, bo z tyłu się zaraz będzie rwało.'],
+  d_uc_a: ['M: [excited] A kto tam do nich dojeżdża... Zaręba! Zaręba idzie z ucieczką!\nA: O, odważnie. Drużyna nie musi gonić, ale, yy, trzy przełęcze z przodu, to trzeba mieć nogi.'],
+  d_uc_b: ['M: Zaręba nie idzie za nimi, zostaje.\nA: I ja to rozumiem. Faworyci są tutaj, nie tam.'],
+  d_at_a: ['M: [excited] Zaręba od razu za nim! Od razu!\nA: Ani chwili się nie zastanawiał. No to teraz musi to wytrzymać.'],
+  d_at_b: ['M: Zaręba nie odpowiada, nie idzie za tym.\nA: Jedzie swoim tempem. Wygląda to, jakby słabł, ale on chyba, no, on chyba wie, co robi.'],
+  d_ko_b: ['M: Zaręba siedzi na kole i czeka.\nA: Niech czeka. Nikt mu nie każe prowadzić.'],
+  d_sa_a: ['M: Sartori wychodzi na przód, już teraz!\nA: Na Mortirolo? To na Stelvio może go już nie być.'],
+  d_sa_b: ['M: Sartori się nie rusza, cały czas za Zarębą.\nA: Trzymają go na Stelvio. Rozsądnie, o ile on tam dojedzie.'],
+  // co z tej decyzji wyszło, od razu albo godziny później
+  k_zw_a: ['M: Urwało się za Zarębą, on się zmieścił!\nA: I po to się tak pchał przed zwężeniem.'],
+  k_zw_b: ['M: No i Zaręba został za dziurą.\nA: Zaoszczędził przed zwężeniem, a teraz, yy, teraz musi to oddać.'],
+  k_at_a: ['A: To jest cena za tamtą odpowiedź. Skoczył od razu i teraz nie ma z czego jechać.\nM: Mógł poczekać.\nA: Mógł. Łatwo nam mówić.'],
+  k_at_b: ['M: Pamiętasz, jak on przed chwilą nie pojechał za atakiem? A teraz jest z nimi.\nA: No widzisz. Dojechał swoim i jest.'],
+  s_gavia: ['A: Pamiętasz, ile on zostawił na Gavii? Ja mam wrażenie, że on to teraz czuje.\nM: To było z pięć godzin temu.\nA: No to co. To w nogach siedzi cały dzień.'],
+  s_at_a: ['M: Na Mortirolo Zaręba od razu odpowiedział na ten atak.\nA: I ja się właśnie zastanawiam, ile mu po tym zostało.'],
+  s_at_b: ['M: Zaręba na Mortirolo odpuścił tamten atak, pamiętasz.\nA: Pamiętam. Myśleliśmy, że słabnie, a on po prostu oszczędzał.'],
+  s_sa_b: ['A: I teraz widać, po co na Mortirolo trzymali Sartoriego.\nM: Bo mają go tutaj.\nA: Bo mają go tutaj.'],
+  metag: ['A: Jak tak o tym myślę, to on tego nie przegrał tutaj, on to zostawił na Gavii. Za dużo tam wydał.\nM: I na końcu tego zabrakło.'],
+  // przewijania: co było między przełęczami
+  p1_f: ['M: Szczyt Gavii, zjazd do Bormio, i dalej doliną, do Mazzo.\nA: W dolinie spokojnie, jedli, pili. Każdy wie, co jest za Mazzo.\nM: Mortirolo.'],
+  p1_u: ['M: Gavia za nimi, a Zaręba dalej w ucieczce.\nA: W dolinie im odpuścili, i przewaga urosła. Ale na Mortirolo to może, yy, to może stopnieć bardzo szybko.'],
+  p1_t: ['M: Na szczycie Gavii Zaręba był w drugiej grupie.\nA: I gonił potem całą dolinę.'],
+  pw_ciagna: ['A: Zorman mu ciągnął, Galvani mu ciągnął, i to, no, to potem wyjdzie.'],
+  p2_f: ['M: Mortirolo za nimi, potem Aprica, Tirano i z powrotem do Bormio, prawie sto kilometrów.\nA: I przez te sto kilometrów nikt nie chciał pracować. Teraz Stelvio, i już nie ma na co czekać.'],
+  p2_t: ['M: Zaręba na Mortirolo stracił, ale w dolinie te grupki zaczęły się zjeżdżać.\nA: Bo z przodu nikt nie chciał ciągnąć. No i dostał drugą szansę.'],
+  pw_jedz: ['M: Zaręba się cofnął, bierze bidony.\nA: Je i pije. Ma rację, to jest ostatni moment.'],
+  pw_zjazd: ['M: Na zjeździe Zaręba pojechał na całość.\nA: Zaryzykował. Parę sekund z tego jest, ale ja wolałem nie patrzeć.'],
+  pw_przod: ['M: Traguardo ustawia Zarębę z przodu, zanim się zacznie podjazd.\nA: Cała drużyna na to poszła, no ale będzie tam, gdzie trzeba.'],
+};
+export const KWESTIE2 = { ...ROZMOWY2, ...WEJSCIA2 };
 // wiersze wariantu bez znaczników: kto i co mówi, gdzie wolno przerwać
 export const tury = t => t.trim().split('\n').map(w => ({ kto: w[0], t: w.slice(2).trim() }));
 export const czysto = t => t.replace(/\[[^\]]*\]\s*/g, '').replace(/ ?\/ ?/g, ' ').replace(/--(?=\s|$)/g, '...').trim();

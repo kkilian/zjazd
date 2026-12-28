@@ -1,30 +1,27 @@
 import * as THREE from 'three';
 import { Post } from './post.js';
-import { Teren, budujSwiat, wczytajTekstury } from './swiat.js';
 import { Rower, vBezp, G } from './fizyka.js';
 import { budujRower } from './widok.js';
 import { Dzwiek } from './dzwiek.js';
-import { Wyscig, KOLARZE, RYWALE, POMOCNIK } from './wyscig.js';
+import { KOLARZE } from './wyscig.js';
+import { Akt, naZapas } from './akt.js';
+import { nowyEtap, poAkcie, miedzy, wybory, stanDla } from './etap.js';
+import { Przewijanie } from './przewijanie.js';
 import { EkranWyscigu, wybor } from './ekran.js';
-import { oprawa } from './oprawa.js';
-import { PelotonWidok } from './peloton.js';
-import { Kibice, wczytajKibicow, TUNEL } from './kibice.js';
+import { wczytajKibicow } from './kibice.js';
 import { Tv, ziarnoDnia } from './tv.js';
 import { Skupienie } from './skupienie.js';
 import { Zapis, Powtorka } from './powtorka.js';
-import { Strzalki } from './strzalki.js';
 import { wczytajKolarza, zrobKolarza } from './kolarz.js';
-import { TRASY } from './trasy.js';
+import { TRASY, KOLEJ, ZASTEPCZY } from './trasy.js';
 import { Pamiec } from './pamiec.js';
-import { bramki, Slad } from './punkty.js';
-import { Las, domy } from './las.js';
-import { Przeszkody, wczytajModele } from './przeszkody.js';
+import { wczytajModele } from './przeszkody.js';
 const $ = q => document.querySelector(q), par = new URLSearchParams(location.search), telefon = matchMedia('(pointer: coarse)').matches || par.has('dotyk'), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const tr = TRASY.ucieczka; document.title = 'Etap';
+document.title = 'Etap'; let nr = clamp((+par.get('akt') || (par.get('trasa') === 'ucieczka' ? 3 : 1)) - 1, 0, 2), tr = TRASY[KOLEJ[nr]]; // akt: 0 Gavia, 1 Mortirolo, 2 Stelvio
 if (telefon) document.body.classList.add('dotyk'); if (tr.wyscig) document.body.classList.add('wyscig');
 const plotno = $('canvas#gra'), R = new THREE.WebGLRenderer({ canvas: plotno, antialias: true, powerPreference: 'high-performance' });
 R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .92; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
-const scena = new THREE.Scene(), kam = new THREE.PerspectiveCamera(66, 1, .06, 42000); kam.rotation.order = 'YXZ';
+let scena = new THREE.Scene(); const kam = new THREE.PerspectiveCamera(66, 1, .06, 42000); kam.rotation.order = 'YXZ';
 const post = telefon || par.has('bezpost') ? null : new Post();
 let dpr = Math.min(devicePixelRatio || 1, telefon ? 1.5 : 1.35); const dprMin = telefon ? .8 : .75;
 function rozmiar() { R.setPixelRatio(dpr); R.setSize(innerWidth, innerHeight, false); post?.rozmiar(R); kam.aspect = innerWidth / innerHeight; kam.updateProjectionMatrix(); } addEventListener('resize', rozmiar); rozmiar();
@@ -43,12 +40,13 @@ for (const n of ['pointerup', 'pointercancel']) strefa.addEventListener(n, e => 
 for (const b of document.querySelectorAll('[data-k]')) { const k = b.dataset.k; b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); if (k === 'pomoc') { if (stan === 'jazda') wys?.pomoc?.(); } else kl.add(k); if (k === 'pedal') nacisk(); b.classList.add('on'); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { kl.delete(k); b.classList.remove('on'); }); }
 document.addEventListener('contextmenu', e => e.preventDefault());
 
-let stan = 'laduje', cicho = false, T, dr, swiat, bike, rw, prz, kolarz, wys, ekr, pel, strz, las, kamery = [], czas = 0, upadki = 0, hist = 0, gl = { yaw: 0, pitch: 0, roll: 0, y: 1.42, tr: 0 }, start0 = +(par.get('s') || 4), pam, slad, tv = null, zap = null, pow = null, skup = null, fovS = 66; let punkty = Array.isArray(tr.punkty) ? tr.punkty : [];
+let stan = 'laduje', cicho = false, T, dr, swiat, bike, rw, prz, kolarz, wys, ekr, pel, strz, las, kamery = [], czas = 0, upadki = 0, hist = 0, gl = { yaw: 0, pitch: 0, roll: 0, y: 1.42, tr: 0 }, start0 = 4, pam, slad, tv = null, zap = null, pow = null, skup = null, fovS = 66; const punkty = [];
+let A = null, et = null, etWej = null, buduje = false, wsp = null, prze = null; // przełęcz, stan etapu teraz i na wejściu w akt
 let zal = 0; const CEL = tr.modele.length + 17, postep = () => { zal++; $('#pasek i').style.width = Math.min(100, zal / CEL * 100) + '%'; };
 const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`;
 const pokaz = (co, tak) => $(co).classList.toggle('jest', tak), MET = '#wmeta';
 let typ = KOLARZE[par.get('kolarz')] || KOLARZE[localStorage.getItem('zjazd.kolarz')] || KOLARZE.wszechstronny; // kolarz wybrany do ucieczki
-function naStart(s = start0, ziarno) { bike.reset(s); if (wys) { bike.typ = wys.typ = typ; wys.nowy(s, bike, ziarno, stan === 'tv'); zap?.nowy(); podjazd(); } }
+function naStart(s = start0, ziarno) { bike.reset(s); if (wys) { bike.typ = wys.typ = typ; wys.stan = et = structuredClone(etWej); wys.nowy(s, bike, ziarno, stan === 'tv'); zap?.nowy(); podjazd(); } }
 const podGore = () => !!wys && bike.s < T.j.szczyt, podjazd = () => document.body.classList.toggle('podjazd', podGore());
 
 // Transmisja: `wlacz` ogląda, `wejdz` nurkuje w siodło, `oddaj` wraca przed telewizor. Zanim ktoś kliknie, wyścig leci już w tle bez dźwięku.
@@ -97,7 +95,7 @@ function kamera(dt) {
     k1.set(b.x + Math.cos(a) * R, 0, b.z + Math.sin(a) * R); k1.y = Math.max(b.y + (meta_ ? 2.6 : 2.3) + Math.sin(zegar * .17) * .3, T.wys(k1.x, k1.z) + .9); const pr = meta_ ? 0 : 4.5, bok = meta_ || pion || telefon ? 0 : 3.2; k2.set(b.x + fw.x * pr + sx * bok, b.y + (pion ? -1.1 : .7), b.z + fw.z * pr + sz * bok); km.lookAt(k1, k2, os); kq.setFromRotationMatrix(km); kam.position.lerp(k1, e); kam.quaternion.slerp(kq, e); } }
   if (kam.near !== .06) { kam.near = .06; kam.updateProjectionMatrix(); } /* realizator przysuwa bliską płaszczyznę do długiego obiektywu */
   const pion = kam.aspect < 1, fov = Math.max((pion ? 82 : 63) + clamp(b.v - 6, 0, 21) * (pion ? .9 : 1.25), podGore() ? (pion ? 88 : 78) : 0); fovS += (fov - fovS) * a; if (Math.abs(fovS - kam.fov) > .05) { kam.fov = fovS; kam.updateProjectionMatrix(); }
-  if (tv && (stan === 'tv' || stan === 'jazda')) tv.klatka(dt, stan === 'tv' ? tv.tryb : 'jazda', { p: siodlo.p.copy(kam.position), q: siodlo.q.copy(kam.quaternion), fov: fovS });
+  if (tv && stan === 'przejscie') tv.pozegnanie(dt); else if (tv && (stan === 'tv' || stan === 'jazda')) tv.klatka(dt, stan === 'tv' ? tv.tryb : 'jazda', { p: siodlo.p.copy(kam.position), q: siodlo.q.copy(kam.quaternion), fov: fovS });
   if (skup) skup.kamera({ p: siodlo.p.copy(kam.position), q: siodlo.q.copy(kam.quaternion), fov: kam.fov });
   kolarz.widok(kam, kSi, qSi, b.upadek);
 }
@@ -133,27 +131,54 @@ const pom = { n: 0, t: 0, fps: 0 }; let ost = performance.now(), akum = 0, zegar
 // finisz na styk: ostatnie metry płyną wolniej (zegar wyścigu też, więc nikt na tym nie traci)
 function tempo() { if (tv?.nurkuje) return .7; if (skup?.m > 0) return skup.tempo; if (!wys || stan !== 'jazda' || spokojnie || bike.upadek) return 1; const d = dr.meta - bike.s; if (d > 16 || d < 0) return 1; return wys.jada.some(r => !r.gracz && !r.pomocnik && r.t === null && Math.abs(r.s - bike.s) < 7) ? .42 : 1; }
 function klatka(now) {
-  requestAnimationFrame(klatka); const surowe = (now - ost) / 1000; if (skup && stan !== 'pauza') skup.licz(Math.min(.05, surowe), stan === 'jazda' && !tv.nurkuje && !bike.upadek); if (skup) { dz.skupienie?.(skup.e); tv.skup = skup.e; } const dt = Math.min(.05, surowe) * tempo(); ost = now; zegar += dt; if (!bike) return;
+  requestAnimationFrame(klatka); const surowe = (now - ost) / 1000; if (skup && stan !== 'pauza') skup.licz(Math.min(.05, surowe), stan === 'jazda' && !tv.nurkuje && !bike.upadek); if (skup) { dz.skupienie?.(skup.e); tv.skup = skup.e; } const dt = Math.min(.05, surowe) * tempo(); ost = now; zegar += dt; if (!bike || buduje) return;
+  if (stan === 'przejscie') { akum = Math.min(.12, akum + dt); while (akum >= 1 / 120 && bike.s < dr.n - 60) { wys.tyk(bike, we, tv.pilot); akum -= 1 / 120; } }
   if (zywo()) {
     if (bike.upadek && stan === 'jazda' && !tv?.nurkuje) { bike.upadek.t += dt; czas += dt; if (wys) { akum += dt; while (akum >= 1 / 120) { wys.tyk(bike, we); akum -= 1 / 120; } czas = wys.czas; } if (bike.upadek.t > 1.5) { const s = Math.max(4, bike.s); if (wys) wys.wstan(bike); else { bike.reset(s, .8); bike.v = Math.max(5, Math.min(11, vBezp(dr, s) * .7)); } tyl.a = null; tyl.m = 0; bike.duch = 2; prz.wznow(s); gl.roll = 0; gl.yaw = 0; pokaz('#gleba', false); } }
     else { const au = automat(); tv?.licz(dt, !au); if (!au) par.has('bot') ? bot() : czytaj(dt); akum += dt; while (akum >= 1 / 120) { if (wys) wys.tyk(bike, we, au ? tv.pilot : null); else bike.krok(1 / 120, we); akum -= 1 / 120; } czas = wys ? wys.czas : czas + dt; pam.probka(bike.s, czas, bike.off, bike.przod + bike.tyl > .15, bike.v);
-      if (bike.s >= dr.meta) { stan = 'meta'; poMecie = 0; meta(); } }
+      if (bike.s >= dr.meta) { if (nr < 2) { if (tv.tryb === 'zapowiedz') zapowiedz(); else dalej(); } else { stan = 'meta'; poMecie = 0; meta(); } } else if (nr < 2 && !telefon && bike.s > dr.meta - 350 && tv.tryb !== 'zapowiedz') naZapas(trasa(nr + 1), wsp.wer).catch(() => {}); }
     if (stan === 'jazda') hud(zegar); else if (tv?.tryb === 'zapowiedz' && (bike.s > start0 + 330 || bike.upadek)) zapowiedz(); /* w tle leci w kółko początek */
   } else if (stan === 'start') { bike.v = 0; } else if (stan === 'meta' && wys) { zaMeta(dt); if ((poMecie += dt) > (tv?.kom ? 1 : 6) && !tv?.kom?.zajety) wys.radio(); /* dyrektor odzywa się, gdy komentator skończy */ tv?.poMecie(dt); }
   if (stan === 'powtorka') { pow.scena(dt, { wys, rw, kolarz, kib, pel, kam }); if (pow.koniec) poSkrocie(); else tv.studio.chwila?.(pow.chwila); if (kib) dz.tlum(kib.halasL || 0, kib.halasP || 0); } else {
-  kamera(stan === 'pauza' ? 0 : dt); rw.dlonie.zegnij(bike.przod, bike.tyl); prz.klatka(stan === 'pauza' ? 0 : dt, bike, kam, fw, stan === 'jazda'); if (wys) { const d = stan === 'pauza' ? 0 : dt; wys.klatka(d, bike, czas, zywo() || stan === 'meta'); pel.klatka(d, wys.peloton.s, wys.peloton.v || 0, kam); kib?.klatka(d, bike, kam, wys); for (const r of wys.wsz) if (r.k?.g.visible && k1.copy(r.k.g.position).setY(r.k.g.position.y + 1).distanceToSquared(kam.position) < (stan === 'tv' ? .5 : tyl.m > .3 || lot.m > .3 || skup?.m > .1 ? 6.5 : .9)) r.k.g.visible = false; /* nikt nie wchodzi w obiektyw */ if (stan === 'jazda') { ekr.klatka(d, wys, bike, dr); podjazd(); } oddech(d); }
+  kamera(stan === 'pauza' ? 0 : dt); rw.dlonie.zegnij(bike.przod, bike.tyl); prz.klatka(stan === 'pauza' ? 0 : dt, bike, kam, fw, stan === 'jazda'); if (wys) { const d = stan === 'pauza' ? 0 : dt; wys.klatka(d, bike, czas, zywo() || stan === 'meta' || stan === 'przejscie'); if (wys.tlum) pel.klatka(d, wys.tlum, wys, kam); else pel.klatka(d, wys.peloton.s, wys.peloton.v || 0, kam); kib?.klatka(d, bike, kam, wys); for (const r of wys.wsz) if (r.k?.g.visible && k1.copy(r.k.g.position).setY(r.k.g.position.y + 1).distanceToSquared(kam.position) < (stan === 'tv' || stan === 'przejscie' ? .5 : tyl.m > .3 || lot.m > .3 || skup?.m > .1 ? 6.5 : .2)) r.k.g.visible = false; /* nikt nie wchodzi w obiektyw */ if (stan === 'jazda') { ekr.klatka(d, wys, bike, dr); podjazd(); } oddech(d); }
   if (zap && (zywo() && tv.tryb !== 'zapowiedz' || stan === 'meta' && poMecie < 2.5)) zap.probka(czas, wys, bike, stan === 'jazda'); }
-  strz.klatka(dt, bike, stan === 'jazda' && !bike.upadek); if (bike.upadek && !bike.upadek.zgl) gleba(); rw.lic.rysuj(zegar, bike, T.S); swiat.klatka(kam, fw, zegar, stan === 'tv' || stan === 'powtorka' ? tv.real.cel : undefined); if (las) { las.klatka(kam, zegar); dz.poziom('ptaki', stan === 'jazda' ? .5 : .25); } dz.klatka(bike, stan === 'jazda' && !bike.upadek); if (stan === 'jazda' && !bike.upadek) mijanie(dt); if (post) post.rysuj(R, scena, kam, bike, stan === 'jazda' && !tv?.nurkuje && !(skup?.m > 0), tyl.m); else R.render(scena, kam);
+  strz.klatka(dt, bike, stan === 'jazda' && !bike.upadek); if (bike.upadek && !bike.upadek.zgl) gleba(); rw.lic.rysuj(zegar, bike, T.S); swiat.klatka(kam, fw, zegar, stan === 'tv' || stan === 'powtorka' || stan === 'przejscie' ? tv.real.cel : undefined); if (las) { las.klatka(kam, zegar, stan === 'jazda' || stan === 'meta' ? undefined : tv?.real.cel); dz.poziom('ptaki', stan === 'jazda' ? .5 : .25); } dz.klatka(bike, stan === 'jazda' && !bike.upadek); try { dz.peleton?.(wys, bike, T, kam); } catch (e) { if (!dz.zle) { dz.zle = true; console.warn('dźwięk peletonu', e.message); } } /* dźwięk nigdy nie zatrzymuje obrazu */ if (stan === 'jazda' && !bike.upadek) mijanie(dt); if (post) post.rysuj(R, scena, kam, bike, stan === 'jazda' && !tv?.nurkuje && !(skup?.m > 0), tyl.m); else R.render(scena, kam);
   pom.n++; pom.t += surowe; if (pom.t > 1) { pom.fps = pom.n / pom.t; pom.n = pom.t = 0; if (!par.has('dpr') && document.hasFocus()) { if (pom.proba) { if (pom.fps < pom.proba.fps * 1.07) { dpr = pom.proba.dpr; pom.stop = true; rozmiar(); } pom.proba = null; } else if (pom.fps < 48 && dpr > dprMin && !pom.stop) { pom.proba = { fps: pom.fps, dpr }; dpr = Math.max(dprMin, dpr * .88); rozmiar(); } /* niższa ostrość nie pomaga (np. limit 30 klatek na baterii): wraca pełna */ } }
 }
+// --- przełęcze: jedna naraz w pamięci ---
+const trasa = i => { const x = TRASY[KOLEJ[i]]; return wsp?.brak?.has(x.id) ? ZASTEPCZY(x) : x; }, oddech_ = () => new Promise(r => setTimeout(r, 40));
+function wsiadz(a) {
+  A = a; ({ T, dr, scena, swiat, las, kamery, kib, wys, pel, strz, bike, prz, slad, tr } = a); start0 = par.has('s') && !tv ? +par.get('s') : a.start; scena.add(rw.g); nPod = dr.agrafki.filter(x => x < a.szczyt).length; bike.typ = wys.typ = typ; tyl.a = null; tyl.m = 0; lot.m = 0; dz.lista = tr.dzwieki; document.body.dataset.akt = nr + 1;
+  { const r0 = wys.radio.bind(wys); wys.radio = () => { const r = r0(); if (r) dz.mow(r.klucz); return r; }; } naStart(); profil(); pam = new Pamiec(tr.pam || tr.id, dr.meta, !!tr.pam && !par.has('s') && (!par.has('bot') || par.has('zapis')));
+  const o = { T, scena, dr, wys, bike, we, dz, kam, telefon, kib, start: start0, szczyt: a.szczyt, meta: a.meta, tr, akt: nr }; if (tv) tv.przesiadka(o); else tv = new Tv({ ...o, akcje: { wejdz, wlacz, oddaj, rozdzial, inny: zapowiedz, zmienKolarza, skrot, odAktu, jeszczeRaz: odNowa } }); ekr.przesiadka?.(o);
+  zap = new Zapis(dr); skup?.zwolnij?.(); skup?.el?.remove(); skup = new Skupienie({ T, dr, kam, wys, bike, zaslony: tv.real.Z }); if (window.__gra) Object.assign(window.__gra, { prz, kib, wys, pel, strz, bike, dr, T, scena, swiat, las, kamery, pam, slad, tv, zap, skup, A });
+}
+async function przesiadz(i) {
+  buduje = true; try { await oddech_(); if (A) { bike = null; A.zwolnij(R, rw.g); A = null; await oddech_(); } nr = i; const a = await cierpliwie(() => Akt.wczytaj(trasa(i), { ...wsp, typ })); wsiadz(a); kam.near = .06; bike.v = 5; kamera(1); swiat.klatka(kam, fw, 0); las?.klatka(kam, 0); await R.compileAsync(scena, kam); R.render(scena, kam); ost = performance.now(); akum = 0; } finally { buduje = false; }
+}
+// zerwana sieć: próbuje dalej coraz rzadziej, bo za przewijaniem i tak nic nie widać
+async function cierpliwie(co) { for (let n = 1; ; n++) try { return await co(); } catch (e) { if (n > 6 || !/fetch|network|load|^teren /i.test(e.message)) throw e; /* błąd w kodzie: czekanie nie pomoże */ console.warn('wczytywanie, próba', n, e.message); await new Promise(r => setTimeout(r, 700 * n)); } }
+// koniec granego kawałka: nudne kilometry lecą w skrócie, a pod spodem wymienia się świat
+async function dalej() {
+  const jechal = stan === 'jazda'; stan = 'przejscie'; kl.clear(); skup?.zgas?.(); pokaz('#hud', false); pokaz('#dotyk', false); pokaz('#gleba', false); dz.zamilknij?.('radio', .4); const po = poAkcie(et, wys), i = nr + 1, z = tv.ziarno; tv.ustaw('przewijanie');
+  try {
+    const p = prze.graj({ akt: nr, nastepny: i, stan: po, wybory: wybory(po), kronika: w => { const k = miedzy(po, w).kronika; tv.kom.poWyborze?.(w, k); return k; }, auto: !jechal }); await prze.zaslona; await przesiadz(i); prze.gotowe(); const { wybor } = await p; etWej = miedzy(po, wybor).stan;
+    czas = 0; upadki = 0; akum = 0; bieg.gong = false; tv.ustaw('tv'); stan = 'tv'; naStart(start0, z); tv.nowy(z); kib?.odNowa?.(); if (jechal) wejdz();
+  } catch (e) { blad(e); }
+}
+// menu: etap od wybranej przełęczy, z typowym stanem na wejściu
+async function odAktu(i, ziarno = tv.ziarno) { stan = 'laduje'; pokaz(MET, false); pokaz('#hud', false); pokaz('#dotyk', false); etWej = i ? stanDla(i, ziarno, typ) : nowyEtap(ziarno, typ); try { if (i !== nr || !A) await przesiadz(i); tv.ziarno = ziarno; zapowiedz(); } catch (e) { blad(e); } }
+function blad(e) { console.error(e); window.__blad = String(e.stack || e); pokaz('#start', true); $('#ladunek').textContent = 'Nie udało się wczytać: ' + e.message; }
 (async () => {
   try {
-    if (par.has('dpr')) { dpr = +par.get('dpr'); rozmiar(); }
+    if (par.has('dpr')) { dpr = +par.get('dpr'); rozmiar(); } const wer = new URL(import.meta.url).search;
     await Promise.all([document.fonts.load('600 20px "Barlow Condensed"'), document.fonts.load('700 20px "Barlow Condensed"')]).catch(() => {});
-    const [t, tex, modele, ludzie] = await Promise.all([Teren.wczytaj(tr.dat + new URL(import.meta.url).search).then(t => (postep(), t)), wczytajTekstury(R, postep, telefon, tr), wczytajModele(postep, tr.modele), tr.wyscig ? wczytajKibicow(postep, telefon).catch(e => (console.warn('kibice', e.message), null)) : null]); T = t; dr = T.droga; if (T.j.start && !par.has('s')) start0 = T.j.start; if (typeof tr.punkty === 'number') punkty = Array.from({ length: tr.punkty }, (_, i) => Math.round((T.j.start || 0) + (dr.meta - (T.j.start || 0)) * (i + 1) / (tr.punkty + 1))); scena.environment = tex.env; scena.environmentIntensity = .55; const uS = Math.atan2(T.sun.z, T.sun.x) / (2 * Math.PI) + .5, obrot = .5952 - uS; scena.environmentRotation.y = obrot * Math.PI * 2;
-    swiat = budujSwiat(T, tex, scena, { tr, post: !!post, obrot, cien: telefon ? 1024 : 2048 }); if (tr.las) { las = new Las(T, scena, tex, R, telefon); domy(T, scena); } else if (T.j.bud) domy(T, scena, true); kamery = dr.agrafki.filter(a => a < dr.meta); if (tr.las) for (let s = 80; s < dr.meta - 60; s += 5) { let k = 0; for (let i = -28; i <= 28; i++) k += dr.wez(s + i, q1).k; if (Math.abs(k) > .56 && kamery.every(a => Math.abs(a - s) > 110)) kamery.push(s); } postep(); rw = budujRower(scena); const tg = await wczytajKolarza(!!tr.wyscig); kolarz = zrobKolarza(rw.g); kolarz.zMna(false); postep(); if (tr.wyscig) { nPod = dr.agrafki.filter(a => a < T.j.szczyt).length; if (ludzie && !par.has('pusto')) { kib = new Kibice(T, scena, ludzie, { start: T.j.start, szczyt: T.j.szczyt, meta: dr.meta, telefon }); dr.tlum = [{ od: T.j.szczyt + TUNEL.od, do: T.j.szczyt + TUNEL.do, pol: TUNEL.pol }]; } wys = new Wyscig(dr, scena, { id: tr.id, szczyt: T.j.szczyt, typ, zrob: (sc, kol) => zrobKolarza(sc, kol, { lekki: true, numer: [...RYWALE, POMOCNIK].find(r => r.kolor === kol)?.nr || 0 }) }); { const r0 = wys.radio.bind(wys); wys.radio = () => { const r = r0(); if (r) dz.mow(r.klucz); return r; }; } pel = new PelotonWidok(dr, scena, { telefon }); ekr = new EkranWyscigu({ rewanz: odNowa, zmien: zmienKolarza }); oprawa(T, scena, { start: T.j.start, szczyt: T.j.szczyt, meta: dr.meta, logo: tg.plecy }); wybor($('#kolarze'), KOLARZE, typ.id, id => { typ = KOLARZE[id]; try { localStorage.setItem('zjazd.kolarz', id); } catch { /* trudno */ } if (tv?.tryb === 'zapowiedz') zapowiedz(); }); } strz = new Strzalki(dr, scena); bike = new Rower(dr); bike.scena = (s, st) => { const b = swiat.brzeg[st][Math.floor(s)]; return b === 1 ? 'Prosto w murek' : b === 2 ? 'Prosto w barierę' : b === 3 ? 'Prosto w mur' : 'Prosto w skały'; }; naStart(); prz = new Przeszkody(T, scena, modele, tex, dz, telefon, swiat.brzeg, tr); profil(); pam = new Pamiec(tr.pam || tr.id, dr.meta, !par.has('s') && (!par.has('bot') || par.has('zapis'))); slad = new Slad(dr, scena); if (punkty.length || wys) bramki(dr, scena, punkty, tg.plecy, T.j.start); if (punkty.length) slad.ustaw(pam.d.ost); if (pam.d.rek) $('#rek').textContent = 'Twój rekord: ' + fmt(pam.d.rek.c) + (pam.d.hist[0] ? ' · ostatnio ' + fmt(pam.d.hist[0].c) : '');
-    window.__gra = { RT: THREE.WebGLRenderTarget, HALF: THREE.HalfFloatType, Rower, vBezp, prz, kolarz, rw, kib, wys, pel, ekr, KOLARZE, strz, bike, dr, T, kam, scena, R, pom, swiat, las, kamery, pam, slad, odNowa, we, get punkty() { return punkty; }, get start0() { return start0; }, get stan() { return stan; }, get czas() { return czas; }, set czas(x) { czas = x; }, get upadki() { return upadki; }, tyl, ustaw(s, v = 0) { tyl.a = null; tyl.m = 0; bike.reset(s); if (wys) wys.nowy(s, bike); bike.v = v; gl.yaw = 0; } };
-    if (wys) { tv = new Tv({ T, scena, dr, wys, bike, we, dz, kam, telefon, start: start0, szczyt: T.j.szczyt, meta: dr.meta, akcje: { wejdz, wlacz, oddaj, rozdzial, inny: zapowiedz, zmienKolarza, skrot } }); window.__gra.tv = tv; zap = window.__gra.zap = new Zapis(dr); window.__gra.skrot = skrot; window.__gra.skup = skup = new Skupienie({ T, dr, kam, wys, bike, zaslony: tv.real.Z }); } kamera(1); swiat.klatka(kam, fw, 0); las?.klatka(kam, 0); await R.compileAsync(scena, kam); R.render(scena, kam); if (tv) zapowiedz(); else stan = 'start'; document.body.classList.add('gotowe'); if (par.has('bot')) { stan = 'jazda'; tv?.ustaw('jazda'); pokaz('#start', false); pokaz('#hud', true); if (telefon) pokaz('#dotyk', true); } window.__gotowe = true;
-  } catch (e) { console.error(e); $('#ladunek').textContent = 'Nie udało się wczytać gry: ' + e.message; window.__blad = String(e.stack || e); }
+    const brak = new Set(); wsp = { R, telefon, post: !!post, postep, dz, typ, wer, brak, pusto: par.has('pusto') }; const jest = await Promise.all([0, 1].map(i => fetch(TRASY[KOLEJ[i]].dat + wer, { method: 'HEAD' }).then(r => r.ok, () => false))); jest.forEach((ok, i) => { if (!ok) brak.add(KOLEJ[i]); });
+    const [modele, ludzie, tg] = await Promise.all([wczytajModele(postep, []), wczytajKibicow(postep, telefon).catch(e => (console.warn('kibice', e.message), null)), wczytajKolarza(true)]); Object.assign(wsp, { modele, ludzie, logo: tg.plecy });
+    rw = budujRower(scena); kolarz = zrobKolarza(rw.g); kolarz.zMna(false); postep(); ekr = new EkranWyscigu({ rewanz: odNowa, zmien: zmienKolarza, odAktu }); prze = new Przewijanie(document.body, { telefon, dz });
+    wybor($('#kolarze'), KOLARZE, typ.id, id => { typ = KOLARZE[id]; try { localStorage.setItem('zjazd.kolarz', id); } catch { /* trudno */ } if (tv?.tryb === 'zapowiedz') { if (nr === 0) etWej = nowyEtap(tv.ziarno, typ); zapowiedz(); } });
+    window.__gra = { RT: THREE.WebGLRenderTarget, HALF: THREE.HalfFloatType, Rower, vBezp, kolarz, rw, ekr, KOLARZE, kam, R, pom, odNowa, we, skrot, dalej, odAktu, punkty, get etap() { return et; }, get nr() { return nr; }, get buduje() { return buduje; }, get start0() { return start0; }, get stan() { return stan; }, get czas() { return czas; }, set czas(x) { czas = x; }, get upadki() { return upadki; }, tyl, ustaw(s, v = 0) { tyl.a = null; tyl.m = 0; bike.reset(s); wys.nowy(s, bike); bike.v = v; gl.yaw = 0; } };
+    const z0 = ziarnoDnia(); etWej = nr ? stanDla(nr, z0, typ) : nowyEtap(z0, typ); await przesiadz(nr); zapowiedz(); document.body.classList.add('gotowe'); if (par.has('bot')) { stan = 'jazda'; tv.ustaw('jazda'); pokaz('#start', false); pokaz('#hud', true); if (telefon) pokaz('#dotyk', true); } window.__gotowe = true;
+  } catch (e) { blad(e); }
 })();
 requestAnimationFrame(klatka);

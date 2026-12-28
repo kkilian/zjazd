@@ -43,18 +43,20 @@ const STAN = ['z', 'tn', 'tO', 'start', 'czas', 'premia', 'kom', 'ostR', 'zryw',
 
 export class Wyscig {
   // modele powstają tylko tutaj; typ gracza to zwykłe pole, można je zmienić przed nowy()
-  constructor(dr, scena, { id, szczyt, typ, zrob, ziarno } = {}) {
+  constructor(dr, scena, o = {}) {
+    const { id, szczyt, typ, zrob, ziarno, stan } = o; this.opcje = { ...o, zrob: null, typ: null, stan: null }; this.stan = stan || null; // z jakim dorobkiem gracz wjeżdża w ten akt (src/etap.js); bez niego wyścig jak zawsze
     this.dr = dr; this.id = id; this.szczyt = szczyt; this.typ = (typeof typ === 'string' ? KOLARZE[typ] : typ) || KOLARZE.wszechstronny; this.ziarno = ziarno; this.p = {}; this.q = {};
     this.poz = 0; try { this.poz = clamp(+localStorage.getItem(`zjazd.${id}.poziom`) || 0, -4, 10); } catch { /* bez pamięci zaczyna od zera */ }
     const n = dr.n, d = dr.d, TB = dr.tabW ||= { vb: new Float32Array(n), sr: new Float32Array(n) }; this.vb = TB.vb; this.sr = TB.sr; // prędkość graniczna i wygładzony spadek, policzone raz na trasę
     const lin = dr.linia ||= liniaPrzejazdu(dr, szczyt); this.tor = lin.tor;
     if (!TB.wz) { let q = 32; for (let i = n - 1; i >= 0; i--) { const k = Math.abs(lin.kt[Math.min(n - 1, i + 2)]); q = Math.min(Math.sqrt(6.4 / Math.max(.004, k * (1 + .3 * clamp((k - .05) / .05, 0, 1)))), Math.sqrt(q * q + 8)); this.vb[i] = q; }
       for (let i = 0; i < n; i++) { const a = Math.max(0, i - 12), b = Math.min(n - 1, i + 12); this.sr[i] = (d[b * 7 + 1] - d[a * 7 + 1]) / (b - a); } TB.wz = this.wzorzec(); } this.wz = TB.wz;
-    const nowy = (r, typ) => { const k = scena && zrob ? zrob(scena, r.kolor, typ === 'goral') : null; if (k) k.g.rotation.order = 'YXZ'; return { ...r, k, T: KOLARZE[typ], gracz: false, cz: new Float32Array(n) }; };
+    const nowy = (r, typ) => this.kolarz(r, typ, scena, zrob);
     this.ja = { ...GRACZ, typ: this.typ.id, cz: new Float32Array(n) }; this.ry = RYWALE.map(r => nowy(r, r.typ));
     this.w = nowy({ ...POMOCNIK, typ: 'wszechstronny' }, 'wszechstronny'); this.w.T = { ...KOLARZE.wszechstronny, mocniej: .8, calosc: 2.4 }; /* na swoje 15 s daje z siebie wszystko */ this.pomocnik = { ...POMOCNIK, zostalo: 3, ciagnie: false, sek: 0, s: 0, off: 0, odpadl: false };
     this.jada = [this.ja, ...this.ry]; this.wsz = [...this.jada, this.w]; this.nowy(4, null);
   }
+  kolarz(r, typ, scena, zrob) { const k = scena && zrob ? zrob(scena, r.kolor, r) : null; if (k) k.g.rotation.order = 'YXZ'; return { ...r, typ, k, T: KOLARZE[typ], gracz: false, cz: new Float32Array(this.dr.n) }; }
   // jak szybko zjeżdża przeciętny z rywali: miara, po której widać, czy graczowi trzeba trochę poczekać
   wzorzec() {
     const w = new Float32Array(this.dr.n), T = KOLARZE.wszechstronny, h = .04; let s = this.szczyt, v = 6; for (let t = 0; s < this.dr.n - 2 && t < 1500; t += h) { const i = Math.floor(s), sl = this.dr.d[i * 7 + 8] - this.dr.d[i * 7 + 1], c = this.vb[i] * .84, P = v < c - 1 ? T.tempo * clamp(1 - (v - T.obroty) / 6, 0, 1) : 0; v = Math.max(3, Math.min(c < v ? Math.max(c, v - 6.5 * h) : c, v + (-G * Math.sin(Math.atan(sl)) - .049 + P / v / T.waga - .5 * (T.cda - T.tuck * .6) * v * v / T.waga) * h)); s += v * h; for (let k = i; k <= s && k < w.length; k++) w[k] = v; }
@@ -64,11 +66,14 @@ export class Wyscig {
   los(r = this) { return (r.z = r.z * 16807 % 2147483647) / 2147483647; }
   ok(a, b, r = this) { return a + (b - a) * this.los(r); }
 
-  // Wyścig zaczyna się w biegu: grupa już jedzie, nogi po godzinach ucieczki. tv = transmisja: rywale na zwykłym poziomie, dopóki nikt nie przejmie kierownicy.
-  nowy(s, bike, ziarno = this.ziarno, tv = false) {
-    this.nr = ziarno || 1 + Math.floor(Math.random() * 1e6); this.tv = tv; this.tn = this.tO = 0; this.tyka = false; this.lezyT = 0; this.dziennik = []; this.kr = { t: 0, pary: {}, dziury: {}, kolo: {}, lider: null, lidT: 0, km: 4, fin: 0, agr: -1, tun: 0, pel: 0, bomba: false, atak: -99, styk: -99, szer: -1, konc: 0 }; const poz = tv ? 0 : this.poz;
+  zeruj(s, ziarno, tv) {
+    this.nr = ziarno || 1 + Math.floor(Math.random() * 1e6); this.tv = tv; this.tn = this.tO = 0; this.tyka = false; this.lezyT = 0; this.dziennik = []; this.kr = { t: 0, pary: {}, dziury: {}, kolo: {}, lider: null, lidT: 0, km: 4, fin: 0, agr: -1, tun: 0, pel: 0, bomba: false, atak: -99, styk: -99, szer: -1, konc: 0 };
     this.z = 1 + (Math.floor(this.nr) * 7919) % 2147483645; for (let i = 0; i < 5; i++) this.los();
     this.start = s; this.czas = 0; this.premia = null; this.widT = 0; this.scT = 6; this.slabi = 0; this.zrywJa = null; this.pog = 0; this.fokS = s; this.kom = []; this.ostR = this.radDo = -9; this.uzyte = {}; this.mowN = 0; this.wyn = null; this.poSzczycie = null; this.zryw = null; this.mocno = 0; this.zHolu = 0; this.klasa = 1.03; /* 1 = gracz zjeżdża jak rywale */ this.ja.typ = this.typ.id; this.byl = {};
+  }
+  // Wyścig zaczyna się w biegu: grupa już jedzie, nogi po godzinach ucieczki. tv = transmisja: rywale na zwykłym poziomie, dopóki nikt nie przejmie kierownicy.
+  nowy(s, bike, ziarno = this.ziarno, tv = false) {
+    this.zeruj(s, ziarno, tv); const poz = tv ? 0 : this.poz;
     this.slad = { pust: null, kolo: 0, pod: 0, upadki: [], ataki: [], pelne: 0, bomby: [], nogiSz: 1 }; this.tunel = this.dr.tlum?.[0]?.od ?? this.szczyt - 170;
     const L = this.szczyt - s; let st = -1; this.stromo = s + L * .5; for (let i = Math.round(s + L * .42); i < s + L * .62; i++) { let k = 0; for (let q = 0; q < 80; q += 8) k += this.sr[Math.min(this.dr.n - 1, i + q)]; if (k > st) { st = k; this.stromo = i; } }
     // gracz zamyka grupę: z siodła widać całą piątkę, a na wprost do 7 m nikogo; Sartori za nim
@@ -84,7 +89,12 @@ export class Wyscig {
       kryzys: 9, przestrzal: this.los() < r.wpadka ? this.ok(r.id === 'brandvold' ? .35 : .1, .93) : 9, postoj: 0, sprint: this.ok(.15, .4), ustap: 0, odch: this.ok(-.35, .35), zrywT: 0, ostA: -99, slabT: 0, pogon: 0, strF: 0, strT: 0, zKolem: 0, reakT: 0, wyjscie: this.ok(80, 170), dlugi: this.ok(190, 310), finT: 0, pch: 0, wstT: this.ok(5, 25), wst: 0, wTun: false, plan: this.plan(r, L).filter(a => a.s > s + 20), blad: this.los() < .55 ? this.ok(.12, .9) : 9, odp: 0, wP: false, lapany: false, zr: null, tz: null, dyk: 0, przesada: this.los() < (r.typ === 'goral' ? .35 : 0) ? this.ok(.45, 1) : 0 });
     for (const sz of NAST.kryzys) if (this.los() < sz) this.ry[[0, 0, 1, 1, 4][Math.floor(this.los() * 5)]].kryzys = this.ok(.15, .6); // ktoś zwykle płaci za podjazd, czasem dwóch
     Object.assign(this.pomocnik, { zostalo: 3, ciagnie: false, sek: 0, odpadl: false, gratis: false }); Object.assign(this.w, { tryb: 'za', forma: .9, czeka: false });
-    this.peloton = { s: s - NAST.peleton * 5.3, v: 5.3, sek: NAST.peleton, zlapal: false }; this.progi = [40, 30, 20, 15, 10, 5]; if (s < this.szczyt) this.mow('start', 1); this.klatka(0, bike, 0, false);
+    this.peloton = { s: s - NAST.peleton * 5.3, v: 5.3, sek: NAST.peleton, zlapal: false }; this.progi = [40, 30, 20, 15, 10, 5]; if (this.stan?.rywale && s < this.szczyt) this.zEtapu(this.stan, bike); if (s < this.szczyt) this.mow('start', 1); this.klatka(0, bike, 0, false);
+  }
+  // Co zostało z Gavii i Mortirolo: nogi, zmiany Sartoriego i kto z rywali jest z przodu albo z tyłu (`przed` w sekundach względem gracza).
+  zEtapu(st, bike) {
+    const n = clamp(st.nogi ?? .85, .3, 1); this.ja.nogi = n; if (bike) bike.nogi = n; this.pomocnik.zostalo = clamp(st.sartori ?? 3, 0, 3);
+    for (const r of this.ry) { const o = st.rywale[r.id]; if (!o) continue; r.nogi = clamp(o.nogi ?? .85, .3, 1); r.forma += o.forma || 0; const d = clamp(o.przed || 0, -28, 28) * 5.3; if (Math.abs(d) > 4) { r.s = Math.max(6, r.s + d); r.v = this.wGrupie(r.s); r.off = clamp(this.gladko(r.s) + (r.off - 1.4) * .5, -1.6, 1.6); if (d < 0 || d > 30) { r.tryb = 'tempo'; r.plan = r.plan.filter(a => a.s > r.s + 60); } } r.do = Math.floor(r.s); for (let m = 0; m <= r.do; m++) r.cz[m] = (m - r.s) / 5.3; }
   }
   // Gdzie kto atakuje: zależy od charakteru, a dokładne miejsce co przejazd trochę inne. Trzy sceny podjazdu: pierwszy skok, atak na najbardziej stromym, walka o wejście w tłum.
   plan(r, L) {
@@ -135,7 +145,7 @@ export class Wyscig {
     // Koło gracza. Strefa: 1 do 7 m za czyimś kołem, łagodnie na brzegach. `kolo` mówi nogom gracza, do kogo się dopasować.
     const za = NAST.pogon.tunel * this.pog; let kolo = null, os = 0, kto = null; for (const o of this.wsz) { const d = o.s - ja.s; if (o === ja || d <= .5 || d > 9 + za) continue; const bok = Math.abs(this.bok(o) - this.bok(ja)); const x = clamp((d - 1.2) / .8, 0, 1) * clamp((8 + za - d) / 2.5, 0, 1) * clamp((1.05 - bok) / .35, 0, 1); if (x > os) { os = x; kto = o; }
       if ((bok < .85 || o.tryb === 'zmiana' && bok < 1.9 && d < 5) && !(o === w && w.tryb !== 'ciagnie') && (!kolo || d < kolo.m)) kolo = { v: o.v, m: d }; }
-    { const P = this.peloton, d = P.s - ja.s, wP = P.zlapal ? .9 * clamp(d / 3, 0, 1) * clamp((26 - d) / 4, 0, 1) : 0; bike.oslona = clamp(bike.oslona + (Math.max(os, wP) - bike.oslona) * h * 3, 0, 1); } // w środku peletonu też się chowa bike.kolo = kolo; bike.naKole = os > .4 ? kto.nazwa : bike.oslona < .3 ? null : bike.naKole; bike.naKoleId = os > .4 ? kto.id : bike.naKole ? bike.naKoleId : null;
+    { const P = this.peloton, d = P.s - ja.s, wP = P.zlapal ? .9 * clamp(d / 3, 0, 1) * clamp((26 - d) / 4, 0, 1) : 0; bike.oslona = clamp(bike.oslona + (Math.max(os, wP) - bike.oslona) * h * 3, 0, 1); } /* w środku peletonu też się chowa */ bike.kolo = kolo; bike.naKole = os > .4 ? kto.nazwa : bike.oslona < .3 ? null : bike.naKole; bike.naKoleId = os > .4 ? kto.id : bike.naKole ? bike.naKoleId : null;
     this.zHolu += h * bike.hol; bike.hol += ((kto === w && w.tryb === 'ciagnie' ? os : 0) - bike.hol) * Math.min(1, h * 3);
     const T = this.typ, mocny = bike.moc > T.tempo * 1.14 && ja.s < this.szczyt; this.mocno = mocny ? this.mocno + h : 0; ja.atak = this.mocno > .4;
     if ((this.mocno > 1 || bike.hol > .6 && w.tryb === 'ciagnie' && ja.s < this.szczyt) && !(this.zrywJa && t - this.zrywJa.t < 9)) { this.zrywJa = { kto: ja, t, nr: -this.tn - t }; if (t - this.kr.atak > 12) { this.kr.atak = t; this.zdarz('atak', ja); } }
@@ -301,7 +311,7 @@ export class Wyscig {
     const pod = P.s < sz, v0 = P.s < 0 ? 5.5 : this.sr[i] > -.02 ? clamp(5.5 / (G * Math.max(0, this.sr[i]) + .08), 4, 11) : this.vb[i] * .9, v = Math.min(v0 * clamp(1 + (odst - cel) * (pod ? .011 : .024), pod ? .95 : .74, pod ? 1.05 : 1.06), 17, hamulec);
     P.v += clamp(v - P.v, -6 * h, 1.2 * h); P.s += P.v * h; if (P.s > ja.s - 5 && !P.zlapal && t > 5 && ja.t === null) { P.zlapal = true; this.mow('peleton_ma', 4); } // na gracza też nie czeka: mija go i jedzie dalej
     P.sek = P.s >= ja.s ? 0 : Math.max(0, t - (P.s <= this.start ? (P.s - this.start) / 5.3 : this.kiedy(ja, P.s))); if (P.zlapal && P.sek > 4) { P.zlapal = false; this.mow('peleton_dziura', 3); }
-    for (const r of this.ry) if (r.t === null && r.s < P.s + 2) { if (!r.wP) { r.wP = true; if (P.sek > 2 && !r.lapany) { r.lapany = true; if (!(this.byl.lapie > this.czas - 120)) { this.byl.lapie = this.czas; this.mow('peleton_lapie', 1); }; } } r.v += clamp(P.v * (r.s < P.s - 6 ? 1.06 : 1) - r.v, 0, 5 * h); } // peleton zabiera go ze sobą: rozpędza się w nim, zamiast skakać na czoło else if (r.s > P.s + 12) r.wP = false;
+    for (const r of this.ry) if (r.t === null && r.s < P.s + 2) { if (!r.wP) { r.wP = true; if (P.sek > 2 && !r.lapany) { r.lapany = true; if (!(this.byl.lapie > this.czas - 120)) { this.byl.lapie = this.czas; this.mow('peleton_lapie', 1); }; } } r.v += clamp(P.v * (r.s < P.s - 6 ? 1.06 : 1) - r.v, 0, 5 * h); } /* peleton zabiera go ze sobą: rozpędza się w nim, zamiast skakać na czoło */ else if (r.s > P.s + 12) r.wP = false;
   }
   // kiedy kolarz mijał metr s
   kiedy(r, s) { const i = Math.floor(s); if (i < 0) return (s - r.cz[0]) / 5.3; return i + 1 > r.do ? (r.t !== null && s >= this.dr.meta ? r.t : this.czas) : mix(r.cz[i], r.cz[i + 1], s - i); }
@@ -342,12 +352,14 @@ export class Wyscig {
   zaKim(r, o) { return this.gladko(r.s) + this.bok(o); }
 
   // --- radio ---
-  mow(klucz, waga = 1) { if (!KOMUNIKATY[klucz] || this.ja.t !== null && !klucz.startsWith('meta')) return; const t = klucz.split('_')[0]; this.kom = this.kom.filter(k => k.waga > waga || k.t !== t && waga < 3); this.kom.push({ t, klucz, tekst: KOMUNIKATY[klucz], waga, o: this.czas }); }
+  get teksty() { return KOMUNIKATY; }
+  get nagrania() { return RADIO; }
+  mow(klucz, waga = 1) { const T = this.teksty; if (!T[klucz] || this.ja.t !== null && !klucz.startsWith('meta')) return; const t = klucz.split('_')[0]; this.kom = this.kom.filter(k => k.waga > waga || k.t !== t && waga < 3); this.kom.push({ t, klucz, tekst: T[klucz], waga, o: this.czas }); }
   // ile sekund trwa nagranie; bez nagrania szacunek z długości tekstu
-  dlug(k) { return RADIO[k]?.[1] ?? .5 + KOMUNIKATY[k].length * .066; }
+  dlug(k) { return this.nagrania[k]?.[1] ?? .5 + this.teksty[k].length * .066; }
   // Warianty zdania to klucze z końcówką #2, #3: idzie najdawniej użyty, przy remisie wybiera ziarno. Nienagrane tylko wtedy, gdy nie ma żadnego nagranego.
   wariant(k) {
-    let L = (WAR[k] ||= Object.keys(KOMUNIKATY).filter(x => x === k || x.startsWith(k + '#'))); const n = L.filter(x => RADIO[x]); if (n.length) L = n;
+    let L = (WAR[k] ||= Object.keys(this.teksty).filter(x => x === k || x.startsWith(k + '#'))); const n = L.filter(x => this.nagrania[x]); if (n.length) L = n;
     const u = x => this.uzyte[x] || 0, m = Math.min(...L.map(u)), R = L.filter(x => u(x) === m); let h = this.nr % 99991; for (const c of k) h = (h * 31 + c.charCodeAt(0)) % 99991; return R[h % R.length];
   }
   // Odstęp liczy się od końca nagrania: zwykłe zdania co 8 s, pilne prawie od razu. W zakrętach zjazdu i zaraz za przełęczą cisza. Zapowiedź drogi ma sens tylko na czas albo wcale.
@@ -355,7 +367,7 @@ export class Wyscig {
     this.kom = this.kom.filter(k => this.czas - k.o < (k.t === 'droga' ? .8 : 2.5 + k.waga * 2)); const k = this.kom.find(k => k.t === 'droga') || this.kom[0], ja = this.ja, cz = this.czas - this.radDo; if (!k || cz < (k.t === 'meta' ? 0 : k.t === 'droga' ? .3 : k.waga > 3 ? .5 : k.waga > 2 ? 2.5 : k.waga > 1 ? 7 : 8)) return null;
     if (k.t !== 'droga' && k.t !== 'atak' && ja.t === null && k.waga < 4 && ja.s > this.szczyt && (this.poSzczycie && this.czas < this.poSzczycie || Math.abs(ja.fi) > .3 || this.vb[Math.min(this.dr.n - 1, Math.floor(ja.s + ja.v))] < ja.v * 1.1)) return null;
     const kl = this.wariant(k.klucz), dl = this.dlug(kl); if (k.t !== 'droga' && k.t !== 'meta' && this.zaraz(k.waga) < dl + .3) return null; // nie zagada tego, co musi paść w swoim miejscu
-    this.kom.splice(this.kom.indexOf(k), 1); this.ostR = this.czas; this.radDo = this.czas + dl; this.uzyte[kl] = ++this.mowN; return { t: k.t, klucz: kl, tekst: KOMUNIKATY[kl] };
+    this.kom.splice(this.kom.indexOf(k), 1); this.ostR = this.czas; this.radDo = this.czas + dl; this.uzyte[kl] = ++this.mowN; return { t: k.t, klucz: kl, tekst: this.teksty[kl] };
   }
   // za ile sekund wypada ważniejsze zdanie, przywiązane do miejsca na trasie
   zaraz(waga) {
@@ -416,7 +428,7 @@ export class Wyscig {
   wersjaTv(ziarno = this.nr, typ = this.typ, kawalek = 5) {
     const T = typeof typ === 'string' ? KOLARZE[typ] : typ, klucz = ziarno + T.id, M = this.wersje ||= new Map(); if (M.has(klucz)) return M.get(klucz);
     const praca = async () => {
-      const w = new Wyscig(this.dr, null, { id: 'tv', szczyt: this.szczyt, typ: T }), b = new Rower(this.dr, T), a = new Autopilot(this.dr, { szczyt: this.szczyt, ziarno, typ: T }), we = { skret: 0, przod: 0, tyl: 0, pedal: 0, tuck: false, calosc: false }, Z = [], s0 = this.start; b.reset(s0); w.nowy(s0, b, ziarno, true); Z.push(w.zrzut(b, a)); let ost = 0, t0 = performance.now();
+      const w = new this.constructor(this.dr, null, { ...this.opcje, id: 'tv', typ: T, stan: this.stan }), b = new Rower(this.dr, T), a = new Autopilot(this.dr, { szczyt: this.szczyt, ziarno, typ: T }), we = { skret: 0, przod: 0, tyl: 0, pedal: 0, tuck: false, calosc: false }, Z = [], s0 = this.start; b.reset(s0); w.nowy(s0, b, ziarno, true); Z.push(w.zrzut(b, a)); let ost = 0, t0 = performance.now();
       const oddech = async () => { if (kawalek && w.tn % 60 === 0 && performance.now() - t0 > kawalek) { await new Promise(o => setTimeout(o)); t0 = performance.now(); } };
       while (w.ja.t === null && w.tn < 120 * 1000) { w.tyk(b, we, a); if (w.tn - ost >= 1200) { ost = w.tn; Z.push(w.zrzut(b, a)); } if (w.tn % 60 === 0) await oddech(); }
       while (w.jada.some(r => r.t === null) && w.tn < 120 * 1100) { w.dalej(b); if (w.tn % 60 === 0) await oddech(); }

@@ -4,7 +4,7 @@ import numpy as np
 BB = np.array([0, .27, -.029]); TYL = np.array([0, .34, .37]); PRZ = np.array([0, .34, -.629]); KOR = .1725
 GLO = np.array([0, .885, -.4155]); OSK = np.array([0, -.956, -.2935]); KIER = np.array([0, .935, -.515])  # czubek główki, oś skrętu, środek kierownicy
 c3 = lambda *a: np.array(a, float)
-GRANAT, CARBON, GUMA, OWIJKA, BIALY, ROZ, METAL, CIEMNY, SREBRO = c3(.012, .024, .072), c3(.012, .012, .014), c3(.010, .010, .011), c3(.014, .014, .017), c3(.78, .77, .74), c3(.70, .17, .33), c3(.42, .43, .45), c3(.06, .06, .066), c3(.62, .63, .65)
+GRANAT, CARBON, GUMA, OWIJKA, BIALY, ROZ, METAL, CIEMNY, SREBRO, BOK, PAS = c3(.012, .024, .072), c3(.012, .012, .014), c3(.010, .010, .011), c3(.014, .014, .017), c3(.78, .77, .74), c3(.70, .17, .33), c3(.42, .43, .45), c3(.06, .06, .066), c3(.62, .63, .65), c3(.30, .20, .11), c3(.25, .26, .28)  # BOK: bok opony, PAS: pasek na obręczy; kolory z palety stroju
 jd = lambda v: v / np.linalg.norm(v)
 class Zbior:
     def __init__(s): s.l = []
@@ -26,6 +26,8 @@ def loft(pts, rx, ry, m=12, e=2., gora=(0, 1, 0), konce=True):  # przekroje na �
 def obrot(prof, sr, seg, zamk=False, os_=0):  # profil [x, r] wokół osi x przez punkt sr
     prof = np.array(prof, float); m = len(prof); f = np.arange(seg) / seg * 2 * np.pi; P = np.array([[sr[0] + x, sr[1] + r * np.sin(a), sr[2] + r * np.cos(a)] for a in f for x, r in prof]); q = m if zamk else m - 1
     return P, [[i * m + j, i * m + (j + 1) % m, ((i + 1) % seg) * m + (j + 1) % m, ((i + 1) % seg) * m + j] for i in range(seg) for j in range(q)]
+def tasma(prof, sr, seg):  # pas wokół osi, zwrócony na zewnątrz, gdy profil biegnie od lewej do prawej po wierzchu albo od prawej do lewej po spodzie
+    return obrot(prof, sr, seg)
 def walec(a, b, r, m=12, r2=None): a, b = np.array(a, float), np.array(b, float); g = (0, 1, 0) if abs(jd(b - a)[1]) < .9 else (0, 0, 1); return loft([a, b], [r, r if r2 is None else r2], [r, r if r2 is None else r2], m, gora=g)
 def przesun(PF, d): return PF[0] + np.array(d), PF[1]
 def odbij(PF): return PF[0] * [-1, 1, 1], [f[::-1] for f in PF[1]]
@@ -40,15 +42,15 @@ def rower(lod=0):
     os_ = lambda t: GLO + OSK * t
     # --- rama ---
     lak = dict(sz=.24, me=.12); g = lambda *k: z.dodaj(*k[:-1], **lak, **k[-1])
-    dt = krzywa([os_(.125) + [0, 0, .012], [0, .62, -.330], [0, .42, -.166], [0, .287, -.052]], N(10)); z.dodaj(loft(dt, [.0205, .0215, .0225, .023], [.027, .0275, .0275, .031], M(18), 2.6, gora=(0, .6, -1)), GRANAT, n='dolna', **lak)
-    z.dodaj(loft(krzywa([os_(.026) + [0, 0, .010], [0, .848, -.15], st(.572) + [0, .004, 0]], N(8)), [.0185, .0155, .0125], [.0205, .0165, .0155], M(14), 2.5), GRANAT, n='gorna', **lak)
-    z.dodaj(loft(krzywa([os_(-.002), os_(.03), os_(.12), os_(.165)], N(6)), [.0205, .0205, .022, .0245], [.026, .025, .029, .030], M(16), 2.2, gora=(0, .3, -1)), GRANAT, n='glowka', **lak)
-    z.dodaj(loft(krzywa([st(.02), st(.25), st(.45), st(.585)], N(8)), [.0205, .0150, .0138, .0135], [.030, .0265, .0225, .0205], M(14), 2.3, gora=(0, 0, 1)), GRANAT, n='podsiodlowa', **lak)
+    dt = krzywa([os_(.125) + [0, 0, .012], [0, .62, -.330], [0, .42, -.166], [0, .287, -.052]], N(10)); z.dodaj(loft(dt, [.0200, .0210, .0220, .023], [.0310, .0325, .0325, .0325], M(18), 3.3, gora=(0, .6, -1)), GRANAT, n='dolna', **lak)
+    z.dodaj(loft(krzywa([os_(.026) + [0, 0, .010], [0, .848, -.15], st(.572) + [0, .004, 0]], N(8)), [.0190, .0165, .0125], [.0215, .0165, .0160], M(14), 3.0), GRANAT, n='gorna', **lak)
+    z.dodaj(loft(krzywa([os_(-.002), os_(.03), os_(.12), os_(.165)], N(6)), [.0190, .0190, .0210, .0240], [.0320, .0300, .0340, .0350], M(16), 2.5, gora=(0, .3, -1)), GRANAT, n='glowka', **lak)
+    z.dodaj(loft(krzywa([st(.02), st(.25), st(.45), st(.585)], N(8)), [.0205, .0145, .0128, .0125], [.030, .0285, .0275, .0260], M(14), 2.9, gora=(0, 0, 1)), GRANAT, n='podsiodlowa', **lak)
     z.dodaj(obrot([(-.036, 0), (-.036, .019), (-.033, .0235), (.033, .0235), (.036, .019), (.036, 0)] if pel else [(-.034, .022), (.034, .022)], BB, M(18)), GRANAT, n='suport', **lak)
     for s in (-1, 1):
         cs = krzywa([[s * .026, .272, -.010], [s * .0285, .284, .06], [s * .0335, .300, .14], [s * .056, .325, .27], [s * .066, .3405, .368]], N(9)); z.dodaj(loft(cs, [.0105, .008, .0065, .007, .0055], [.0165, .0145, .0120, .0100, .0135], M(10), 2.4), GRANAT, n='tyl', **lak)
         ss = krzywa([st(.435) + [s * .010, 0, .012], [s * .0225, .655, .148], [s * .041, .53, .240], [s * .063, .362, .3585]], N(8)); z.dodaj(loft(ss, [.0068, .0062, .006, .0055], [.0125, .0105, .0095, .0095], M(10), 2.2, gora=(0, .7, 1)), GRANAT, n='tyl', **lak)
-        fk = krzywa([os_(.170) + [s * .010, .004, 0], os_(.205) + [s * .0285, 0, -.003], [s * .0400, .56, -.523], [s * .0475, .43, -.578], [s * .0535, .338, -.6275]], N(10)); L = loft(fk, [.0105, .0095, .0072, .0062, .0052], [.0265, .0225, .0170, .0130, .0095], M(12), 2.3, gora=(0, .3, 1)); y = L[0][:, 1]; f = np.clip((.60 - y) / .16, 0, 1)[:, None]; f = f * f * (3 - 2 * f); z.dodaj(L, GRANAT * (1 - f) + ROZ * f, 'kier', n='widelec', **lak)
+        fk = krzywa([os_(.170) + [s * .010, .004, 0], os_(.205) + [s * .0285, 0, -.003], [s * .0400, .56, -.523], [s * .0475, .43, -.578], [s * .0535, .338, -.6275]], N(10)); L = loft(fk, [.0100, .0090, .0070, .0060, .0052], [.0310, .0270, .0210, .0155, .0105], M(12), 2.6, gora=(0, .3, 1)); y = L[0][:, 1]; f = np.clip((.60 - y) / .16, 0, 1)[:, None]; f = f * f * (3 - 2 * f); z.dodaj(L, GRANAT * (1 - f) + ROZ * f, 'kier', n='widelec', **lak)
         if lod == 0: z.dodaj(walec([s * .058, .34, .37], [s * .073, .34, .37], .0105, M(12)), CIEMNY, sz=.35, me=.6); z.dodaj(walec([s * .049, .34, -.629], [s * .061, .34, -.629], .0085, M(12)), CIEMNY, 'kier', sz=.35, me=.6)
     if pel: z.dodaj(loft([os_(.158), os_(.178), os_(.192)], [.024, .0245, .020], [.031, .0325, .026], M(16), 2.2, gora=(0, .3, -1)), GRANAT, 'kier', n='korona', **lak); z.dodaj(loft([[0, .690, .118], [0, .672, .127]], [.018, .018], [.011, .011], M(10), 2.4, gora=(0, 0, 1)), GRANAT, **lak)
     # --- mostek, kierownica, owijka, klamkomanetki ---
@@ -66,8 +68,15 @@ def rower(lod=0):
     if lod == 0:  # licznik na wysięgniku przed mostkiem; ekran dokłada gra
         z.dodaj(loft([KIER + [0, .006, -.012], KIER + [0, .018, -.028], KIER + [0, .0235, -.050]], [.012, .010, .014], [.004, .0035, .0035], M(8), 3), CARBON, 'kier', **kb)
         L = np.array([0, .9665, -.5820]); k = np.array([0, np.sin(.34), -np.cos(.34)]); z.dodaj(loft([L - k * .0490, L - k * .0468, L + k * .0468, L + k * .0490], [.0280, .0302, .0302, .0280], [.0045, .0062, .0062, .0045], [16, 8][lod > 0], 6), CARBON, 'kier', sz=.45, me=0., n='licznik')
+    if pel:  # dwa przewody spod kierownicy do główki, a przy kołach krótkie pętle do zacisku i przerzutki
+        for s in (-1, 1): z.dodaj(loft(krzywa([[s * .052, .9285, -.5180], [s * .044, .9080, -.5400], [s * .030, .8850, -.5340], [s * .018, .8720, -.5000], [s * .010, .8730, -.4560], [s * .008, .8800, -.4300]], [16, 6][lod]), .0027, .0027, [6, 3][lod], gora=(1, .2, 0)), GUMA, 'kier', sz=.55, n='przewod')
+        if lod == 0:
+            z.dodaj(loft(krzywa([[.0560, .3300, .3300], [.0590, .3370, .3720], [.0620, .3480, .4060], [.0640, .3370, .4260], [.0630, .3120, .4180], [.0600, .2960, .4020]], 14), .0023, .0023, 6, gora=(1, 0, .1)), GUMA, sz=.55, n='przewod')
+            z.dodaj(loft(krzywa([[-.0430, .4860, -.5480], [-.0510, .4640, -.5420], [-.0520, .4420, -.5460], [-.0480, .4280, -.5560]], 8), .0024, .0024, 6, gora=(1, 0, .1)), GUMA, 'kier', sz=.55, n='przewod')
+    for s in (-1, 1):  # tabliczka startowa na sztycy; numer maluje ten sam obraz co na plecach
+        c0 = st(.640) + [0, .004, .052]; P = np.array([c0 + [s * .0018, y, zz] for y, zz in ((-.023, .029), (-.023, -.029), (.023, -.029), (.023, .029))]); t = z.dodaj((P, [[0, 1, 2, 3]] if s > 0 else [[3, 2, 1, 0]]), BIALY, sz=.5, n='tabliczka'); t['w'] = 1; t['uv'] = [[(zz * -s) / .029, y / .023] for y, zz in ((-.023, .029), (-.023, -.029), (.023, -.029), (.023, .029))]
     # --- sztyca i siodło ---
-    z.dodaj(loft([st(.57), st(.66), st(.729)], [.0108, .0105, .0100], [.0165, .0160, .0140], M(12), 2.2, gora=(0, 0, 1)), CARBON, **kb)
+    z.dodaj(loft([st(.57), st(.66), st(.729)], [.0098, .0095, .0095], [.0230, .0215, .0180], M(12), 2.7, gora=(0, 0, 1)), CARBON, **kb)
     t = np.linspace(0, 1, [22, 11, 6][lod]); zz = .252 - t * .262; w = np.interp(t, [0, .06, .2, .38, .55, .75, .93, 1], [.034, .060, .0715, .060, .036, .0235, .0205, .012]); yy = np.interp(t, [0, .12, .4, .7, 1], [.997, .9965, .9895, .9900, .9855]); gr = np.interp(t, [0, .06, .3, .6, 1], [.010, .020, .026, .024, .012]); sek = [(-1, -1), (-.985, -.52), (-.93, -.16), (-.72, -.035), (-.36, .0), (-.10, -.10), (0, -.16), (.10, -.10), (.36, .0), (.72, -.035), (.93, -.16), (.985, -.52), (1, -1)] if lod < 1 else [(-1, -1), (-.93, -.16), (-.5, 0), (.5, 0), (.93, -.16), (1, -1)]
     m = len(sek); P = np.array([[a * w[i], yy[i] + b * gr[i] + (.004 * (1 - abs(a)) if lod else 0), zz[i]] for i in range(len(t)) for a, b in sek]); F = [[i * m + j, (i + 1) * m + j, (i + 1) * m + j + 1, i * m + j + 1] for i in range(len(t) - 1) for j in range(m - 1)] + [[i * m + m - 1, (i + 1) * m + m - 1, (i + 1) * m, i * m] for i in range(len(t) - 1)] + [list(range(m)), list(range(len(P) - 1, len(P) - m - 1, -1))]; z.dodaj((P, F), CARBON, sz=.5, kat=50, n='siodlo')
     if lod == 0:
@@ -75,13 +84,21 @@ def rower(lod=0):
         z.dodaj(loft([st(.721) + [0, 0, -.018], st(.721) + [0, 0, .020]], [.026, .026], [.009, .009], M(10), 3), CIEMNY, sz=.4, me=.5)
     # --- koła ---
     for sr, ko, tyl in ((PRZ, 'przod', 0), (TYL, 'tyl', 1)):
-        seg = [72, 28, 18][lod]; f = np.linspace(0, np.pi * 2, [11, 5, 3][lod], endpoint=False) + (.0 if lod < 2 else np.pi / 2); z.dodaj(obrot(np.c_[.0138 * np.cos(f), .3262 + .0138 * np.sin(f)], sr, seg, True), GUMA, ko, sz=.82, kat=60, n='opona')
-        pr = [(-.0105, .3165), (-.0132, .3130), (-.0140, .3010), (-.0118, .2850), (-.0065, .2755), (0, .2735), (.0065, .2755), (.0118, .2850), (.0140, .3010), (.0132, .3130), (.0105, .3165)] if lod == 0 else [(-.0125, .3165), (-.0138, .300), (0, .2735), (.0138, .300), (.0125, .3165)] if lod == 1 else [(-.0135, .3165), (0, .2735), (.0135, .3165)]; z.dodaj(obrot(pr, sr, seg), c3(.020, .020, .023), ko, sz=.30, me=.2, kat=50, n='obrecz')
+        seg = [72, 44, 20][lod]; op = lambda *k: [(.0138 * np.cos(np.radians(q)), .3262 + .0138 * np.sin(np.radians(q))) for q in k]
+        if lod == 2: z.dodaj(obrot(op(90, 210, 330), sr, seg, True), GUMA, ko, sz=.82, kat=60, n='opona')
+        else:
+            bok = (-48, -20, 6, 26) if lod == 0 else (-44, 22); wierzch = (154, 132, 111, 90, 69, 48, 26) if lod == 0 else (158, 112, 68, 22)
+            z.dodaj(tasma(op(*wierzch), sr, seg), GUMA, ko, sz=.80, kat=60, n='opona')['w'] = 1
+            for k in ([180 - q for q in bok], bok[::-1]): z.dodaj(tasma(op(*k), sr, seg), BOK, ko, sz=.86, kat=60, n='opona')['w'] = 1
+        if lod == 2: z.dodaj(obrot([(-.0140, .3165), (0, .2620), (.0140, .3165)], sr, seg), c3(.020, .020, .023), ko, sz=.30, me=.2, kat=50, n='obrecz')
+        else:  # stożek 55 mm: brzeg, cienki pasek w kolorze drużyny, spód
+            brzeg = [(.0105, .3165), (.0134, .3130), (.0146, .3010), (.01455, .2965)] if lod == 0 else [(.0118, .3165), (.0145, .2965)]; pas = [(.01455, .2965), (.0143, .2905)]; dno = [(.0143, .2905), (.0123, .2755), (.0072, .2652)] if lod == 0 else [(.0143, .2905)]; lu = lambda l: [(-x, r) for x, r in l[::-1]]
+            for pr, ko_ in ((brzeg, 0), (pas, 1), (dno + [(0, .2620)] + lu(dno), 0), (lu(pas), 1), (lu(brzeg), 0)): z.dodaj(tasma(pr, sr, seg), PAS if ko_ else c3(.020, .020, .023), ko, sz=.34 if ko_ else .27, me=.1 if ko_ else .2, kat=50, n='pasek' if ko_ else 'obrecz')['w'] = 1
         if lod == 2: continue
         hp = [(-.048, .008), (-.040, .010), (-.036, .024), (-.031, .024), (-.027, .013), (.015, .013), (.019, .022), (.023, .022), (.028, .011), (.048, .008)] if not tyl else [(-.055, .009), (-.042, .011), (-.037, .026), (-.031, .026), (-.027, .016), (.004, .016), (.008, .025), (.013, .025), (.018, .017), (.055, .010)]; z.dodaj(obrot(hp if lod == 0 else [hp[0], hp[2], hp[6], hp[-1]], sr, [20, 8][lod]), CIEMNY, ko, sz=.3, me=.7, n='piasta')
         ns = [24, 14][lod]; a, h, k = [], [], 0; gr1 = gr2 = .0014 if lod == 0 else .0021
         for i in range(ns):
-            st_ = -1 if i % 2 else 1; kat = i / ns * 2 * np.pi; sk = (.55 if (i // 2) % 2 else -.55) * (1 if tyl or st_ < 0 else 0); r0 = np.array([np.sin(kat + sk), np.cos(kat + sk)]) * .0225; r1 = np.array([np.sin(kat), np.cos(kat)]) * .276; x0 = (-.0335 if st_ < 0 else (.0105 if tyl else .021)); A = sr + [x0, *r0]; B = sr + [0, *r1]; t_ = jd(B - A); n1 = jd(np.cross(t_, [1, 0, 0])); n2 = np.cross(t_, n1)
+            st_ = -1 if i % 2 else 1; kat = i / ns * 2 * np.pi; sk = (.55 if (i // 2) % 2 else -.55) * (1 if tyl or st_ < 0 else 0); r0 = np.array([np.sin(kat + sk), np.cos(kat + sk)]) * .0225; r1 = np.array([np.sin(kat), np.cos(kat)]) * .2645; x0 = (-.0335 if st_ < 0 else (.0105 if tyl else .021)); A = sr + [x0, *r0]; B = sr + [0, *r1]; t_ = jd(B - A); n1 = jd(np.cross(t_, [1, 0, 0])); n2 = np.cross(t_, n1)
             P = np.array([A + n1 * gr2, A + n2 * gr1, A - n1 * gr2, A - n2 * gr1, B + n1 * gr2, B + n2 * gr1, B - n1 * gr2, B - n2 * gr1]); a.append(P); h += [[k + j, k + (j + 1) % 4, k + 4 + (j + 1) % 4, k + 4 + j] for j in range(4)]; k += 8
         z.dodaj((np.concatenate(a), h), c3(.05, .05, .055), ko, sz=.35, me=.5, kat=179, n='szprychy')
         # tarcza hamulca z lewej, zacisk na ramie i widelcu
@@ -104,7 +121,7 @@ def rower(lod=0):
             if lod == 0: z.dodaj(walec(BB + [X + .004, 0, 0] + w(.0890), BB + [X + .0078, 0, 0] + w(.0890), .0042, 10, .0036), METAL, 'korba', sz=.3, me=.85, kat=30)
         KAS = [34, 30, 27, 24, 21, 19, 17, 15, 14, 13, 12, 11]; PR = lambda zb: .0127 / 2 / np.sin(np.pi / zb)
         if lod == 0:
-            for i, zb in enumerate(KAS): z.dodaj(zebatka(.0190 + i * .00196, PR(zb), max(.012, PR(zb) - .0135), zb, .00065, TYL, .0017, 2), METAL * (.8 if i % 2 else 1), 'kaseta', sz=.30, me=.85, kat=30, n='kaseta')
+            for i, zb in enumerate(KAS): z.dodaj(zebatka(.0190 + i * .00196, PR(zb), max(.012, PR(zb) - .0135), zb, .00065, TYL, .0017, 2), METAL, 'kaseta', sz=.34, me=.85, kat=30, n='kaseta')
             z.dodaj(obrot([(.0415, .010), (.0425, .0165), (.0432, .0165), (.0432, .009)], TYL, 24), CIEMNY, 'kaseta', sz=.3, me=.8, kat=30); z.dodaj(obrot([(.0175, .020), (.0175, .034), (.0410, .013)], TYL, 24), CIEMNY * .5, 'kaseta', sz=.6, me=.5, kat=30)
         else: z.dodaj(obrot([(.0180, .030), (.0185, .068), (.0230, .060), (.0300, .042), (.0400, .023), (.0410, .009)], TYL, 14), METAL * .8, 'kaseta', sz=.32, me=.85, kat=30, n='kaseta')
     # korby: prawa (s=1) do przodu, lewa do tyłu, tak ustawia je kąt 0

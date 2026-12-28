@@ -1,0 +1,4 @@
+// Gra na tym komputerze: node tools/pokaz.mjs [katalog] [port]. Tylko adres lokalny.
+import fs from 'fs'; import http from 'http'; import path from 'path';
+const D = path.resolve(process.argv[2] || 'build/wyj/pokaz'), port = +(process.argv[3] || 8830), typ = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 'text/css', webp: 'image/webp', mp3: 'audio/mpeg', woff2: 'font/woff2' };
+http.createServer((q, r) => { const f = path.join(D, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); if (!f.startsWith(D) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': typ[f.split('.').pop()] || 'application/octet-stream', 'content-length': fs.statSync(f).size, 'cache-control': 'no-store' }); if (q.method === 'HEAD') return r.end(); fs.createReadStream(f).pipe(r); }).listen(port, '127.0.0.1', () => console.log(`http://localhost:${port}/`));

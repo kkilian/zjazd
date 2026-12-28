@@ -2,8 +2,8 @@
 // Dwa rodzaje: rozmowy (`dl`, 15-45 s) płyną, dopóki nic się nie dzieje; wejścia na zdarzenia przerywają je w miejscu cięcia, po czym rozmowa zwykle wraca.
 // Warunek jest sprawdzany tuż przed odtworzeniem, a w rozmowie jeszcze raz przy każdym cięciu, więc spóźnione albo nieprawdziwe zdanie po prostu nie pada.
 // Nagrania robi tools/komentarz.mjs, leżą w d/komentarz.bin, a spis w glosy.js: klucz: [od bajtu, do bajtu, sekundy, cięcia]; cięcie ze znakiem minus: dalej mówi Andrzej.
-import { GLOSY } from './glosy.js'; import { KWESTIE, tury, czysto } from './kwestie.js';
-export { KWESTIE };
+import { GLOSY as GLOSY1 } from './glosy.js'; import { GLOSY2 } from './glosy2.js'; import { KWESTIE as KWESTIE1, KWESTIE2, tury, czysto } from './kwestie.js'; import { TEMATY2, TEMATY3, NIE3, stan2, skrotDec, skrotDruz } from './tematy2.js';
+const GLOSY = { ...GLOSY1, ...GLOSY2 }; export const KWESTIE = { ...KWESTIE1, ...KWESTIE2 }; // drugi zestaw (akty 1 i 2, przewijania) ma własny plik d/komentarz-2.bin
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const BNS = 3000; // bajtów na sekundę: mp3 o stałych ramkach (24 kb/s, 24 kHz), więc rozmowę da się wznowić od środka
 
@@ -88,28 +88,35 @@ const TEMATY = [
   ...kazdy(R5, id => T('meta_' + id, 10, x => x.od('meta', id) < 3 && x.J[0].id === id, { kto: id, r: ['meta', 99], po: ['metas'] })), odp('metas', x => x.J[1].t !== null && x.J[1].t - x.J[0].t < .15), ...[2, 3, 4, 5, 6].map(k => T('metam_' + k, 8, x => x.od('meta', 'ty') < 9 && x.m === k && !x.W.peloton.zlapal, { kto: 'ty' })), T('metam_p', 8, x => x.od('meta', 'ty') < 9 && x.m > 1 && x.W.peloton.zlapal, { kto: 'ty' }),
   ...['wczesnie', 'tunel', 'zjazd', 'finisz'].map(k => T('metae_' + k, 5, x => x.ile('blad', k) > 0 && !x.przej && x.m > 1 && miedzy(x.od('meta', 'ty'), 4, 18), { kto: 'ty' })),
 ];
-for (const q of TEMATY) if (q.po) q.po = q.po.filter(g => KWESTIE[g]);
+TEMATY.push(...TEMATY3); TEMATY.find(q => q.g === 'otw').r = ['otw', 999]; for (const q of TEMATY) if (q.po) q.po = q.po.filter(g => KWESTIE[g]);
 
 const PO = /^(meta|wyg|drugi|dalej|konec|wroc)/; // za metą już tylko o wyniku
 // ile ciszy przed kolejnym wejściem, zależnie od ważności: w transmisji prawie nic, w siodle dużo
 const cisza = (w, j) => w >= 8 ? .05 : j ? w >= 7 ? .3 : w >= 6 ? 3 : 9 : w >= 6 ? .15 : w >= 4 ? .45 : .8;
 
 export class Komentarz {
-  constructor(dz, { plik = 'd/komentarz.bin' } = {}) { this.dz = dz; this.plik = plik; this.il = {}; try { this.il = JSON.parse(localStorage.getItem('zjazd.komentarz2') || '{}'); } catch { /* bez pamięci */ } this.x = { k: this }; this.zegar = () => performance.now() / 1000; this.nowy(1); if (typeof window !== 'undefined') setTimeout(() => this.laduj(), 1500); }
+  constructor(dz, { plik = 'd/komentarz.bin' } = {}) { this.dz = dz; this.plik = plik; this.plik2 = plik.replace('.bin', '-2.bin'); this.akt = 2; this.pam = {}; this.dec = {}; this.il = {}; try { this.il = JSON.parse(localStorage.getItem('zjazd.komentarz2') || '{}'); } catch { /* bez pamięci */ } this.x = { k: this }; this.zegar = () => performance.now() / 1000; this.nowy(1); if (typeof window !== 'undefined') setTimeout(() => this.laduj(), 1500); }
   // cały plik w pamięci to mp3, rozkodowuje się tylko to, co zaraz zagra; to, co leży na początku pliku, można mówić, zanim dojdzie reszta
   async laduj() {
-    if (this.b || this.laduje) return; this.laduje = true; const ile = Math.max(0, ...Object.values(GLOSY).map(g => g[1])); if (!ile) return;
-    try { const r = await fetch(this.plik); if (!r.ok) throw new Error(r.status); const c = r.body.getReader(), b = new Uint8Array(ile); let n = 0; this.b = b; this.jest = 0; for (;;) { const { done, value } = await c.read(); if (done) break; b.set(value.subarray(0, ile - n), n); this.jest = n = Math.min(ile, n + value.length); } } catch (e) { console.warn('komentarz', e.message); this.laduje = false; this.b = null; }
+    if (this.akt < 2 && !this.b2) await this.sciagnij(2); if (!this.b) await this.sciagnij(1); // w aktach 1 i 2 najpierw ich własny plik, potem duży
   }
+  async sciagnij(n) {
+    const B = n > 1 ? 'b2' : 'b', J = n > 1 ? 'jest2' : 'jest', L = 'laduje' + n; if (this[B] || this[L]) return; this[L] = true; const ile = Math.max(0, ...Object.values(n > 1 ? GLOSY2 : GLOSY1).map(g => g[1])); if (!ile) return;
+    try { const r = await fetch(n > 1 ? this.plik2 : this.plik); if (!r.ok) throw new Error(r.status); const c = r.body.getReader(), b = new Uint8Array(ile); let m = 0; this[B] = b; this[J] = 0; for (;;) { const { done, value } = await c.read(); if (done) break; b.set(value.subarray(0, ile - m), m); this[J] = m = Math.min(ile, m + value.length); } } catch (e) { console.warn('komentarz', e.message); this[L] = false; this[B] = null; if (n > 1) this.akt2Brak = true; }
+  }
+  // następna przełęcz tego samego etapu: zostaje pamięć decyzji i to, co już padło
+  przesiadka(o) { this.ustawAkt(o?.wys?.id ?? o?.tr?.id); }
+  ustawAkt(id) { const a = id === 'gavia' ? 0 : id === 'mortirolo' ? 1 : 2; if (a !== this.akt) { this.akt = a; this.agr = null; if (typeof window !== 'undefined') this.laduj(); } }
   nowy(ziarno = 1) {
-    this.z = 1 + Math.abs(Math.floor(ziarno) * 48271 + 11) % 2147483645; for (let i = 0; i < 4; i++) this.los(); this.kaprys = this.los(); this.zeg = this.rz = 0; this.ost = null; this.tik = -1; this.sk = 0; this.skG = null; this.skN = {}; this.slysz = {}; this.byly = new Set(); this.kiedy = {}; this.rodz = {}; this.zd = []; this.his = []; this.hT = 0; this.mowa = null; this.wroc = null; this.ostKon = -9; this.ostR = -99; this.ostMost = -99; this.oddech = 0; this.odp = null; this.ostKto = null; this.lid = null; this.kolo = this.czub = 0; this.przej = null; this.kryt = false; this.ciszaDo = 0; this.napis = null; this.dz?.zamilknij?.('tv');
+    this.z = 1 + Math.abs(Math.floor(ziarno) * 48271 + 11) % 2147483645; for (let i = 0; i < 4; i++) this.los(); this.kaprys = this.los(); this.zeg = this.rz = 0; this.ost = null; this.tik = -1; this.sk = 0; this.skG = null; this.skN = {}; this.slysz = {}; if (this.ciag) this.pam = { ...this.pam, ...this.dec }; else { this.pam = {}; this.byly = new Set(); } this.ciag = false; this.dec = {}; this.kPyt = {}; this.m2 = null; this.agr = null; this.kiedy = {}; this.rodz = {}; this.zd = []; this.his = []; this.hT = 0; this.mowa = null; this.wroc = null; this.ostKon = -9; this.ostR = -99; this.ostMost = -99; this.oddech = 0; this.odp = null; this.ostKto = null; this.lid = null; this.kolo = this.czub = 0; this.przej = null; this.kryt = false; this.ciszaDo = 0; this.napis = null; this.przew = null; const S = this.skr; if (S && !S.koniec && this.zegar() < S.do) { this.mowa = { k: S.k, w: 6, od: 0, do: Math.min(20, S.do - this.zegar()), koniec: false, dl: false, sek: 9, skad: 0 }; S.M = this.mowa; } /* spięcie z przewijania może się dokończyć już na podjeździe */ else this.dz?.zamilknij?.('tv');
   }
   los() { return (this.z = this.z * 16807 % 2147483647) / 2147483647; }
   cisza() { this.mowa = null; this.odp = null; this.wroc = null; this.napis = null; this.ostKon = this.rz; this.dz?.zamilknij?.('tv'); }
 
   zdarzenie(z, wys, bike) {
+    if (z.co === 'pociag' || z.co === 'zmiana') z = { ...z, kto: skrotDruz(z.kto) }; else if (z.co === 'pytanie') this.kPyt[skrotDec(z.kto)] = this.zeg; else if (z.co === 'decyzja') this.dec[skrotDec(z.kto)] = { wybor: z.komu, zeg: this.zeg, akt: this.akt }; else if (z.co === 'oddanie' || z.co === 'przejecie') this.kPyt = {};
     this.zd.push({ co: z.co, kto: z.kto, komu: z.komu, ile: z.ile, zeg: this.zeg }); if (z.co === 'oddanie') this.przej = null; if (z.co === 'wyprzedzenie' && z.kto === 'ty') { const r = wys.jada.find(r => r.id === z.komu); this.wewn = r ? Math.sign(wys.dr.wez(wys.ja.s, {}).k) * Math.sign(wys.ja.off - r.off) : 0; }
-    if (z.co === 'przejecie') { this.przej = { zeg: this.zeg, m: wys.miejsce, klasa: wys.klasa, sek: this.x.sek || 0 }; this.odp = this.wroc = null; if (this.mowa && this.mowa.w < 8) this.cisza(); }
+    if (z.co === 'przejecie') { this.przej = { zeg: this.zeg, m: wys.miejsce, poz: wys.pozycja, klasa: wys.klasa, sek: this.x.sek || 0 }; this.odp = this.wroc = null; if (this.mowa && this.mowa.w < 8) this.cisza(); }
   }
 
   stan(wys, bike, tryb, uj) {
@@ -118,17 +125,17 @@ export class Komentarz {
     const A = this.agr ||= wys.dr.agrafki.filter(a => a <= me), zj = A.filter(a => a > sz && a > L.s), prz = A.filter(a => a <= L.s).pop(), m = J.indexOf(ja) + 1, przed = m > 1 && J[m - 2].t === null ? J[m - 2] : null, kto = uj?.kto?.id ?? uj?.kto;
     const pas = (co, q, komu) => z => z.co === co && (q === undefined || z.kto === q) && (komu === undefined || z.komu === komu);
     return Object.assign(x, { t, sz, me, J, L, D, ty: ja, b: bike, W: wys, m, za, zeg: this.zeg, wiek: this.zeg, tempo: wys.typ.tempo, j: tryb === 'jazda', uj: uj?.rodzaj, kto, widac: tryb === 'jazda' ? ja : wys.wsz.find(r => r.id === kto),
-      pod: L.s < sz, tyPod: ja.s < sz, doSz: sz - L.s, tyDoSz: sz - ja.s, doMety: L.t !== null ? -1 : me - L.s, tyDoMety: me - ja.s, tun: wys.tunel ?? sz - 170, stromo: wys.stromo ?? sz - 500, sek: za(ja), luka: za(D), lukaM: L.s - D.s, rozp: L.s - J[5].s, pel: t - wys.kiedy(L, Math.max(0, wys.peloton.s)), prz: przed, zostalo: zj.length, poAgr: L.s - (prz ?? -1e4), lidOd: this.zeg - this.lid.zeg,
+      pod: L.s < sz, tyPod: ja.s < sz, doSz: sz - L.s, tyDoSz: sz - ja.s, doMety: L.t !== null ? -1 : me - L.s, tyDoMety: me - ja.s, tun: wys.tunel ?? sz - 170, stromo: wys.stromo ?? sz - 500, sek: za(ja), luka: za(D), lukaM: L.s - D.s, akt: this.akt, dec: this.dec, pam: this.pam, kPyt: this.kPyt, rozp: L.s - (J[5] || J.at(-1)).s, pel: this.akt < 2 ? 99 : t - wys.kiedy(L, Math.max(0, wys.peloton.s)), prz: przed, zostalo: zj.length, poAgr: L.s - (prz ?? -1e4), lidOd: this.zeg - this.lid.zeg,
       kolo: this.kolo, czub: this.czub, przej: this.przej, wP: this.przej ? this.zeg - this.przej.zeg : 1e9, kryt: this.kryt, ostKto: this.ostKto, wewn: this.wewn, atakujacy: wys.jada.find(r => r.id === [...this.zd].reverse().find(z => z.co === 'atak')?.kto),
       r: id => wys.jada.find(r => r.id === id), miejsce: id => J.findIndex(r => r.id === id) + 1, agr: s => Math.min(...A.map(a => Math.abs(a - s))), h: n => { const q = this.his; let w = null; for (let i = q.length - 1; i >= 0; i--) if (this.zeg - q[i].zeg >= n - .3) { w = q[i]; break; } return w && this.zeg - w.zeg < n + 2.5 ? w : null; },
-      od: (co, q, komu) => { for (let i = k.zd.length - 1; i >= 0; i--) if (pas(co, q, komu)(k.zd[i])) return k.zeg - k.zd[i].zeg; return 1e9; }, ile: (co, q) => k.zd.filter(pas(co, q)).length, ost: (co, q) => k.zd.filter(pas(co, q)).pop() });
+      od: (co, q, komu) => { for (let i = k.zd.length - 1; i >= 0; i--) if (pas(co, q, komu)(k.zd[i])) return k.zeg - k.zd[i].zeg; return 1e9; }, ile2: g => [...k.byly].filter(b => b.startsWith(g + '_')).length, ile: (co, q) => k.zd.filter(pas(co, q)).length, ost: (co, q) => k.zd.filter(pas(co, q)).pop() });
   }
 
   // wołane co klatkę; tryb: 'tv' | 'jazda' | 'meta' | 'powtorka'; skup 0..1: podgląd z góry w jazdzie; dt może być zwolnione, mowę liczy zegar prawdziwy
   klatka(dt, wys, bike, { tryb = 'tv', ujecie, skup = 0 } = {}) {
-    const teraz = this.zegar(), dr = this.ost === null ? dt : Math.min(.25, teraz - this.ost); this.ost = teraz; if (!wys || !(dt > 0)) return; if (typeof window !== 'undefined' && !this.b) this.laduj(); this.zeg += dt; this.rz += dr; const M = this.mowa; if (M && (M.koniec || this.rz > M.do)) this.koniecMowy(M);
-    this.kolo = bike.oslona > .5 ? this.kolo + dt : 0; if (this.rz - this.tik < .08) return; this.tik = this.rz; const x = this.stan(wys, bike, tryb, ujecie), uz = this.zeg - (this.ostZeg ?? 0); this.ostZeg = this.zeg; this.czub = x.m === 1 && x.tyPod ? this.czub + uz : 0;
-    if (this.zeg >= this.hT) { this.hT = this.zeg + 1; this.his.push({ zeg: this.zeg, m: x.m, sek: x.sek, luka: x.luka, lukaM: x.lukaM, lid: x.L.id, pel: x.pel, v: x.ty.v, s: x.ty.s, przM: x.prz ? x.prz.s - x.ty.s : 1e9 }); if (this.his.length > 60) this.his.shift(); }
+    const teraz = this.zegar(), dr = this.ost === null ? dt : Math.min(.25, teraz - this.ost); this.ost = teraz; if (!wys || !(dt > 0)) return; this.ustawAkt(wys.id); if (typeof window !== 'undefined' && (!this.b || this.akt < 2 && !this.b2) && !((this.proba_ -= dr) > 0)) { this.proba_ = 4; this.laduj(); } if (tryb === 'przewijanie') return this.przewijanie(wys, bike); this.zeg += dt; this.rz += dr; const M = this.mowa; if (M && (M.koniec || this.rz > M.do)) this.koniecMowy(M);
+    this.kolo = bike.oslona > .5 ? this.kolo + dt : 0; if (this.rz - this.tik < .08) return; this.tik = this.rz; const x = this.stan(wys, bike, tryb, ujecie); if (this.akt < 2) stan2(x, this, wys, bike); const uz = this.zeg - (this.ostZeg ?? 0); this.ostZeg = this.zeg; this.czub = x.m === 1 && x.tyPod ? this.czub + uz : 0;
+    if (this.zeg >= this.hT) { this.hT = this.zeg + 1; this.his.push({ zeg: this.zeg, m: x.m, sek: x.sek, luka: x.luka, lukaM: x.lukaM, lid: x.L.id, pel: x.pel, v: x.ty.v, s: x.ty.s, przM: x.prz ? x.prz.s - x.ty.s : 1e9, poz: x.poz, wGr: x.wGr, ileF: x.ileF, przew: x.przewaga }); if (this.his.length > 60) this.his.shift(); }
     if (skup < .3) this.sk = 0; else if (skup > .6 && !this.sk) this.sk = 1; if (this.sk || skup > .3) { if (this.sk === 1 && !this.mowa && this.dz?.mowi !== 'radio') { this.sk = 2; this.zGory(x); } x.skup = true; } else x.skup = false;
     if (this.mowa?.dl) this.rozmowa(this.mowa, x); else this.wybierz(x);
   }
@@ -146,10 +153,29 @@ export class Komentarz {
   utnij() { this.ostR = this.rz; this.mowa = null; this.napis = null; this.ostKon = this.rz; this.oddech = .3; this.dz?.zamilknij?.('tv', .14); }
   // wraca się od ostatniego cięcia; jeśli z tej wypowiedzi padło już więcej niż chwila, to od następnego, żeby nikt nie powtarzał tego samego zdania
   odloz(M, i, p = this.rz - M.od + M.skad) { const c = n => n ? Math.abs(M.ciecia[n - 1] ?? M.sek) : 0; if (p - c(i) > 1.2) i++; if (M.sek - c(i) > 5 && M.wrocil < 2) this.wroc = { n: M.wrocil, q: M.temat, v: M.v, i, c: c(i), kto: i ? M.ciecia[i - 1] < 0 ? 'A' : 'M' : M.v.kto, rz: this.rz }; }
-  doKreski(x) { return Math.min(x.doMety > 0 ? x.doMety / Math.max(4, x.L.v) : 99, x.doSz > 0 ? x.doSz / Math.max(3, x.L.v) : 99); } // sekundy do kreski na mecie i na premii
+  doKreski(x) { if (this.akt < 2) return Math.max(0, x.me - x.ty.s) / Math.max(2, x.ty.v) + 6; /* tu nie ma kreski, tylko przejście do przewijania */ return Math.min(x.doMety > 0 ? x.doMety / Math.max(4, x.L.v) : 99, x.doSz > 0 ? x.doSz / Math.max(3, x.L.v) : 99); } // sekundy do kreski na mecie i na premii
+
+  // --- przewijanie: jedno spięcie, co się stało, a po wyborze gracza jedno zdanie o nim. Klatek wtedy nie ma (świat się wymienia), więc liczy się tylko sam dźwięk. ---
+  przewijanie(wys, bike) {
+    if (this.przew) return; this.przew = true; this.ciag = true; this.wroc = this.odp = null; const x = this.stan(wys, bike, 'tv', null); if (this.akt < 2) stan2(x, this, wys, bike); const str = x.fav ? (x.mg?.strata ?? 0) - (x.fav.strata ?? 0) : 0;
+    this.kol = (wys.ek || []).filter(r => r.jest && !r.zuzyty).length; this.zaG = !x.wUc && (x.za || str > 6);
+    this.ostG = this.akt > 1 ? null : this.akt ? this.zaG ? 'p2_t' : 'p2_f' : x.wUc ? 'p1_u' : this.zaG ? 'p1_t' : 'p1_f'; if (this.ostG) this.spiecie(this.ostG, this.mowa && !this.mowa.dl ? Math.max(0, this.mowa.do - this.rz) : 0); else this.skr = null;
+  }
+  // kronika: to, co oddaje miedzy() z etap.js; bez niej nie wiadomo, czy zjazd na całość nie skończył się w rowie, więc o nim się milczy
+  poWyborze(id, kronika) {
+    if (this.przew === null) return; const pech = kronika?.some(z => z.co === 'gleba' || z.co === 'defekt'), przewaga = this.akt === 0 && this.ostG !== 'p1_u' ? kronika?.find(z => z.co === 'przewaga')?.ile ?? 0 : 0, kiedy = () => this.skr && !this.skr.koniec ? Math.max(0, this.skr.do - this.zegar()) + .25 : .1;
+    const g = id === 'zjazd' ? kronika && !pech && 'pw_zjazd' : id === 'przod' && this.zaG ? this.akt === 0 && this.kol > 1 && 'pw_ciagna' : 'pw_' + id; if (g && KWESTIE2[g]) this.spiecie(g, kiedy());
+    const u = miedzy(przewaga, 110, 135) ? 'uc_120' : miedzy(przewaga, 168, 195) ? 'uc_180' : null; if (u && kiedy() < 6) this.spiecie(u, kiedy());
+  }
+  // po ilu sekundach zacząć; późniejsze spięcie czeka, aż wybrzmi poprzednie
+  spiecie(g, po) {
+    const k = g + '_1'; if (this.byly.has(k) || !this.ma(k)) return; this.byly.add(k); const S = this.skr = { k, do: this.zegar() + po + this.sek({ k, w: KWESTIE2[g][0] }) + .3, koniec: false }; if (!po || this.mowa?.dl) this.utnij();
+    const mow = () => { if (this.proba) return this.proba({ k, w: KWESTIE2[g][0] }, S.do - this.zegar(), { w: 5 }, this.x); this.dz?.glos?.(this.bajty(k), { kanal: 'tv', glosnosc: 1 })?.then?.(() => { S.koniec = true; if (S.M) S.M.koniec = true; }); }; po > .05 && !this.proba ? setTimeout(mow, po * 1000) : mow();
+  }
 
   // gracz w siodle przytrzymał podgląd z góry: jedno krótkie zdanie o sytuacji i nic więcej do końca podglądu
   zGory(x) {
+    if (this.akt < 2) { const q = TEMATY2.filter(q => q.gora && q.war(x)).map(q => ({ q, v: this.wariant(q, x) })).filter(o => o.v).sort((a, b) => b.q.w - a.q.w)[0]; return q && this.powiedz({ ...q.q, w: 7 }, q.v, x); }
     const K = [], d = (g, w, r) => KWESTIE[g] && K.push({ g, w, r }), okno = (T, v) => T.find(q => miedzy(v, q[1], q[2])); for (const r of x.W.ry) { if (x.pod && x.od('odpada', r.id) < 10 && x.za(r) > 1.3 && x.od('atak', r.id) > 14) d('odp_' + r.id, 4.5); if (x.pod && r.bomba > 1 && x.od('bomba', r.id) < 10) d('bomba_' + r.id, 4.5); }
     if (x.pod) d('prow_' + x.L.id, x.lidOd < 15 ? 4 : 3); else if (x.lidOd < 25 || x.L.id === 'lindner') d('lid_' + x.L.id, 4); else if (x.m === 1) d('czolo', 3); const p = !x.W.peloton.zlapal && x.doMety > 350 && okno(PEL, x.pel), c = x.m > 1 && okno(DOC, x.sek), l = okno(LUK, x.luka); if (p) d(p[0], 3, ['pel', 30]); if (c) d(c[0], 3, ['gap', 24]); if (l) d(l[0], 2.5, ['gap', 24]);
     let naj = null, np = -1; for (const q of K) { if (q.g === this.skG) continue; KWESTIE[q.g].forEach((t, i) => { const k = `${q.g}_${i + 1}`, n = this.slysz[k]; if (!this.ma(k) || n !== undefined && this.rz - n < 25) return; const o = q.w - (this.skN[q.g] || 0) * .9 + this.los(); if (o > np) { np = o; naj = { q, v: this.zWariantu(q.g, i) }; } }); }
@@ -158,8 +184,8 @@ export class Komentarz {
 
   // najlepsze wejście w tej chwili; M: trwająca wypowiedź, w którą trzeba by wejść
   kandydat(x, M) {
-    const cicho = this.rz - this.ostKon, O = this.odp && this.rz < this.odp.do ? this.odp : null, radio = x.j && (this.dz?.mowi === 'radio' || x.W.kom?.length && x.t - x.W.ostR > 6.4), kr = this.doKreski(x); let naj = null, np = -1; const dyr = this.dz?.mowi === 'radio', po = x.ty.t !== null; if (dyr && O) O.do = Math.max(O.do, this.rz + 2.5); // odpowiedź poczeka, aż dyrektor skończy
-    for (const q of TEMATY) {
+    const cicho = this.rz - this.ostKon, O = this.odp && this.rz < this.odp.do ? this.odp : null, radio = x.j && (this.dz?.mowi === 'radio' || x.W.kom?.length && x.t - x.W.ostR > 6.4), kr = this.doKreski(x); let naj = null, np = -1; const dyr = this.dz?.mowi === 'radio', po = x.ty.t !== null && this.akt > 1; if (dyr && O) O.do = Math.max(O.do, this.rz + 2.5); // odpowiedź poczeka, aż dyrektor skończy
+    for (const q of this.akt < 2 ? TEMATY2 : TEMATY) {
       const w = q.w, jest = !!O && O.g.includes(q.g); if (q.odp && !jest || q.dl && (M || x.j) || dyr && w < 10 || po && !PO.test(q.g)) continue; if (x.j && !q.j && !jest && w < 6) continue; if (M && !M.dl && !(w >= 8 && w > M.w && (M.w < 7 || w >= 9) && (w >= 9 || this.rz - M.od > .6))) continue; if (M?.dl && w < 4.5) continue; if (radio && w < 8 || this.rz < this.ciszaDo && w < 7 || x.skup && w < 8) continue;
       if (!M && cicho < (jest ? q.czekaj || .2 : cisza(w, x.j) + (w < 6 ? this.oddech : 0))) continue; const bylo = this.kiedy[q.g]; if (bylo !== undefined && (!q.co || this.zeg - bylo < q.co)) continue; if (q.r && this.zeg - (this.rodz[q.r[0]] ?? -1e9) < q.r[1]) continue; if (!q.dl && !q.war(x)) continue;
       let p = w + (jest ? 2.2 - O.g.indexOf(q.g) * .25 : 0) + (q.kto && q.kto === x.kto ? .7 : 0) + this.los() * .8; const v = this.wariant(q, x); if (!v) continue; if (q.dl) { p += (this.rz - this.ostR < 25 ? 0 : 2.4) - Math.min(2, .5 * (this.il[v.k] || 0)); if (Math.min(this.sek(v), Math.abs(this.ciecia(v)[1] ?? 99)) + 1.5 > kr) continue; } else if (w < 9 && this.sek(v) + (w < 8 ? 1 : .3) > kr) continue; /* musi się skończyć przed kreską, krzyk ma przed sobą ciszę */ if (p > np) { naj = { q, v }; np = p; }
@@ -173,17 +199,18 @@ export class Komentarz {
   }
   // najrzadziej słyszany wariant, także z poprzednich wyścigów
   wariant(q, x) {
-    let naj = null, n = 1e9; const w = KWESTIE[q.g]; for (let i = 0; i < w.length; i++) { const k = `${q.g}_${i + 1}`; if (this.byly.has(k) && !(q.co && w.length === 1 && !q.dl) || q.v && !q.v(x, i + 1) || !this.ma(k)) continue; const p = (this.il[k] || 0) + this.los() * .9; if (p < n) { n = p; naj = i; } } return naj === null ? null : this.zWariantu(q.g, naj);
+    let naj = null, n = 1e9; const w = KWESTIE[q.g]; if (q.stare && w.filter((_, i) => !this.byly.has(`${q.g}_${i + 1}`)).length < 2) return null; /* w akcie 1 i 2 zostawia coś na finał */ for (let i = 0; i < w.length; i++) { const k = `${q.g}_${i + 1}`; if (this.byly.has(k) && !(q.co && w.length === 1 && !q.dl && this.akt > 1) || this.akt > 1 && NIE3.has(k) || q.v && !q.v(x, i + 1) || !this.ma(k)) continue; const p = (this.il[k] || 0) + this.los() * .9; if (p < n) { n = p; naj = i; } } return naj === null ? null : this.zWariantu(q.g, naj);
   }
   zWariantu(g, i) { const k = `${g}_${i + 1}`, w = KWESTIE[g][i]; return { k, nr: i + 1, w, kto: w.trim()[0], sek: this.sek({ k, w }) }; }
   sek(v) { return GLOSY[v.k]?.[2] ?? v.w.length / 15; }
   ciecia(v) { const g = GLOSY[v.k]; if (g) return g[3] || []; let t = 0; const L = tury(v.w), C = []; L.forEach((l, i) => { const b = czysto(l.t).length / 14.6 + .25; t += b; if (i < L.length - 1 && !/--$/.test(l.t)) C.push(+(L[i + 1].kto === 'A' ? -t : t).toFixed(2)); }); return C; } // bez nagrań: na oko, do symulacji
-  ma(k) { const g = GLOSY[k]; return this.proba ? true : !!g && !!this.b && g[1] <= this.jest; }
+  ma(k) { const g = GLOSY[k]; return this.proba ? true : !!g && (GLOSY2[k] ? !!this.b2 && g[1] <= this.jest2 : !!this.b && g[1] <= this.jest); }
+  bajty(k, skad = 0) { const g = GLOSY[k]; return (GLOSY2[k] ? this.b2 : this.b).slice(g[0] + Math.floor(skad * BNS / 72) * 72, g[1]); }
   powiedz(q, v, x, W) {
-    const g = GLOSY[v.k], skad = W?.c || 0, sek = v.sek - skad, M = this.mowa = { k: v.k, w: q.w, od: this.rz, do: this.rz + sek + .5, koniec: false, cisza: q.cisza, dl: !!q.dl, sek: v.sek, skad, v, nr: v.nr, temat: q, trwa: q.trwa, ciecia: q.dl ? this.ciecia(v) : [], i: W?.i || 0, wrocil: W ? (W.n || 0) + 1 : 0 }; if (this.wroc && q.g === this.wroc.q.g && !W) this.wroc = null;
+    const skad = W?.c || 0, sek = v.sek - skad, M = this.mowa = { k: v.k, w: q.w, od: this.rz, do: this.rz + sek + .5, koniec: false, cisza: q.cisza, dl: !!q.dl, sek: v.sek, skad, v, nr: v.nr, temat: q, trwa: q.trwa, ciecia: q.dl ? this.ciecia(v) : [], i: W?.i || 0, wrocil: W ? (W.n || 0) + 1 : 0 }; if (this.wroc && q.g === this.wroc.q.g && !W) this.wroc = null;
     this.byly.add(v.k); this.slysz[v.k] = this.rz; this.kiedy[q.g] = this.zeg; if (q.r) this.rodz[q.r[0]] = this.zeg + sek; if (q.kryt) this.kryt = true; if (q.kto) this.ostKto = q.kto; this.odp = q.po?.length ? { g: q.po, do: this.rz + sek + 3.2 } : null; this.napis = { tekst: czysto(v.w.trim().replace(/^[MA]: /gm, '').replace(/\n/g, ' ')), kto: v.kto === 'M' ? 'Marek' : 'Andrzej', klucz: v.k };
     if (!W) { this.il[v.k] = (this.il[v.k] || 0) + 1; try { localStorage.setItem('zjazd.komentarz2', JSON.stringify(this.il)); } catch { /* trudno */ } }
-    if (this.proba) return this.proba(v, sek, q, x, W); if (q.w >= 10) this.dz?.zamilknij?.('radio', .15); /* krzyk na mecie nie czeka na dyrektora */ const o = this.dz?.glos?.(this.b.slice(g[0] + Math.floor(skad * BNS / 72) * 72, g[1]), { kanal: 'tv', glosnosc: x.j ? (q.w >= 9 ? .95 : x.skup ? .9 : .6) : 1 }); // przerwane przez radio albo ważniejsze zdanie: wolne od razu; bez dźwięku liczy się sam czas
+    if (this.proba) return this.proba(v, sek, q, x, W); if (q.w >= 10) this.dz?.zamilknij?.('radio', .15); /* krzyk na mecie nie czeka na dyrektora */ const o = this.dz?.glos?.(this.bajty(v.k, skad), { kanal: 'tv', glosnosc: x.j ? (q.w >= 9 ? .95 : x.skup ? .9 : .6) : 1 }); // przerwane przez radio albo ważniejsze zdanie: wolne od razu; bez dźwięku liczy się sam czas
     o?.then?.(cale => { M.przerwane = !cale; if (cale || this.dz.mowi) M.koniec = true; });
   }
 }

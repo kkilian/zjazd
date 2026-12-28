@@ -6,7 +6,7 @@ const srv = http.createServer((q, r) => { const f = path.join(D, decodeURICompon
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', `--window-size=${w},${h}`] }), sp = s => new Promise(o => setTimeout(o, s * 1000)); let nr = 0;
 for (const f of fs.readdirSync(D)) if (f.startsWith(`${co}-${w}-`)) fs.unlinkSync(D + '/' + f);
 try { const p = await b.newPage(); await p.setViewport({ width: w, height: h, hasTouch: dot, isMobile: dot }); p.on('pageerror', e => kon.push('[wyjątek] ' + String(e.stack).slice(0, 400))); p.on('console', m => ['error', 'warn'].includes(m.type()) && kon.push(m.text().slice(0, 200)));
-  await p.goto(`http://127.0.0.1:${srv.address().port}/?dpr=1${dot ? '&dotyk' : ''}`); await p.waitForFunction('window.__gotowe||window.__blad', { timeout: 60000 }); 
+  await p.goto(`http://127.0.0.1:${srv.address().port}/?akt=${process.env.AKT || 3}&dpr=1${dot ? '&dotyk' : ''}`); await p.waitForFunction('window.__gotowe||window.__blad', { timeout: 60000 }); 
   if (co === 'klik') {
   const z = n => p.screenshot({ path: `${D}/klik-${w}-${String(nr++).padStart(2, '0')}-${n}.jpg`, type: 'jpeg', quality: 84 }), klik = s => dot ? p.tap(s) : p.click(s), st = async n => console.log(n.padEnd(14), await p.evaluate(() => `tryb ${__gra.tv.tryb} s ${__gra.bike.s.toFixed(0)} typ ${__gra.wys.typ?.id}`));
   await klik('#kolarze button'); await sp(.8); await st('typ'); await z('start');

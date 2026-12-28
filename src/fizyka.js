@@ -42,7 +42,7 @@ export function krecenie(T, st, pedal, calosc, limit, oslona, v, dt) {
   else { f = pedal <= .5 ? pedal * 2 : 1 + (pedal - .5) * 2 * T.mocniej * (.5 + .5 * Math.min(1, st.nogi / .25)); // na końcówce nóg stukanie daje coraz mniej
     if (st.pusto) f = Math.min(f, .8); }
   f = Math.min(f, limit) * clamp(1 - (v - T.obroty - (calosc ? 4 : 0)) / 6, 0, 1); // przy dużej prędkości brakuje przełożenia, w sprincie później
-  st.nogi = clamp(st.nogi + dt * (f > 1.01 ? -(((f - 1) / .35) ** 1.3) / T.zapas : .0105 * (1 - f) + .011 * oslona - .0016 * f * (1 - oslona)), 0, st.sufit);
+  st.nogi = clamp(st.nogi + dt * (f > 1.01 ? -(((f - 1) / .35) ** 1.3) / T.zapas : (.0105 * (1 - f) + .011 * oslona - .0016 * f * (1 - oslona)) * (T.odpocz ?? 1)), 0, st.sufit);
   st.pusto = st.nogi < (st.pusto ? .2 : .004); return f * T.tempo;
 }
 

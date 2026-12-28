@@ -1,40 +1,94 @@
-// Goniący peleton: 22 kolarzy w trzech rysowaniach (z bliska dokładniejsi, dalej uproszczeni, pod nimi miękki cień). Tylko obraz: gdzie jedzie, decyduje wyscig.js.
+// Tłum kolarzy: z tablic wyścigu (wys.tlum) robi 150 ludzi, każdego trochę innego. Tylko obraz: gdzie kto jedzie, decyduje wyścig.
+// Tu powstaje ruch, którego wyścig nie liczy (postawa, głowa, kołysanie), oraz wybór dokładności; samo rysowanie jest w tlum.js.
 import * as THREE from 'three';
-import { Krok, materialLekki, siatkaLekka, wczytajLekkiego } from './kolarz.js';
+import { FAZ, ILE_POZ, ILE_SYLWETEK, POZA, SZEROKO, Tlum } from './tlum.js';
+import { wczytajSzose } from './kolarz.js';
 import { obraz } from './obraz.js';
-const G = 9.81, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), los = i => { const x = Math.sin(i * 127.1 + 31.7) * 43758.5453; return x - Math.floor(x); };
-const RZEDY = [1, 2, 2, 3, 3, 3, 3, 2, 2, 1], KOLORY = [[0x18a0c8, 0x0d2a4a], [0xe8482c, 0xf4f0e4], [0x1f9a5a, 0xf2d13a], [0xf07818, 0x2a2f3a], [0x3a49c4, 0xe9ecf4], [0xf2c21a, 0x1c1f26], [0xb81f52, 0x8fd0e8]];
-const BLISKO = 8, ZASIEG = 26; // ilu najwyżej w dokładnej siatce i do ilu metrów
+const { sin, cos, abs, min, max, floor, hypot, PI, exp } = Math, G = 9.81, clamp = (v, a, b) => min(b, max(a, v)), gladko = t => t * t * (3 - 2 * t), los = i => { const x = sin(i * 127.1 + 31.7) * 43758.5453; return x - floor(x); };
+// Jaką część wysokości kadru zajmuje kolarz na granicy poziomu i ilu najwyżej może być na poziomie: pełny, bliski, średni, daleki; reszta to plamka
+const PROGI = [.62, .20, .070, .018], ILU = [4, 20, 46, 200], ILU_TEL = [2, 5, 18, 90], ZAPAS = 1.14;
+// karnacje względem tej, którą namalowany jest strój
+const KARNACJE = ['#d6a88c', '#c69675', '#b98a6a', '#b08264', '#bd8d6e', '#a5785a', '#cfa083', '#8a5f45', '#5d3f2d', '#c8987a'].map(h => { const a = new THREE.Color(h), b = new THREE.Color('#b08264'); return [a.r / b.r, a.g / b.g, a.b / b.b]; });
+// Peleton goniący ucieczkę (akt 3), gdy wyścig nie podaje tablic: rzędy od czoła, na przodzie pociąg jednej drużyny
+const RZEDY = [1, 1, 1, 2, 2, 3, 3, 4, 4, 3, 4, 3, 2, 1], ODSTEP = 1.95, DRUZ_AKT3 = [12, 12, 12, 12, 12, 0, 17, 9, 16, 13, 4, 11, 0, 21, 14, 19, 6, 18, 10, 17, 3, 15, 9, 20, 5, 2, 13, 16, 1, 8, 11, 4, 21, 14];
+
+class Ktos { // to, co widok pamięta o jednym kolarzu
+  constructor(i, druz, nr) {
+    const l = q => los(i * 13 + q); this.i = i; this.syl = floor(l(1) * ILE_SYLWETEK) % ILE_SYLWETEK; this.skala = .955 + .085 * l(2); this.skora = KARNACJE[floor(l(3) * KARNACJE.length) % KARNACJE.length]; this.but = l(4) < .55 ? 0 : 1 + floor(l(4) * 97) % 3; this.z = l(5); this.druz = druz; this.nr = nr;
+    this.f = l(6) * 2 * PI; this.kb = null; this.kr = 1; this.kk = l(7) * 6; this.t = l(8) * 60; this.pa = this.pb = POZA.klamki; this.mix = 1; this.pDo = 0; this.lubi = l(9); this.dal = 0; this.poz = 9; this.gy = this.gp = this.gyC = this.gpC = 0; this.gDo = l(10) * 5; this.zm = 0; this.fi = 0; this.od = 0; this.w = 0; this.nowy = true;
+  }
+}
 export class PelotonWidok {
   constructor(dr, scena, { telefon = false } = {}) {
-    this.dr = dr; this.scena = scena; this.k = []; let ds = 0, n = 0; const rz = telefon ? RZEDY.slice(0, 7) : RZEDY;
-    for (const ile of rz) { for (let i = 0; i < ile; i++, n++) this.k.push({ ds: ds + los(n) * .9, bok: (ile === 1 ? 0 : (i / (ile - 1) - .5) * 2) * (ile === 3 ? 1 : .62), z: los(n + 50), od: 0, kr: new Krok(los(n + 90)), kol: KOLORY[Math.floor(n * 3.7) % KOLORY.length].map(c => new THREE.Color(c)), nr: n % 30, fi: 0, odl: n }); ds += 2.5; }
-    this.kol = [...this.k]; this.dl = ds; this.p = {}; this.q = {}; this.M = new THREE.Matrix4(); this.e = new THREE.Euler(0, 0, 0, 'YXZ'); this.Q = new THREE.Quaternion(); this.P = new THREE.Vector3(); this.S = new THREE.Vector3(); this.sl = new THREE.Vector3(.4, 1, .3);
-    wczytajLekkiego().then(() => this.buduj());
+    this.dr = dr; this.scena = scena; this.tel = telefon; this.k = []; this.kol = []; this.q = {}; this.sl = new THREE.Vector3(.4, 1, .3); this.odw = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.licz = [0, 0, 0, 0, 0, 0]; this.ilu = telefon ? ILU_TEL : ILU; this.zeg = 0;
+    this.gotowe = Promise.all([wczytajSzose(), document.fonts.load('700 20px "Barlow Condensed"', 'AŁ0').catch(() => {})]).then(() => { if (!this.koniec) this.buduj(); });
   }
   buduj() {
-    const n = this.k.length, zrob = (nazwa, ile, cien) => {
-      const w = siatkaLekka(nazwa) || siatkaLekka('bliski'), g = new THREE.BufferGeometry(); g.setIndex(w.index); for (const a in w.attributes) g.setAttribute(a, w.attributes[a]); const A = { iR: 4, iA: 3, iB: 3, iN: 1 }, t = {}; for (const a in A) { t[a] = new THREE.InstancedBufferAttribute(new Float32Array(ile * A[a]), A[a]); t[a].setUsage(THREE.DynamicDrawUsage); g.setAttribute(a, t[a]); }
-      const { m, g: gl } = materialLekki(), o = new THREE.InstancedMesh(g, m, ile); o.customDepthMaterial = gl; o.castShadow = cien; o.receiveShadow = cien; o.frustumCulled = false; o.count = 0; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.scena.add(o); return { o, t, n: 0 };
-    };
-    this.bl = zrob('bliski', BLISKO, true); this.da = zrob('daleki', n, false);
-    const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d'), r = x.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, 'rgba(14,20,34,.62)'); r.addColorStop(.45, 'rgba(14,20,34,.42)'); r.addColorStop(1, 'rgba(14,20,34,0)'); x.setTransform(30, 0, 0, 62, 32, 64); x.fillStyle = r; x.fillRect(-2, -2, 4, 4);
-    this.ci = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.15, 2.3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), n); this.ci.frustumCulled = false; this.ci.count = 0; this.scena.add(this.ci);
-    const s = this.scena.children.find(o => o.isDirectionalLight); if (s) this.sl.copy(s.position).sub(s.target.position).normalize();
+    this.T = new Tlum(this.scena, { telefon: this.tel }); this.cienie(); this.slonce = this.scena.children.find(o => o.isDirectionalLight); if (this.slonce) this.sl.copy(this.slonce.position).sub(this.slonce.target.position).normalize();
   }
-  // s: czoło peletonu
-  klatka(dt, s, v, kam) {
-    if (!this.bl) return; const { bl, da, ci, dr, p, P, S, M, Q, e, sl } = this, L = dr.wez(s - this.dl / 2, p), daleko = Math.hypot(L.x - kam.position.x, L.z - kam.position.z) > 900 * Math.min(2.5, obraz.lupa); bl.n = da.n = 0; let nc = 0;
-    if (!daleko && s > 1) { this.kol.sort((a, b) => a.odl - b.odl); for (const k of this.kol) { // najbliżsi pierwsi: oni dostają dokładną siatkę
-      const si = s - k.ds - Math.sin(k.kr.t * .13 + k.z * 9) * .5; if (si < .5) continue; dr.wez(si + 4, this.q); const tor = clamp(this.q.k * 13, -1, 1), hw = this.q.hw, sz = Math.min(hw - .8, 1.9);
-      const off = clamp(tor * (hw - sz * .7 - .8) + k.bok * sz * (1 - .3 * Math.abs(tor)) + Math.sin(k.kr.t * .21 + k.z * 30) * .12, -(hw - .6), hw - .6), q = dr.punkt(si, off + k.od, p), dx = kam.position.x - q.px, dz = kam.position.z - q.pz, wz = dx * Math.cos(q.th) + dz * Math.sin(q.th), bo = -dx * Math.sin(q.th) + dz * Math.cos(q.th) + k.od, od = k.odl = Math.hypot(dx, dz, kam.position.y - q.py);
-      // nikt nie przejeżdża przez gracza: mijają go bokiem
-      const cel = wz > -3 && wz < 7 && Math.abs(bo) < 1.05 && od < 9 ? (bo > 0 ? bo - 1.05 : bo + 1.05) : 0; k.od += (cel - k.od) * Math.min(1, dt * 2.6);
-      const fi = Math.atan(v * v * q.k / G) * .9; k.fi += (clamp(fi, -.75, .75) - k.fi) * Math.min(1, dt * 6); k.kr.klatka(dt, v, q.spadek, k);
-      const w = od < ZASIEG * obraz.lupa && bl.n < BLISKO ? bl : da, j = w.n++, sk = 1 + .3 * clamp((od / obraz.lupa - 60) / 120, 0, 1); // z daleka trochę więksi, żeby grupę było widać z góry
-      e.set(Math.atan(q.spadek) * .95, -q.th - Math.PI / 2, -k.fi); Q.setFromEuler(e); w.o.setMatrixAt(j, M.compose(P.set(q.px, q.py, q.pz), Q, S.setScalar(sk))); const t = w.t; t.iR.setXYZW(j, k.kr.f, k.kr.st, k.kr.k, k.kr.zg); t.iA.setXYZ(j, k.kol[0].r, k.kol[0].g, k.kol[0].b); t.iB.setXYZ(j, k.kol[1].r, k.kol[1].g, k.kol[1].b); t.iN.setX(j, k.nr);
-      if (w === da) { P.x -= sl.x * .55 / Math.max(.4, sl.y); P.z -= sl.z * .55 / Math.max(.4, sl.y); P.y += .05; e.z = -q.bank; Q.setFromEuler(e); ci.setMatrixAt(nc++, M.compose(P, Q, S)); }
-    } }
-    for (const w of [bl, da]) { w.o.count = w.n; w.o.visible = w.n > 0; if (w.n) { w.o.instanceMatrix.needsUpdate = true; for (const a in w.t) w.t[a].needsUpdate = true; } } ci.count = nc; ci.visible = nc > 0; ci.instanceMatrix.needsUpdate = true;
+  // miękkie plamy: pod każdym rowerem ciemniej, a dla tych poza zasięgiem prawdziwego cienia także cień od słońca
+  cienie() {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32); for (let i = 0; i <= 8; i++) r.addColorStop(i / 8, `rgba(255,255,255,${(1 - gladko(i / 8)).toFixed(3)})`); x.fillStyle = r; x.fillRect(0, 0, 64, 64);
+    const n = this.ilePlam = this.T.ile * 3, g = new THREE.InstancedBufferGeometry(), p = new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2); g.setIndex(p.index); g.setAttribute('position', p.attributes.position); g.setAttribute('uv', p.attributes.uv); this.cA = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); this.cB = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); for (const [k, a] of [['cA', this.cA], ['cB', this.cB]]) { a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); } g.instanceCount = 0;
+    const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0x0b1120, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    // cB.x: część całkowita to pochylenie w bok w promilach, ułamek to siła
+    m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 cA, cB; varying float vC;').replace('#include <begin_vertex>', 'vec3 q = position*vec3(cB.z, 1., cB.w); float cc = cos(cA.w), cs = sin(cA.w); vC = fract(cB.x); vec3 transformed = vec3(cc*q.x - cs*q.z, floor(cB.x)*.001*q.x + cB.y*q.z, cs*q.x + cc*q.z) + cA.xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vC;').replace('#include <map_fragment>', 'diffuseColor.a = texture2D(map, vMapUv).a*vC;'); }; m.customProgramCacheKey = () => 'tlum-plama';
+    this.ci = new THREE.Mesh(g, m); this.ci.frustumCulled = false; this.ci.visible = false; this.ci.renderOrder = 1; this.T.g.add(this.ci); this.nc = 0;
   }
+  // x, y, z względem kamery; th kierunek jazdy; bok i wzdluz: pochylenie podłoża; sila 0..1
+  plama(x, y, z, th, bok, wzdluz, sila, szer, dl) { const j = this.nc * 4; if (this.nc >= this.ilePlam) return; this.nc++; const A = this.cA.array, B = this.cB.array; A[j] = x; A[j + 1] = y; A[j + 2] = z; A[j + 3] = th + PI / 2; B[j] = Math.round(bok * 1000) + clamp(sila, 0, .99); B[j + 1] = wzdluz; B[j + 2] = szer; B[j + 3] = dl; }
+  // Dwa wywołania: klatka(dt, wys.tlum, wys, kam) z tablic wyścigu albo klatka(dt, s, v, kam): peleton goniący z czołem w s (akt 3)
+  klatka(dt, a, b, kam) { if (!this.T) return; if (typeof a === 'number') return this.goni(dt, a, b, kam); this.rysuj(dt, a, kam); }
+  goni(dt, s, v, kam) {
+    const { dr, q } = this; let t = this.wlasny; if (!t) { const n = this.tel ? 22 : RZEDY.reduce((x, y) => x + y, 0); t = this.wlasny = { n, s: new Float32Array(n), off: new Float32Array(n), v: new Float32Array(n), fi: new Float32Array(n), druz: DRUZ_AKT3, nr: Array.from({ length: n }, (_, i) => DRUZ_AKT3[i] * 10 + 1 + i % 8), bok: [], ds: [], od: new Float32Array(n) }; let i = 0, ds = 0; RZEDY.forEach((ile, r) => { for (let j = 0; j < ile && i < n; j++, i++) { t.ds[i] = ds + los(i) * (r < 4 ? .25 : 1.1); t.bok[i] = (ile === 1 ? .1 * (los(i + 9) - .5) : (j / (ile - 1) - .5) * 2 * min(1, .34 * ile)) + (los(i + 70) - .5) * .22; } ds += ODSTEP; }); t.dl = ds; }
+    const L = dr.wez(s - t.dl / 2, q), daleko = s < 1 || hypot(L.x - kam.position.x, L.z - kam.position.z) > 900 * min(2.5, obraz.lupa); if (daleko) return this.pusto(); this.zeg += dt; const cx = kam.position.x, cy = kam.position.y, cz = kam.position.z;
+    for (let i = 0; i < t.n; i++) { const si = s - t.ds[i] - sin(this.zeg * .13 + i * 2.7) * .4; t.s[i] = si; t.v[i] = si < .5 ? 0 : v; if (si < .5) continue; dr.wez(si + 4, q); const tor = clamp(q.k * 13, -1, 1), hw = q.hw, sz = min(hw - .8, 2.1), off = clamp(tor * (hw - sz * .7 - .8) + t.bok[i] * sz * (1 - .3 * abs(tor)) + sin(this.zeg * .21 + i * 4.1) * .10, -(hw - .6), hw - .6), p = dr.punkt(si, off + t.od[i], q);
+      const dx = cx - p.px, dz = cz - p.pz, wz = dx * cos(p.th) + dz * sin(p.th), bo = -dx * sin(p.th) + dz * cos(p.th) + t.od[i], cel = wz > -3 && wz < 7 && abs(bo) < 1.05 && hypot(dx, dz, cy - p.py) < 9 ? (bo > 0 ? bo - 1.05 : bo + 1.05) : 0; t.od[i] += (cel - t.od[i]) * min(1, dt * 2.6); t.off[i] = off + t.od[i]; // nikt nie przejeżdża przez gracza: mijają go bokiem
+      t.fi[i] += (clamp(Math.atan(v * v * p.k / G) * .9, -.75, .75) - t.fi[i]) * min(1, dt * 6); }
+    this.rysuj(dt, t, kam);
+  }
+  pusto() { this.T.g.visible = false; }
+  rysuj(dt, t, kam) {
+    const { T, dr, q, k, kol, licz } = this, I = T.I, C = kam.position, cx = C.x, cy = C.y, cz = C.z, n = min(t.n, T.ile); T.g.visible = true; T.g.position.copy(C); T.nowa(); this.nc = 0; while (k.length < n) { const i = k.length, o = new Ktos(i, t.druz[i], t.nr[i]); k.push(o); }
+    if (kol.length !== n) { kol.length = 0; for (let i = 0; i < n; i++) kol.push(k[i]); } dt = min(dt, .1); const tg = Math.tan(kam.fov * PI / 360), as = kam.aspect || 1, zoom = 1 / tg, rx = Math.sqrt(1 + tg * tg * as * as) * 1.35, ry = Math.sqrt(1 + tg * tg) * 1.35, near = kam.near; this.odw.copy(kam.quaternion).invert(); const D = this.v, a5 = 1 - exp(-dt * 6);
+    // zasięg prawdziwego cienia: tam, gdzie światło ma swoją mapę
+    const L = this.slonce, zc = L?.castShadow ? L.shadow.camera.right : 0, sx = L ? L.target.position.x : 0, sy = L ? L.target.position.y : 0, sz_ = L ? L.target.position.z : 0;
+    for (const o of kol) { const i = o.i, s = t.s[i]; o.w = 0; if (!(s >= .5) || !(t.v[i] >= 0)) { o.dal = 1e9; continue; }
+      if (o.druz !== t.druz[i] || o.nr !== t.nr[i]) { o.druz = t.druz[i]; o.nr = t.nr[i]; }
+      const p = dr.punkt(s, t.off[i], q), v = t.v[i], stan = t.stan ? t.stan[i] : 0, slaby = stan === 1 || stan === 2, fi0 = t.fi[i]; o.t += dt; o.zm += ((slaby ? 1 : 0) - o.zm) * min(1, dt * 1.5);
+      // korba: kąt z wyścigu prowadzi przyrostami; bez pedałowania korby poziomo, w zakręcie zewnętrzna noga w dół
+      let dk = 0, kr; if (t.korba) { dk = t.korba[i] - (o.kb ?? t.korba[i]); o.kb = t.korba[i]; if (dk < 0 || dk > 2) dk = 0; kr = dk > dt * 2.5; } else { kr = v > .4 && (p.spadek > -.012 || v < 6) && abs(fi0) < .3; if (kr) dk = dt * 2 * PI * clamp(v / 3.5 * (.92 + .16 * o.z), .75, 1.75); }
+      o.kr += ((kr ? 1 : 0) - o.kr) * min(1, dt * 7); if (kr) o.f += dk; else if (dt) { const cel = abs(fi0) > .22 && v > 3 ? (fi0 > 0 ? PI / 2 : -PI / 2) : 0, okr = cel ? 2 * PI : PI, r = o.f - cel; o.f -= (r - Math.round(r / okr) * okr) * (1 - exp(-dt * 4.5)); } if (abs(o.f) > 628.3185) o.f -= 628.3185 * Math.sign(o.f); o.kk = (o.kk + v / .34 * dt) % (2 * PI);
+      const x = p.px - cx, y = p.py - cy, z = p.pz - cz; o.x = x; o.y = y; o.z_ = z; const dal = hypot(x, y + .8, z); o.wid = .9 * zoom / max(dal, .1); D.set(x, y + .8, z).applyQuaternion(this.odw); const gl = -D.z, widac = gl > -1.35 && abs(D.x) < max(gl, 0) * tg * as + rx && abs(D.y) < max(gl, 0) * tg + ry;
+      // długi obiektyw ma daleką bliską płaszczyznę: kto by na niej stanął, znika cały, a nie przecięty na pół
+      const tuz = near > .3 && gl < near + .9; const cien = zc > 0 && hypot(p.px - sx, p.py - sy, p.pz - sz_) < zc * 1.05 + 1; if (tuz || !widac && !cien) { o.dal = 1e9; continue; }
+      o.dal = dal; o.w = widac ? 1 : 2; o.cien = cien; this.postawa(o, dt, t, i, v, p.spadek, slaby); this.glowa(o, dt, fi0, v);
+      // zmęczony i słaby pływa po drodze, stojący kołysze rowerem (to jest już w pozie)
+      const zm = o.zm * clamp(1.3 - v / 12, 0, 1), chw = sin(o.t * 1.9 + o.z * 9) * .6 + sin(o.t * 1.13 + o.z * 5) * .4, bok = zm * chw * .07, le = -(fi0 + zm * cos(o.t * 1.9 + o.z * 9) * .035 + sin(o.t * .8 + o.z * 20) * .006), po = Math.atan(p.spadek) * .95, al = -p.th - PI / 2 + zm * cos(o.t * 1.9 + o.z * 9) * .03, m = o.skala;
+      // macierz jak Euler YXZ (al, po, le), w skali kolarza; wiersze 3x4 względem kamery
+      const c1 = cos(al), s1 = sin(al), c2 = cos(po), s2 = sin(po), c3 = cos(le), s3 = sin(le); let j = i * SZEROKO * 4;
+      I[j] = (c1 * c3 + s1 * s2 * s3) * m; I[j + 1] = (s1 * s2 * c3 - c1 * s3) * m; I[j + 2] = s1 * c2 * m; I[j + 3] = x - sin(p.th) * bok; I[j + 4] = c2 * s3 * m; I[j + 5] = c2 * c3 * m; I[j + 6] = -s2 * m; I[j + 7] = y; I[j + 8] = (c1 * s2 * s3 - s1 * c3) * m; I[j + 9] = (c1 * s2 * c3 + s1 * s3) * m; I[j + 10] = c1 * c2 * m; I[j + 11] = z + cos(p.th) * bok; j += 12;
+      const wa = o.syl * ILE_POZ; I[j] = wa + o.pa; I[j + 1] = wa + o.pb; I[j + 2] = gladko(o.mix); let fz = o.f / (2 * PI); fz = (fz - floor(fz)) * FAZ; I[j + 3] = fz; I[j + 4] = o.kk; I[j + 5] = o.gy - fi0 * .95; I[j + 6] = o.gp; I[j + 7] = fi0 * .55 + zm * chw * .10;
+      I[j + 8] = o.druz % 22; I[j + 9] = o.nr; I[j + 10] = o.but; I[j + 11] = o.z; I[j + 12] = o.skora[0]; I[j + 13] = o.skora[1]; I[j + 14] = o.skora[2];
+      // plamy na asfalcie
+      if (widac) { const d = o.wid; if (d > .012) this.plama(x, y + .034, z, p.th, p.bank, -p.spadek, .52, .62, 2.05); if (d > .09) for (const w of [.629, -.37]) this.plama(x + cos(p.th) * w * m, y + .036 + p.spadek * w * m, z + sin(p.th) * w * m, p.th, p.bank, -p.spadek, .62, .15, .46); if (!cien) { const h = .75 / max(.35, this.sl.y), px = x - this.sl.x * h, pz = z - this.sl.z * h; this.plama(px, y + .036 + (-this.sl.x * h * cos(p.th) - this.sl.z * h * sin(p.th)) * p.spadek, pz, p.th, p.bank, -p.spadek, .62, .95, 1.9); } } }
+    // dokładność: najbliżsi pierwsi, z zapasem na granicy, żeby nikt nie skakał tam i z powrotem
+    for (const o of kol) o.kolej = o.dal * (o.poz < 9 ? 1 + .05 * min(o.poz, 4) : 1.2); kol.sort((a, b) => a.kolej - b.kolej); licz.fill(0); let nCien = 0; const { ilu } = this, maksC = this.tel ? 34 : 90;
+    for (const o of kol) { if (o.dal > 1e8) { o.poz = 9; break; } if (o.w === 1) { let l = 0; while (l < 4 && (o.wid < PROGI[l] * (o.poz <= l ? 1 / ZAPAS : 1) || licz[l] >= ilu[l])) l++; licz[l]++; o.poz = l; T.dodaj(l, o.i); } else o.poz = 9; if (o.cien && nCien < maksC) { T.dodajCien(nCien < (this.tel ? 8 : 26) ? 0 : 1, o.i); nCien++; } }
+    T.wyslij(); const ci = this.ci; ci.geometry.instanceCount = this.nc; ci.visible = this.nc > 0; if (this.nc) for (const a of [this.cA, this.cB]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.nc * 4); a.needsUpdate = true; }
+  }
+  // która postawa: stoi, kto ma stać; pod górę część trzyma dłonie na środku kierownicy, w dół dolny chwyt i schowani
+  postawa(o, dt, t, i, v, spadek, slaby) {
+    if (o.mix < 1) { o.mix = min(1, o.mix + dt * 2.3); if (o.mix < 1) return; o.pa = o.pb; } o.pDo -= dt; let c; const st = t.stoi ? t.stoi[i] > .5 : 0;
+    if (st) c = POZA.stojka; else if (o.pDo > 0 && o.pb !== POZA.stojka && (o.pb === POZA.zmeczony) === slaby) return; else { o.pDo = 5 + 16 * los(o.i + floor(o.t)); const u = los(o.i * 3 + floor(o.t * 7)); c = slaby ? POZA.zmeczony : spadek < -.03 && v > 10 ? (v > 14.5 && u < .55 ? POZA.schowany : POZA.dolny) : spadek > .025 || v < 8 ? (u * .7 + o.lubi * .3 < .36 ? POZA.gora : POZA.klamki) : u * .7 + o.lubi * .3 < .30 ? POZA.dolny : POZA.klamki; }
+    if (o.nowy) { o.nowy = false; o.pa = o.pb = c; o.mix = 1; return; } if (c !== o.pb) { o.pa = o.pb; o.pb = c; o.mix = 0; }
+  }
+  // głowa: przeważnie przed siebie, czasem przez ramię, na sąsiada albo w dół na licznik
+  glowa(o, dt, fi, v) {
+    o.gDo -= dt; if (o.gDo < 0) { const u = los(o.i * 7 + floor(o.t * 11)), z = los(o.i * 5 + floor(o.t * 17)), s = z < .5 ? -1 : 1; if (u < .62 || abs(fi) > .2 || v > 13) { o.gyC = (z - .5) * .16; o.gpC = (z - .4) * .08; o.gDo = 1.2 + 4.5 * z; } else if (u < .74) { o.gyC = s * (.85 + .3 * z); o.gpC = .06; o.gDo = .6 + .5 * z; } else if (u < .88) { o.gyC = s * (.30 + .25 * z); o.gpC = .02; o.gDo = .7 + z; } else { o.gyC = 0; o.gpC = .20 + .14 * z; o.gDo = .9 + 1.2 * z; } if (o.zm > .5) { o.gyC *= .4; o.gpC = .10 + .16 * z; } }
+    const a = 1 - exp(-dt * 5.5); o.gy += (o.gyC - o.gy) * a; o.gp += (o.gpC + o.zm * .05 * sin(o.t * 2.1) - o.gp) * a;
+  }
+  // dla pomiarów i podglądów
+  stan() { return { poziomy: this.T?.p.map(o => o.n), cienie: this.T?.c.map(o => o.n), plamy: this.nc }; }
+  zwolnij() { this.koniec = true; if (!this.T) return; this.ci.material.map.dispose(); this.ci.material.dispose(); this.ci.geometry.dispose(); this.T.zwolnij(); this.T = null; }
 }
