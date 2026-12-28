@@ -6,5 +6,6 @@ command -v node >/dev/null || { echo "Brakuje Node.js: brew install node"; exit 
 [ -d build/gra ] || tar -xf "$P"; npm install --no-audit --no-fund
 [ -x .venv/bin/python ] || { python3 -m venv .venv; .venv/bin/python -m pip install -q -r build/wymagania.txt; }
 mkdir -p build/wyj/glowny; WYJ="$PWD/build/wyj/glowny" node tools/buduj.mjs
-node tools/test_latwosc.mjs > build/l-nowy.txt 2>&1 || true; diff build/l-r0.txt build/l-nowy.txt >/dev/null && echo "Równica jeździ tak samo jak na starym komputerze" || echo "UWAGA: Równica liczy się inaczej, porównaj build/l-r0.txt z build/l-nowy.txt"
+node tools/spojne.mjs . || true
+echo "Liczę próbne wyścigi (ok. 2 min)"; node tools/test_wyscig.mjs > build/w-nowy.txt 2>&1 && echo "Reguły wyścigu: w porządku" || { echo "UWAGA: test wyścigu nie przeszedł, patrz build/w-nowy.txt"; tail -5 build/w-nowy.txt; }
 echo "Gotowe. Dalej: przeczytaj build/START-TUTAJ.md"

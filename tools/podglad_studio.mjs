@@ -22,6 +22,7 @@ try { for (const [w, h] of okna) { const dot = w < 1000, p = await b.newPage(); 
   await e(`st.tryb('zapowiedz'); kr(1)`); await zr('zapowiedz');
   await e(`$('#start').classList.remove('jest'); tlo('moto'); st.tryb('tv'); kr(1.1)`); await zr('mapa1', 1.5); await e(`kr(2.2)`); await zr('mapa2', .6); await e(`kr(1.9)`); await zr('mapa3', .6); await e(`kr(.55)`); await zr('mapa4', .1);
   await e(`kr(2); kr(1.5, { rodzaj: 'heli', kto: 'salcedo' }); kr(.5)`); await zr('grupa', 1.6);
+  if (tylko?.includes('seria')) { await e(`kr(7); kr(2, { rodzaj: 'moto', kto: ry[3] })`); await sp(1.2); await e(`kr(5); document.querySelector('#tv-podpis').classList.remove('jest')`); await sp(.6); const T = [0, 90, 190, 260, 340, 460, 600, 760, 1000]; await e(`tlo('bok'); document.querySelector('#tv-podpis').classList.add('jest'); document.getAnimations().forEach(a => a.pause())`); for (const [i, t] of T.entries()) { await e(`document.getAnimations().forEach(a => { a.currentTime = ${t}; })`); await p.screenshot({ path: `${D}/seria-${w}-${i}.jpg`, type: 'jpeg', quality: 88 }); } await e(`document.getAnimations().forEach(a => a.finish())`); }
   await e(`tlo('bok'); kr(7); kr(3, { rodzaj: 'moto', kto: ry[3] })`); await zr('podpis', 1.6);
   await e(`kr(7); st.zdarzenie({ co: 'atak', kto: 'salcedo', t: wys.czas, s: 700 }); kr(.5, { rodzaj: 'moto', kto: 'salcedo' }); kr(2)`); await zr('atak', 1.6);
   await e(`kr(6)`); await zr('cytat', 1.6);

@@ -244,6 +244,15 @@ M: Meta dzisiaj jest w takim, no, nietypowym miejscu, bo na zjeździe, w środku
 A: Pierwszy raz coś takiego widzę, szczerze mówiąc. Normalnie to się zjeżdża do miasteczka, jest parę kilometrów płaskiego, można się pozbierać. A tu nie ma kiedy.
 M: Czyli kto zgubi trzy sekundy na górze--
 A: To ich może już nie odrobić. Znaczy, odrobi, jak ktoś przed nim popełni błąd.`],
+  tuz: [`
+M: No to zostały ostatnie agrafki.
+A: I tu już nie ma taktyki. Kto później zahamuje, ten wychodzi pierwszy. Albo ląduje na murku.
+M: A oni są zmęczeni.
+A: Są wykończeni. Ręce bolą, oczy łzawią od wiatru, i teraz trzeba trafić w zakręt co do pół metra.`, `
+A: Popatrz, teraz to już każdy myśli o prostej. Kto na nią wjedzie pierwszy, kto drugi.
+M: A Ty byś wolał być pierwszy czy drugi?
+A: Na pięciuset metrach w dół? Drugi. Zdecydowanie drugi, metr za kołem.
+M: Zobaczymy, czy oni myślą tak samo.`],
   jedz: [`
 M: Ile oni dzisiaj zjedli? Bo mnie to zawsze ciekawi.
 A: Na takim etapie? Ze sto gramów węglowodanów na godzinę, czasem więcej. Żele, ryż w takich kostkach, picie. My jedliśmy bułki z szynką.

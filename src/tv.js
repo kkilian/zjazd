@@ -1,10 +1,8 @@
 // Transmisja: leci wyścig, numer 73 prowadzi automat, a gracz w dowolnej chwili nurkuje z kamery telewizyjnej w siodło. Skleja realizatora, studio, komentarz i automat.
-import * as THREE from 'three';
 import { Realizator } from './realizator.js';
 import { Autopilot } from './autopilot.js';
 import { Studio } from './studio.js';
 import { Komentarz } from './komentarz.js';
-const mieszaj = u => u * u * u * (u * (u * 6 - 15) + 10), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion();
 export const ziarnoDnia = () => { const d = new Date(); return d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate(); };
 
 export class Tv {
@@ -18,15 +16,13 @@ export class Tv {
   ustaw(tryb) { this.tryb = tryb; this.studio.tryb?.(tryb); if (tryb !== 'zapowiedz') this.dz.scena?.(tryb, tryb === 'jazda' ? 1.1 : .8); }
   get nurkuje() { return !!this.lot; }
   // z bieżącego ujęcia prosto w siodło; dopóki kamera leci, rower prowadzi automat
-  wejdz(dl = 1.25) { this.lot = { t: 0, dl, od: this.kam.position.clone(), kw: this.kam.quaternion.clone(), fov: this.kam.fov }; this.dz.przejscie?.('wejscie'); this.pilot.gotow = true; this.wys.przejmij(this.bike); this.ustaw('jazda'); }
+  wejdz() { this.lot = this.real.wejscie(this.kam, this.bike); this.dz.przejscie?.('wejscie'); this.pilot.gotow = true; this.wys.przejmij(this.bike); this.ustaw('jazda'); }
   oddaj() { this.lot = null; this.dz.przejscie?.('wyjscie'); this.wys.oddaj(); this.pilot.gotow = false; this.pilot.siadz(this.bike, this.we); this.ustaw('tv'); this.real.nowy?.(this.ziarno); }
   // wołane co klatkę po wyścigu, gdy kamera siodła jest już policzona: albo ją zastępuje, albo do niej dolatuje
   klatka(dt, tryb, siodlo) {
     this.rozdaj(tryb);
     if (tryb === 'tv' || tryb === 'zapowiedz') { this.ujecie = this.real.klatka(dt, this.wys, this.bike, this.kam); if (this.ujecie?.ciecie && tryb === 'tv') this.dz.ujecie?.(this.ujecie.rodzaj); }
-    else if (this.lot) { const l = this.lot; l.t += dt; const u = Math.min(1, l.t / l.dl), e = mieszaj(u), K = this.kam; // łuk: najpierw nad kolarza, potem w dół, z tyłu do przodu
-      v1.set(this.bike.x - Math.cos(this.bike.th) * 5, this.bike.y + 3.2, this.bike.z - Math.sin(this.bike.th) * 5); v2.copy(l.od).lerp(v1, Math.min(1, e * 1.25)); v2.lerp(siodlo.p, mieszaj(Math.max(0, (u - .45) / .55))); v2.y = Math.max(v2.y, this.T.wys(v2.x, v2.z) + .9 * (1 - u) + .3);
-      q1.copy(l.kw).slerp(siodlo.q, Math.min(1, e * 1.15)); K.position.copy(v2); K.quaternion.copy(q1); K.near = .06; K.fov = l.fov + (siodlo.fov - l.fov) * e; K.updateProjectionMatrix(); if (u >= 1) this.lot = null; }
+    else if (this.lot && !this.lot.klatka(dt, siodlo, this.kam)) this.lot = null; // lot realizatora trzyma w kadrze drogę i kolarza
     this.studio.klatka?.(dt, this.wys, this.bike, this.dr, this.ujecie); if (tryb !== 'zapowiedz') this.kom.klatka?.(dt, this.wys, this.bike, { tryb, ujecie: this.ujecie, skup: this.skup || 0 });
   }
   // wpisy z dziennika wyścigu trafiają do realizatora, studia i komentatorów

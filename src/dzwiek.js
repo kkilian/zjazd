@@ -1,5 +1,5 @@
 import { RADIO } from './radio.js';
-// Dźwięk. Dwa tory: Równica i Stelvio liczą wiatr, opony i hamulce z szumu (jak zawsze), a etap ma własny graf z warstwami (klasa Etap niżej).
+// Dźwięk: klasa Dzwiek to wejście dla reszty gry (nagrania, mowa, sceny), klasa Etap niżej to graf z warstwami.
 const ogr = (v, a, b) => Math.min(b, Math.max(a, v)), los = (a, b) => a + Math.random() * (b - a);
 
 // Pętla bez szwu: ucina ciszę dodaną przez mp3 i wtapia koniec w początek.
@@ -12,34 +12,25 @@ const szumowy = (hz, sek, f) => { const b = new AudioBuffer({ length: Math.round
 
 export class Dzwiek {
   m = { tv: null, radio: null }; nr = {}; b = {};
-  // lista nagrań trasy; na etapie wszystko ściąga i rozkodowuje się zawczasu, żeby pierwsze kliknięcie od razu grało
-  set lista(l) { this._l = l; this.etap = l.includes('radio'); if (this.etap) setTimeout(() => this.wczytaj(), 1500); } get lista() { return this._l; }
+  // wszystko ściąga i rozkodowuje się zawczasu, żeby pierwsze kliknięcie od razu grało (co i jak: NAGRANIA niżej, treść listy z trasy.js nie ma już znaczenia)
+  etap = true; set lista(l) { this._l = l; setTimeout(() => this.wczytaj(), 1500); } get lista() { return this._l; }
   start() {
-    if (this.c) return this.c.state === 'suspended' && !this.stoi ? this.c.resume() : undefined; const c = this.c = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); this.klik = c.currentTime;
-    if (this.etap) { this.e = new Etap(this); this.gl = this.e.w.inne; this.wczytaj(); return; }
-    queueMicrotask(() => this.wczytaj()); const n = c.sampleRate * 3, b0 = c.createBuffer(1, n + c.sampleRate / 2, c.sampleRate), d = b0.getChannelData(0); let r = 0; for (let i = 0; i < d.length; i++) { r = r * .97 + (Math.random() * 2 - 1) * .3; d[i] = r; } const b = this.szum = zapetl(b0, .5);
-    const gl = this.gl = c.createGain(); gl.gain.value = .8; const k = c.createDynamicsCompressor(), koniec = c.createGain(); koniec.gain.value = .8; /* zapas, żeby przy 70 km/h nic nie trzeszczało */ gl.connect(k); k.connect(koniec); koniec.connect(c.destination); this.wyj = c.createGain(); this.wyj.connect(k);
-    const tor = (typ, f, q, rate) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = rate; const fl = c.createBiquadFilter(); fl.type = typ; fl.frequency.value = f; fl.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(gl); s.start(0, Math.random() * 2); return { fl, g }; };
-    this.wiatr = tor('bandpass', 420, .5, 1); this.gwizd = tor('bandpass', 1500, 3, 1.3); this.opona = tor('lowpass', 260, .7, .8); this.klocek = tor('bandpass', 2600, 9, 2); this.szur = tor('bandpass', 900, .8, 1.6);
-    const q = this.ck = c.createBuffer(1, 220, c.sampleRate), e = q.getChannelData(0); for (let i = 0; i < 220; i++) e[i] = (Math.random() * 2 - 1) * Math.exp(-i / 26);
+    if (this.c) return this.c.state === 'suspended' && !this.stoi ? this.c.resume() : undefined; this.c = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    this.e = new Etap(this); this.gl = this.e.w.inne; if (this.cicho) this.e.cisza(true); this.wczytaj();
   }
-  klatka(r, gra) {
-    const c = this.c; if (!c) return; if (this.e) return this.e.klatka(r, gra); const t = c.currentTime, v = gra ? r.v : 0, u = (g, x) => g.setTargetAtTime(x, t, .08), w = v / 22;
-    u(this.wiatr.g.gain, Math.min(2.1, w * w * (1.45 - .4 * r.tuck) * (1 - .4 * (r.oslona || 0)) * (.86 + .28 * Math.sin(t * 2.3) * Math.sin(t * .71)))); u(this.wiatr.fl.frequency, 300 + v * 34); u(this.gwizd.g.gain, Math.min(.5, w ** 3 * .36)); u(this.gwizd.fl.frequency, 900 + v * 50); u(this.opona.g.gain, Math.min(.7, v / 26)); u(this.klocek.g.gain, gra && v > 1 ? (r.przod * .28 + r.tyl * .12) * Math.min(1, v / 8) : 0); u(this.klocek.fl.frequency, 1700 + v * 45); u(this.szur.g.gain, gra ? Math.min(1.4, (r.blokTyl ? .9 : 0) + r.trzesie * (Math.abs(r.off) > r.p.hw ? 1.1 : 0) + r.otarcie * .8 + (r.poslizg > .4 ? .5 : 0)) : 0);
-    if (gra && v > 1.5 && r.moc < 5) { const dt = 1 / Math.min(170, v / 2.1 * 22); this.klik = Math.max(this.klik, t); while (this.klik < t + .05) { const s = c.createBufferSource(); s.buffer = this.ck; const g = c.createGain(); g.gain.value = .10 / (1 + v * .05); s.connect(g); g.connect(this.gl); s.start(this.klik); this.klik += dt; } }
-  }
-  // świst mijanych rzeczy: krótki szum z jednej strony
-  swist(strona, sila, f = 1100) { const c = this.c; if (!c) return; if (this.e) return this.e.mijana(strona, sila, f); const t = c.currentTime, s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = this.szum; fl.type = 'bandpass'; fl.Q.value = 1.1; fl.frequency.setValueAtTime(f * 1.5, t); fl.frequency.exponentialRampToValueAtTime(f * .55, t + .16); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(sila, t + .035); g.gain.exponentialRampToValueAtTime(.0001, t + .19); p.pan.value = strona * .85; s.connect(fl); fl.connect(g); g.connect(p); p.connect(this.gl); s.start(t, Math.random() * 2, .22); }
+  klatka(r, gra) { this.e?.klatka(r, gra); }
+  // słupek albo murek tuż obok
+  swist(strona, sila, f = 1100) { this.e?.mijana(strona, sila, f); }
   // tętno: słychać dopiero, gdy robi się szybko
-  serce(sila, bpm) { const c = this.c; if (!c || sila < .03) return; if (this.e) return this.e.serce(sila, bpm); const t = c.currentTime; if (t < (this.sT || 0)) return; this.sT = t + 60 / bpm; for (const [o, m] of [[0, 1], [.13, .62]]) { const q = c.createOscillator(), g = c.createGain(); q.frequency.setValueAtTime(74, t + o); q.frequency.exponentialRampToValueAtTime(38, t + o + .12); g.gain.setValueAtTime(.0001, t + o); g.gain.exponentialRampToValueAtTime(sila * m, t + o + .012); g.gain.exponentialRampToValueAtTime(.0001, t + o + .17); q.connect(g); g.connect(this.gl); q.start(t + o); q.stop(t + o + .2); } }
+  serce(sila, bpm) { if (sila >= .03) this.e?.serce(sila, bpm); }
   // --- nagrania ---
-  wczytaj() { return this.wczytane ??= (async () => { const L = this.etap ? NAGRANIA : Object.fromEntries((this._l || ['muu1', 'muu2', 'dzwonki', 'koza', 'owca', 'silnik', 'autobus', 'klakson', 'klaksonbus', 'kamienie', 'gleba']).map(n => [n, {}])); if (this.etap) this.syntezy(); await Promise.all(Object.entries(L).map(async ([n, o]) => { try { this.b[n] = await this.rozkoduj(await (await fetch(`d/${n}.mp3`)).arrayBuffer(), o); this.e?.jest(n); } catch (e) { console.warn('dźwięk', n, e.message); } })); })(); }
+  wczytaj() { return this.wczytane ??= (async () => { this.syntezy(); await Promise.all(Object.entries(NAGRANIA).map(async ([n, o]) => { try { this.b[n] = await this.rozkoduj(await (await fetch(`d/${n}.mp3`)).arrayBuffer(), o); this.e?.jest(n); } catch (e) { console.warn('dźwięk', n, e.message); } })); })(); }
   // hz: częstotliwość w pamięci (radio i śmigło nie mają góry, więc wystarczy mniej), mono, petla. Bez kontekstu gry, więc działa już przed kliknięciem.
   async rozkoduj(bajty, { hz, mono, petla } = {}) {
     let b; if (hz) { try { b = await new OfflineAudioContext(1, 1, hz).decodeAudioData(bajty.slice(0)); } catch { /* starsza przeglądarka: niżej */ } } b ??= await (this.c || new OfflineAudioContext(1, 1, 44100)).decodeAudioData(bajty);
     if (mono && b.numberOfChannels > 1) { const w = new AudioBuffer({ length: b.length, numberOfChannels: 1, sampleRate: b.sampleRate }), y = w.getChannelData(0), l = b.getChannelData(0), p = b.getChannelData(1); for (let i = 0; i < y.length; i++) y[i] = (l[i] + p[i]) / 2; b = w; } return petla ? zapetl(b, petla) : b;
   }
-  graj(n, vol = 1, rate = 1) { if (this.e) return this.e.graj(n, vol, rate); const c = this.c, b = this.b?.[n]; if (!c || !b) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g); g.connect(this.gl); s.start(); }
+  graj(n, vol = 1, rate = 1) { return this.e?.graj(n, vol, rate); }
   petla(n) { const D = this; let s, g; return { ust(v, r) { const b = D.c && D.b?.[n]; if (!s) { if (!b || v < .01) return; s = D.c.createBufferSource(); s.buffer = b; s.loop = true; g = D.c.createGain(); g.gain.value = 0; s.connect(g); g.connect(D.gl); s.start(0, Math.random() * b.duration); } g.gain.setTargetAtTime(v, D.c.currentTime, .08); s.playbackRate.setTargetAtTime(r, D.c.currentTime, .1); }, stop() { if (s) { g.gain.setTargetAtTime(0, D.c.currentTime, .1); s.stop(D.c.currentTime + .6); s = null; } } }; }
   poziom(n, v, r = 1) { if (this.e?.poziom(n, v, r)) return; ((this.tla ??= {})[n] ??= this.petla(n)).ust(v, r); }
   // tłum osobno z lewej i z prawej, im bliżej, tym jaśniejszy
@@ -56,10 +47,10 @@ export class Dzwiek {
   get mowi() { const t = this.c?.currentTime; for (const k of ['radio', 'tv']) if (this.m[k] && t < this.m[k].do) return k; return null; }
   powiedz(b, kanal, { od = 0, dl = b.duration - od, po = 0, glosnosc = 1 } = {}) {
     const c = this.c, t = c.currentTime + .02 + po; if (kanal === 'radio') this.zamilknij('tv', .35); this.zamilknij(kanal, .08);
-    const s = c.createBufferSource(), g = c.createGain(), z = this.m[kanal] = { s, g, od: t, do: t + dl }; s.buffer = b; g.gain.value = glosnosc; s.connect(g); g.connect(this.e ? this.e.tor[kanal] : this.wyj); s.start(t, od, dl); this.e?.przycisz(t, t + dl);
+    const s = c.createBufferSource(), g = c.createGain(), z = this.m[kanal] = { s, g, od: t, do: t + dl }; s.buffer = b; g.gain.value = glosnosc; s.connect(g); g.connect(this.e.tor[kanal]); s.start(t, od, dl); this.e.przycisz(t, t + dl);
     return new Promise(ok => { z.ok = ok; s.onended = () => { if (this.m[kanal] === z) this.m[kanal] = null; ok(true); }; });
   }
-  zamilknij(kanal = 'tv', czas = .35) { const z = this.m[kanal], t = this.c?.currentTime; if (!z) return; this.m[kanal] = null; z.g.gain.setTargetAtTime(0, t, czas / 4); z.s.stop(t + czas); z.ok(false); this.e?.przycisz(t, t + czas * .5); }
+  zamilknij(kanal = 'tv', czas = .35) { const z = this.m[kanal], t = this.c?.currentTime; this.nr[kanal] = (this.nr[kanal] || 0) + 1; /* także to, co się jeszcze dekoduje */ if (!z) return; this.m[kanal] = null; z.g.gain.setTargetAtTime(0, t, czas / 4); z.s.stop(t + czas); z.ok(false); this.e?.przycisz(t, t + czas * .5); }
   // dyrektor w słuchawce: wycinek z d/radio.mp3; w transmisji (scena 'tv') nie słychać go wcale
   mow(klucz) { const b = this.b.radio, w = RADIO[klucz]; if (!this.c || !b || !w || this.sc === 'tv' || this.sc === 'powtorka') return; this.e?.szelest(0, .05); this.e?.szelest(w[1] + .13, .09); this.e?.otworz(w[1] + .12); return this.powiedz(b, 'radio', { od: w[0], dl: w[1], po: .07 }); }
 
@@ -73,9 +64,9 @@ export class Dzwiek {
   // skupienie (przytrzymane Q): e 0..1 co klatkę. Świat odsuwa się i ciemnieje, własny oddech i tętno zostają blisko, z góry dochodzi śmigło i relacja
   skupienie(e) { this.sk = ogr(+e || 0, 0, 1); }
   pauza(tak) { this.stoi = tak; if (this.c) tak ? this.c.suspend() : this.c.resume(); }
-  lup() { const c = this.c; if (!c) return; if (this.e) return this.e.lup(); const s = c.createBufferSource(); s.buffer = this.szum; s.playbackRate.value = .5; const g = c.createGain(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700; g.gain.setValueAtTime(3, c.currentTime); g.gain.exponentialRampToValueAtTime(.001, c.currentTime + .9); s.connect(f); f.connect(g); g.connect(this.gl); s.start(0, 0, 1); this.graj('gleba', .9); }
+  lup() { this.e?.lup(); }
   trzask() { this.e?.szelest(0, .05); }
-  cisza(x) { this.cicho = x; if (this.e) return this.e.cisza(x); if (this.gl) { this.gl.gain.cancelScheduledValues(0); this.gl.gain.value = x ? 0 : .8; this.wyj.gain.value = x ? 0 : 1; } }
+  cisza(x) { this.cicho = x; this.e?.cisza(x); }
 
   // --- dźwięki liczone z góry, bez nagrań ---
   syntezy() {
@@ -100,19 +91,19 @@ const SCENY = { tv: { siodlo: 0, okolica: .45, tv: .82, przod: 1, bar: 0 }, jazd
 // Graf etapu: warstwy (w) → szyny (siodlo, okolica, tv) → tło, które ustępuje mowie → wspólny ogranicznik. Mowa idzie obok.
 class Etap {
   constructor(D) {
-    const c = D.c, G = (g = 1, do_) => { const n = c.createGain(); n.gain.value = g; if (do_) n.connect(do_); return n; }, F = (type, f, q, do_, gain = 0) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.gain.value = gain; if (do_) n.connect(do_); return n; }; Object.assign(this, { D, c, G, F, b: D.b, petle: {}, hL: 0, hP: 0, krz: [0, 0], ost: {}, odd: 0, wT: -99, zyc: {} });
+    const c = D.c, G = (g = 1, do_) => { const n = c.createGain(); n.gain.value = g; if (do_) n.connect(do_); return n; }, F = (type, f, q, do_, gain = 0) => { const n = c.createBiquadFilter(); n.type = type; n.frequency.value = Math.min(f, n.frequency.maxValue); /* słuchawki z mikrofonem schodzą do 24 kHz */ n.Q.value = q; n.gain.value = gain; if (do_) n.connect(do_); return n; }; Object.assign(this, { D, c, G, F, b: D.b, petle: {}, hL: 0, hP: 0, krz: [0, 0], ost: {}, odd: 0, wT: -99, zyc: {} });
     // wyjście: łagodne sklejenie, potem ogranicznik z zapasem
     this.koniec = G(.86, c.destination); const lim = c.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 3; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .12; lim.connect(this.koniec); const klej = c.createDynamicsCompressor(); klej.threshold.value = -15; klej.knee.value = 12; klej.ratio.value = 2; klej.attack.value = .02; klej.release.value = .3; klej.connect(lim); this.suma = G(.72, klej);
     this.tloWyj = G(1, this.suma); this.dolek = F('peaking', 2000, .55, this.tloWyj); this.mowaWyj = G(1, this.suma);
     this.sLP = F('lowpass', 20000, .5, this.dolek); this.tLP = F('lowpass', 20000, .5, this.dolek); this.szyny = { siodlo: G(1, this.sLP), okolica: G(1, this.dolek), tv: G(0, this.tLP) }; this.kLP = F('lowpass', 20000, .5, this.szyny.siodlo); this.kSi = G(1, this.kLP); this.lLP = F('lowpass', 20000, .5, this.szyny.okolica); this.kLu = G(1, this.lLP);
     this.w = {}; for (const [s, L] of Object.entries({ siodlo: ['wiatr', 'opona', 'naped', 'kolo', 'bebenek', 'hamulec', 'szur', 'oddech', 'serce', 'mijane', 'inne'], okolica: ['tlum', 'krzyki', 'smiglo', 'trasa'], tv: ['daleko', 'motor', 'dzingiel'] })) for (const n of L) this.w[n] = G(1, n === 'tlum' || n === 'krzyki' ? this.kLu : s === 'siodlo' && n !== 'oddech' && n !== 'serce' ? this.kSi : this.szyny[s]);
     // mowa: słuchawka w prawym uchu; komentarz raz prosto z telewizora (pasmo i proporcje do tła zmierzone na prawdziwych relacjach: mało dołu, góra przycięta od 5 kHz, tło ok. 16 dB pod głosem), raz z małego głośnika w pomieszczeniu obok
-    const pan = (x, do_) => { const n = c.createStereoPanner(); n.pan.value = x; n.connect(do_); return n; }; const rG = pan(.22, G(.44, this.mowaWyj)), zn = c.createWaveShaper(); zn.curve = Float32Array.from({ length: 513 }, (_, i) => Math.tanh((i / 256 - 1) * 2.2) / .976); zn.oversample = '2x'; zn.connect(F('lowpass', 2900, .8, rG)); this.nosna = G(0, F('bandpass', 1900, .8, rG)); const radio = F('highpass', 430, .8, F('peaking', 1700, .9, zn, 4)), tv = G(1); this.przod = G(1, this.mowaWyj); this.bar = G(0, this.mowaWyj); const kom = F('highpass', 185, .75, F('lowshelf', 330, .7, F('highshelf', 4600, .7, F('lowpass', 10000, .6, this.przod), -9), -6)); tv.connect(kom); this.kPr = G(0, this.mowaWyj); tv.connect(this.kPr);
+    const pan = (x, do_) => { const n = c.createStereoPanner(); n.pan.value = x; n.connect(do_); return n; }; const rG = pan(.22, G(.44, this.mowaWyj)), zn = c.createWaveShaper(); zn.curve = Float32Array.from({ length: 513 }, (_, i) => Math.tanh((i / 256 - 1) * 2.2) / .976); zn.oversample = '2x'; zn.connect(F('lowpass', 2900, .8, rG)); this.nosna = G(0, F('bandpass', 1900, .8, rG)); const radio = F('highpass', 430, .8, F('peaking', 1700, .9, zn, 4)), tv = G(1); this.przod = G(1, this.mowaWyj); this.bar = G(0, this.mowaWyj); const kom = F('highpass', 185, .75, F('lowshelf', 330, .7, F('highshelf', 4600, .7, F('lowpass', 10000, .6, this.przod), -7.5), -4.5)); tv.connect(kom); this.kPr = G(0, this.mowaWyj); tv.connect(this.kPr);
     const gl = F('highpass', 420, .8), gl2 = F('peaking', 1500, .8, null, 5), gl3 = F('lowpass', 3400, .8); tv.connect(gl); gl.connect(gl2); gl2.connect(gl3); gl3.connect(pan(-.3, G(.85, this.bar))); const pok = c.createConvolver(); { const n = Math.floor(c.sampleRate * .28), b = c.createBuffer(2, n, c.sampleRate); for (const k of [0, 1]) { const d = b.getChannelData(k); let l = 0; for (let i = 0; i < n; i++) { l += ((Math.random() * 2 - 1) - l) * .35; d[i] = i < 200 ? 0 : l * Math.exp(-i / n * 6); } } pok.buffer = b; } gl3.connect(pok); pok.connect(G(.55, this.bar)); this.tor = { radio, tv };
     this.szT = c.currentTime; for (const n in D.b) this.jest(n); if (D.sc) this.scena(D.sc, 0);
   }
   // wartość parametru bez zaśmiecania kolejki zdarzeń: tylko gdy naprawdę się zmienia
-  u(p, x, tc = .08) { if (p._x !== undefined && Math.abs(x - p._x) <= .0004 + Math.abs(p._x) * .008) return; p._x = x; p.setTargetAtTime(x, this.c.currentTime, tc); }
+  u(p, x, tc = .08) { x = Math.min(x, p.maxValue); if (p._x !== undefined && Math.abs(x - p._x) <= .0004 + Math.abs(p._x) * .008) return; p._x = x; p.setTargetAtTime(x, this.c.currentTime, tc); }
   zrodlo(n, do_, rate = 1, od = Math.random()) { const s = this.c.createBufferSource(); s.buffer = this.b[n]; s.loop = true; s.playbackRate.value = rate; s.connect(do_); s.start(0, od * s.buffer.duration); return s; }
   // stałe źródła wchodzą, gdy ich nagranie jest gotowe
   jest(n) {
@@ -176,7 +167,7 @@ class Etap {
   // słupek, murek, bariera obok ucha: krótkie odbicie własnego szumu, nie efekt
   mijana(strona, sila, f) { const c = this.c, t = c.currentTime; if (!this.b.szum) return; const s = c.createBufferSource(), fl = this.F('bandpass', f * 1.25, .7), g = this.G(0), p = c.createStereoPanner(); s.buffer = this.b.szum; fl.frequency.setTargetAtTime(f * .7, t + .04, .05); g.gain.setTargetAtTime(sila * .9, t, .018); g.gain.setTargetAtTime(0, t + .06, .035); p.pan.value = strona * .85; s.connect(fl); fl.connect(g); g.connect(p); p.connect(this.w.mijane); s.start(t, Math.random() * 5, .3); }
   serce(sila, bpm) { const c = this.c, t = c.currentTime; if (t < (this.sT || 0)) return; this.sT = t + 60 / bpm; for (const [o, m] of [[0, 1], [.15, .55]]) for (const [f, a] of [[56, 1], [104, .32]]) { const q = c.createOscillator(), g = this.G(0, this.w.serce); q.frequency.setValueAtTime(f * 1.25, t + o); q.frequency.exponentialRampToValueAtTime(f * .7, t + o + .13); g.gain.setTargetAtTime(sila * m * a * .3, t + o, .008); g.gain.setTargetAtTime(0, t + o + .04, .035); q.connect(g); q.start(t + o); q.stop(t + o + .3); } }
-  // stare wywołania z main.js: oddech dostaje poziom, resztę warstw etap liczy sam. true = obsłużone
+  // wywołania z main.js: oddech dostaje poziom, resztę warstw etap liczy sam. true = obsłużone
   poziom(n, x) { if (n === 'oddech') this.odd = ogr(Math.sqrt(Math.max(0, x)), 0, 1); else if (n === 'smiglo') this.smCisza = x <= 0; else return n === 'lancuch'; return true; }
   graj(n, vol = 1, rate = 1, do_) { if (n === 'gong') { n = 'e-klaksony'; vol = .8; do_ = this.w.trasa; } const b = this.b[n]; if (!b) return; const s = this.c.createBufferSource(), g = this.G(n === 'bieg' ? vol * .6 : vol, do_ || (n === 'gleba' ? this.szyny.okolica : this.w.inne)); s.buffer = b; s.playbackRate.value = rate; s.connect(g); s.start(); return s; }
   lup() { const t = this.c.currentTime, s = this.c.createBufferSource(), g = this.G(0, this.szyny.okolica); if (this.b.szum) { s.buffer = this.b.szum; s.playbackRate.value = .5; s.connect(this.F('lowpass', 320, .7, g)); g.gain.setValueAtTime(2.6, t); g.gain.setTargetAtTime(0, t + .03, .12); s.start(t, 0, 1.5); } this.graj('gleba', 1); }
@@ -186,13 +177,13 @@ class Etap {
   otworz(dl) { const t = this.c.currentTime, g = this.nosna.gain; if (!this.nZ && this.b.szum) this.nZ = this.zrodlo('szum', this.nosna, 1.5); g.cancelScheduledValues(t); g.setTargetAtTime(.05, t, .02); g.setTargetAtTime(0, t + dl, .03); }
 
   // --- mowa i sceny ---
-  // tło ustępuje mowie: trochę całe, a mocniej tam, gdzie są spółgłoski; w tłumie głębiej
-  przycisz(od, do_) { const g = this.tloWyj.gain, q = this.dolek.gain, h = Math.max(this.hL, this.hP), t = this.D.sc === 'tv' || this.D.sc === 'powtorka'; g.cancelScheduledValues(od); q.cancelScheduledValues(od); g.setTargetAtTime(t ? .8 : .6 - .22 * h, od, .07); q.setTargetAtTime(t ? -3 - 4 * h : -8 - 4 * h, od, .07); g.setTargetAtTime(1, do_ + .1, .35); q.setTargetAtTime(0, do_ + .1, .35); }
+  // tło ustępuje mowie: trochę całe, a mocniej tam, gdzie są spółgłoski; w tłumie i na szybkim zjeździe głębiej
+  przycisz(od, do_) { const g = this.tloWyj.gain, q = this.dolek.gain, h = Math.max(this.hL, this.hP, this.D.sc === 'jazda' ? ogr(((this.v || 0) - 9) / 9, 0, 1) * .6 : 0), t = this.D.sc === 'tv' || this.D.sc === 'powtorka'; g.cancelScheduledValues(od); q.cancelScheduledValues(od); g.setTargetAtTime(t ? .8 : .6 - .22 * h, od, .07); q.setTargetAtTime(t ? -3 - 4 * h : -8 - 4 * h, od, .07); g.setTargetAtTime(1, do_ + .1, .35); q.setTargetAtTime(0, do_ + .1, .35); }
   // zmiana sceny: szerokość i góra telewizora zapadają się do środka, a z siodła otwiera się wszystko, co własne
   scena(n, czas, bylo) {
-    const S = SCENY[n] || SCENY.jazda, t = this.c.currentTime, T = (p, x, od = 0, k = 3.5) => { p.cancelScheduledValues(t); czas > .02 ? p.setTargetAtTime(x, t + od * czas, czas / k) : p.setValueAtTime(x, t); }, zam = n === 'jazda';
+    const S = SCENY[n] || SCENY.jazda, t = this.c.currentTime, T = (p, x, od = 0, k = 3.5) => { x = Math.min(x, p.maxValue); p.cancelScheduledValues(t); czas > .02 ? p.setTargetAtTime(x, t + od * czas, czas / k) : p.setValueAtTime(x, t); }, zam = n === 'jazda';
     T(this.szyny.tv.gain, S.tv, zam ? .15 : 0, zam ? 5 : 3); T(this.tLP.frequency, S.tv ? 20000 : 450, 0, 5); T(this.szyny.siodlo.gain, S.siodlo, zam ? .25 : 0, 3); T(this.sLP.frequency, S.siodlo ? 20000 : 300, zam ? .35 : 0, 2.5); T(this.szyny.okolica.gain, S.okolica); T(this.przod.gain, S.przod, 0, 4); T(this.bar.gain, S.bar, 0, 4);
-    if (n === 'tv' && !this.zyc.dz) { this.zyc.dz = 1; this.dzingiel(); } if (n === 'meta' && bylo !== 'meta') this.graj('e-brawa', .8, 1, this.w.trasa);
+    if (n === 'tv' && !this.zyc.dz) { this.zyc.dz = 1; this.dzingiel(); } if (n === 'meta' && bylo !== 'meta' && bylo !== 'powtorka') this.graj('e-brawa', .8, 1, this.w.trasa);
   }
   dzingiel() { const t = this.c.currentTime; if (this.b['e-dzingiel']) this.graj('e-dzingiel', .7, 1, this.w.dzingiel); else this.D.wczytaj().then(() => { if (this.c.currentTime - t < 2 && this.D.sc === 'tv') this.graj('e-dzingiel', .7, 1, this.w.dzingiel); }); }
   wsiadasz() { this.wT = this.c.currentTime; }

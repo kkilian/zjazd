@@ -1,16 +1,14 @@
 // Ekran wyścigu z siodła: wybór numeru 73 przed startem, dane z licznika, różnice, linijka z radia, czucie wysiłku i oficjalne wyniki.
-import { osoba, nazwisko, ustawNazwisko, roznica, kolor } from './obsada.js';
+import { osoba, nazwisko, roznica, kolor } from './obsada.js';
 const $ = q => document.querySelector(q), lb = (x, m = 1) => x.toFixed(m).replace('.', ','), minuty = t => `${Math.floor(t / 60)}:${lb(t % 60).padStart(4, '0')}`;
 const napisz = (e, t) => { if (e.textContent !== t) e.textContent = t; }, dotyk = () => document.body.classList.contains('dotyk');
 
-// Numer 73 na pasku, jaki zobaczy telewizja: nazwisko do wpisania i rodzaj kolarza, który zmienia się kliknięciem.
+// Numer 73 tak, jak podpisuje go telewizja, i rodzaj kolarza, który zmienia się kliknięciem.
 const KOLEJ = ['wszechstronny', 'goral', 'zjazdowiec'];
 export function wybor(el, KOLARZE, wybrany, naZmiane) {
   $('#ruszaj').textContent = 'Wchodzę od razu'; if (!KOLARZE[wybrany]) wybrany = 'wszechstronny';
-  el.innerHTML = '<b class="nr">73</b><label><input id="nazwisko" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"><small>nazwisko na pasku</small></label><button type="button"><b></b><small>zmień</small></button>';
-  const pole = el.querySelector('input'), g = el.querySelector('button'), opis = () => { napisz(g.firstChild, KOLARZE[wybrany].nazwa.toLowerCase()); g.title = KOLARZE[wybrany].opis; };
-  pole.value = nazwisko(); opis(); pole.addEventListener('focus', () => pole.select()); pole.addEventListener('input', () => ustawNazwisko(pole.value)); pole.addEventListener('blur', () => { pole.value = nazwisko(); });
-  pole.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pole.blur(); } });
+  el.innerHTML = '<b class="nr">73</b><p><b></b><small><i class="fl POL"></i>Traguardo</small></p><button type="button"><b></b><small>zmień</small></button>'; napisz(el.querySelector('p b'), nazwisko());
+  const g = el.querySelector('button'), opis = () => { napisz(g.firstChild, KOLARZE[wybrany].nazwa.toLowerCase()); g.title = KOLARZE[wybrany].opis; }; opis();
   g.addEventListener('click', () => { wybrany = KOLEJ[(KOLEJ.indexOf(wybrany) + 1) % 3]; opis(); g.blur(); naZmiane?.(wybrany); }); // blur: spacja ma ruszyć, a nie kliknąć jeszcze raz
 }
 
@@ -79,8 +77,8 @@ export class EkranWyscigu {
     napisz($('#wm-czas'), `Czas końcówki: ${minuty(czas)}` + (p == null ? '' : rekord.nowy ? `, o ${lb(p - czas)} s szybciej niż dotąd` : `, najlepszy czas ${minuty(p)}`));
   }
 }
-const BAZA = 4 * 3600 + 26 * 60 + 40, hms = t => `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`; // tyle jechali, zanim zaczęła się końcówka
+export const BAZA = 4 * 3600 + 26 * 60 + 40, hms = t => `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`; // tyle jechali, zanim zaczęła się końcówka
 export function tabela(wynik, tv) {
   const miejsceTv = r => { const i = tv?.findIndex(x => (x.id || x) === r.id || r.gracz && (x.gracz || x.id === 'ty')); return i >= 0 ? i + 1 + '.' : ''; }, T = $('#wm-tab'); T.classList.toggle('tv', !!tv); T.innerHTML = '<thead><tr><th></th><th>Nr</th><th>Zawodnik</th><th></th><th>Drużyna</th><th>Czas</th><th class="wtv">W TV</th></tr></thead><tbody></tbody>';
-  wynik.tabela.forEach((r, i) => { const o = osoba(r), tr = document.createElement('tr'); if (r.gracz) tr.className = 'ja'; for (const [t, c] of [[(r.miejsce ?? i + 1) + '.'], [o.nr], [o.nazwisko, 'naz'], [o.kraj, 'kraj'], [o.druzyna, 'dr'], [i ? '+' + roznica(r.strata) : r.t != null ? hms(BAZA + r.t) : '', 'cz'], [miejsceTv(r), 'wtv']]) { const td = document.createElement('td'); td.textContent = t; if (c) td.className = c; tr.append(td); } T.tBodies[0].append(tr); });
+  wynik.tabela.forEach((r, i) => { const o = osoba(r), tr = document.createElement('tr'); if (r.gracz) tr.className = 'ja'; for (const [t, c] of [[(r.miejsce ?? i + 1) + '.'], [o.nr], [o.nazwisko, 'naz'], [o.kraj, 'kraj'], [o.druzyna, 'dr'], [i ? '+' + roznica(r.strata) : r.t != null ? hms(BAZA + r.t) : '', 'cz'], [miejsceTv(r), 'wtv']]) { const td = document.createElement('td'); td.textContent = t; if (c) td.className = c; if (c === 'kraj') { const f = document.createElement('i'); f.className = 'fl ' + t; td.prepend(f); } tr.append(td); } T.tBodies[0].append(tr); });
 }

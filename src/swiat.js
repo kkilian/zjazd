@@ -21,9 +21,10 @@ const podmien = (t, a, b) => { if (!t.includes(a)) throw new Error('shader: brak
 export function wypiecz(mat, vert = '', frag = {}, uni = {}, klucz = '') {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, uni, chmury.sa ? { uCh: chmury.uCh } : {});
-    s.vertexShader = podmien(podmien(s.vertexShader, '#include <common>', '#include <common>\nattribute vec2 aL; varying vec2 vL;' + (frag.deklV || '')), '#include <begin_vertex>', '#include <begin_vertex>\nvL = aL;' + vert);
-    let f = podmien(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec2 vL; float gCien = 1., gAo = 1.;' + (frag.dekl || ''));
-    f = podmien(f, '#include <lights_fragment_begin>', podmien(C.lights_fragment_begin, 'getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= vL.x * gCien' + (chmury.sa ? ' * chmura(cameraPosition.xz+vFogR.xz)' : '') + ';'));
+    s.vertexShader = podmien(podmien(s.vertexShader, '#include <common>', '#include <common>\nattribute vec2 aL; varying vec2 vL;' + (chmury.sa ? ' varying float vCh;' : '') + (frag.deklV || '')), '#include <begin_vertex>', '#include <begin_vertex>\nvL = aL;' + vert);
+    if (chmury.sa) s.vertexShader = podmien(s.vertexShader, '#include <fog_vertex>', '#include <fog_vertex>\nvCh = chmura(cameraPosition.xz+vFogR.xz);');
+    let f = podmien(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec2 vL; float gCien = 1., gAo = 1.;' + (chmury.sa ? ' varying float vCh;' : '') + (frag.dekl || ''));
+    f = podmien(f, '#include <lights_fragment_begin>', podmien(C.lights_fragment_begin, 'getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= vL.x * gCien' + (chmury.sa ? ' * vCh' : '') + ';'));
     f = podmien(f, '#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vL.y * gAo; reflectedLight.indirectSpecular *= vL.y * vL.y * gAo;');
     if (frag.kolor) f = podmien(f, '#include <map_fragment>', frag.kolor);
     if (frag.normalna) f = podmien(f, '#include <normal_fragment_maps>', frag.normalna);
@@ -235,21 +236,20 @@ ${j.plac ? `      { float wOs = 0.; for (int i = 0; i < ${j.osie.length}; i++) w
   const kopula = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), nieboM); kopula.frustumCulled = false; kopula.renderOrder = -1; scena.add(kopula);
   scena.fog = new THREE.FogExp2(0xa9c2de, tr.las ? 1 / 9000 : 1 / 17000);
   const sun = new THREE.DirectionalLight(j.plac ? 0xfff0d8 : 0xfff1dc, j.plac ? 4.3 : 3.5); sun.castShadow = true; sun.shadow.mapSize.set(opcje.cien, opcje.cien); const sc = sun.shadow.camera; sc.left = sc.bottom = -38; sc.right = sc.top = 38; sc.near = 1; sc.far = 220; sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; scena.add(sun, sun.target, j.plac ? new THREE.HemisphereLight(0xb9d2ff, 0xa39c78, 1.35) : new THREE.HemisphereLight(0xc4d8f4, 0xb3a58e, 1.25)); swiat.sun = sun;
-  const smig = j.plac ? new Smiglowiec(T, scena) : null; swiat.smiglowiec = smig;
+  let recznie = null; const smig = j.plac ? new Smiglowiec(T, scena) : null; swiat.smiglowiec = smig;
   // cel: gdzie jest wyścig (rower gracza); kam.userData.cel, jeśli realizator go ustawi: punkt, na który patrzy. Gdy żadnego nie ma w kadrze, szukam ziemi na osi obiektywu.
   const oko = new THREE.Vector3(), do_ = new THREE.Vector3(), naZiemi = (kam, c) => { const p = kam.position; let d = 6; for (; d < 1400; d *= 1.06) if (T.wys(p.x + oko.x * d, p.z + oko.z * d) > p.y + oko.y * d - 1) break; c.copy(p).addScaledVector(oko, d); return d; };
   const wKadrze = (kam, q) => { if (!q) return 0; const d = do_.set(q.x, q.y, q.z).sub(kam.position).length(); return d > 1 && do_.dot(oko) / d > Math.cos(kam.fov * Math.max(1, kam.aspect) * Math.PI / 360) ? d : 0; };
   let pr = 38; const polCienia = r => { if (r === pr) return; pr = r; sc.left = sc.bottom = -r; sc.right = sc.top = r; sc.updateProjectionMatrix(); };
   swiat.klatka = (kam, przod, t, cel) => {
-    zegar.value = t; const gdzie = cel || kam.position; if (j.plac) { uLu.value = 1 / obiektyw(kam); chmury.klatka(gdzie, t); } lod?.(kam); const c = sun.target.position;
+    zegar.value = t; const gdzie = cel || kam.position; if (j.plac) { obraz.tv = +(recznie ?? kam.fov < (kam.aspect < 1 ? 78 : 61)); /* siodło nigdy nie schodzi poniżej 63 (w pionie 82), transmisja prawie zawsze */ uLu.value = 1 / obiektyw(kam); chmury.klatka(gdzie, t); } lod?.(kam); const c = sun.target.position;
     if (obraz.tv) { // cień tam, gdzie patrzy obiektyw, i tak szeroko, jak widzi
       kam.getWorldDirection(oko); let d = 0; for (const q of [kam.userData.cel, cel]) if (!d && (d = wKadrze(kam, q))) c.set(q.x, q.y, q.z); if (!d) d = naZiemi(kam, c); obraz.ostrosc = d;
       const w = d * Math.tan(kam.fov * Math.PI / 360) * Math.max(1, kam.aspect) * 1.25 + 4; polCienia([12, 18, 27, 38, 56, 84].find(r => r > w) || 110);
     } else { polCienia(38); c.copy(kam.position).addScaledVector(przod, 22); }
     smig?.klatka(t, cel || (obraz.tv ? c : kam.position), przod, kam);
     c.x = Math.round(c.x * 4) / 4; c.y = Math.round(c.y * 4) / 4; c.z = Math.round(c.z * 4) / 4; sun.position.copy(c).addScaledVector(T.sun, 110); };
-  // ujęcia telewizyjne: true przy każdej kamerze poza siodłem
-  swiat.tv = on => { obraz.tv = on && j.plac ? 1 : 0; }; swiat.obraz = obraz;
+  swiat.tv = on => { recznie = on; }; swiat.obraz = obraz; // true albo false wymusza, null: według obiektywu
   swiat.zegar = zegar; return swiat;
 }
 
