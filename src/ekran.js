@@ -49,7 +49,7 @@ class Czucie {
 const naCalosc = b => !!b.stojka;
 
 // Klawisze przypominają się w pierwszych sekundach dwóch pierwszych podjazdów i zjazdów, potem już tylko w pauzie.
-const PAM = 'zjazd.klawisze', KL = { pod: '<kbd>↑</kbd>tempo <kbd>shift</kbd>atak <kbd>←</kbd><kbd>→</kbd>skręt <kbd>E</kbd>pomoc', dol: '<kbd>←</kbd><kbd>→</kbd>skręt <kbd>spacja</kbd><kbd>↓</kbd>hamulce <kbd>shift</kbd>pozycja' }, KD = { pod: 'Lewy kciuk w bok: skręt', dol: 'Lewy kciuk w bok: skręt' };
+const PAM = 'zjazd.klawisze.2', KL = { pod: '<kbd>↑</kbd>trzymaj: tempo, stukaj: moc <kbd>shift</kbd>atak <kbd>←</kbd><kbd>→</kbd>skręt <kbd>E</kbd>pomoc', dol: '<kbd>←</kbd><kbd>→</kbd>skręt <kbd>spacja</kbd><kbd>↓</kbd>hamulce <kbd>shift</kbd>pozycja' }, KD = { pod: 'Lewy kciuk w bok: skręt', dol: 'Lewy kciuk w bok: skręt' };
 // pytania wyścigu po id; id bez zdania składa się z nazw obu wyjść
 const PYTANIA = { zwezenie: 'Zaraz zwężenie. Do przodu czy zostajesz?', ucieczka: 'Odskakuje ucieczka. Idziesz z nią czy zostajesz?', rampa: 'Atak na rampie. Za nim czy swoim tempem?', atak: 'Atak na rampie. Za nim czy swoim tempem?', kontra: 'Nikt nie chce prowadzić. Kontra czy czekasz?', sartori: 'Sartori jeszcze jest. Teraz czy na Stelvio?' };
 const POTW = { 'z nimi': 'Idziesz', 'za nim': 'Idziesz', 'z ucieczką': 'Idziesz' };
@@ -92,7 +92,7 @@ export class EkranWyscigu {
   klawisze(co, ile = 7) { this.k.innerHTML = (dotyk() ? KD : KL)[co]; this.k.classList.add('jest'); this.kT = ile; }
   klatka(dt, wyscig, bike, dr) {
     const pod = document.body.classList.contains('podjazd'), T = bike.typ || wyscig.typ || {}; if (bike.s < this.s - 60) { this.cisza(); this.m = this.wolno = 0; this.czesc = null; } const byl = this.s; this.s = bike.s; // nowy start
-    const n = Math.min(1, Math.max(0, bike.nogi)), gl = bike.glebia || 0, bo = bike.bomba || 0; this.zapas += ((gl > 0 && !bo ? 1 - gl : n) - this.zapas) * Math.min(1, dt * 10); this.zap.style.transform = `scaleX(${this.zapas.toFixed(4)})`; this.moc = this.moc === null ? bike.moc : this.moc + (bike.moc - this.moc) * Math.min(1, dt * 2.2); this.czucie.klatka(dt, bike);
+    const n = Math.min(1, Math.max(0, bike.nogi)), gl = bike.glebia || 0, bo = bike.bomba || 0; this.zapas += ((gl > 0 && !bo ? 1 - gl : n) - this.zapas) * Math.min(1, dt * 10); this.zap.style.transform = `scaleX(${this.zapas.toFixed(4)})`; const waty = bike.moc * (bike.sila || 1); this.moc = this.moc === null ? waty : this.moc + (waty - this.moc) * Math.min(1, dt * 2.2); this.czucie.klatka(dt, bike);
     // układ przycisków na podjazd znika dopiero, gdy kciuk przestaje stukać: hamulec nie może wskoczyć pod palec
     this.odPedalu = this.pedal.classList.contains('on') ? 0 : this.odPedalu + dt; { const u = pod || this.uklad && this.odPedalu < .9; if (u !== this.uklad) this.dot.classList.toggle('pod', this.uklad = u); }
     if (this.czesc !== pod && !bike.upadek) { this.czesc = pod; const c = pod ? 'pod' : 'dol'; if ((this.ile[c] || 0) < 2) { this.ile[c] = (this.ile[c] || 0) + 1; try { localStorage.setItem(PAM, JSON.stringify(this.ile)); } catch { /* trudno */ } this.klawisze(c); } }

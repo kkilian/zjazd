@@ -53,7 +53,7 @@ export function wTlumie(dr, s) { for (const t of dr.tlum || []) if (s > t.od - 1
 // obroty na minutę: rosną z prędkością i mocą, w stójce wolniej i ciężej
 export const obroty = (v, f, stojka) => f < .03 ? 0 : clamp((stojka ? 50 : 56) + v * 4.4 + (f - 1) * (stojka ? 12 : 34), 48, 118);
 export class Rower {
-  constructor(droga, typ = null) { this.dr = droga; this.p = {}; this.typ = (typeof typ === 'string' ? KOLARZE[typ] : typ) || null; this.reset(4); }
+  constructor(droga, typ = null) { this.dr = droga; this.p = {}; this.sila = 1; this.typ = (typeof typ === 'string' ? KOLARZE[typ] : typ) || null; this.reset(4); }
   reset(s, off = 1.4) {
     const nogi = this.typ && this.upadek ? { nogi: this.nogi, sufit: this.sufit } : null; // po upadku nogi zostają takie, jakie były
     const p = this.dr.punkt(s, off, this.p); Object.assign(this, { x: p.px, y: p.py, z: p.pz, th: p.th, s, off, v: 2, fi: 0, dfi: 0, przod: 0, tyl: 0, tuck: 0, ...swiezy(), puls: 96, poslizg: 0, uniesienie: 0, trzesie: 0, korba: 0, moc: 0, upadek: null, kolo: null, naKole: null, hol: 0, zaKolem: 0, proca: 0, swiezosc: 0, pogon: 0, kadencja: 0, stojka: false, calosc: false, stoi: 0, spadek: p.spadek, blokTyl: false, granP: .7, granT: .9, oslona: 0, ster: 0, ax: 0, otarcie: 0, klepie: 0 }, nogi);
@@ -76,7 +76,7 @@ export class Rower {
     else if (we.pedal > 0 && this.tuck < .5 && Math.abs(this.fi) < .42) { moc = 330 * we.pedal * (.35 + .65 * this.nogi) * clamp(1 - (v - 16) / 6, 0, 1); }
     this.moc = moc; if (!T) this.nogi = clamp(this.nogi + dt * (moc > 20 ? -.035 * moc / 330 : .022 + .02 * this.tuck), 0, 1);
     this.puls += ((moc > 20 ? T && moc < T.tempo * 1.03 ? 156 : 172 : 118) + v * 1.1 + (this.przod + this.tyl) * 6 - this.puls) * dt * .09;
-    const naped = Math.min(moc / Math.max(v, 2.5) / W, 3.2);
+    const naped = Math.min(moc * this.sila / Math.max(v, 2.5) / W, 3.2);
     if (T) { this.stoi += ((this.stojka ? 1 : 0) - this.stoi) * Math.min(1, dt * 4); this.kadencja += (obroty(v, moc / T.tempo, this.stojka) - this.kadencja) * Math.min(1, dt * 6); this.korba += dt * this.kadencja / 60 * Math.PI * 2; } else if (moc > 20) this.korba += dt * clamp(v / 2.1 / 2.6, .7, 2) * Math.PI * 2;
     // hamulce: przód bierze większość, ale za mocno = lot przez kierownicę; tył łatwo blokuje
     const ayUz = v * v * Math.abs(p.k) * .6, zapas = Math.sqrt(Math.max(.12, 1 - (Math.min(ayUz, mu * G) / (mu * G)) ** 2));
@@ -131,7 +131,7 @@ export class Rower {
     const pod = spadek > 0 || v < 6.6; let pedal = clamp(we.pedal, 0, 1), calosc = !!we.calosc, limit = 9; if (we.calosc === undefined) pedal = pedal ? 1 : pod ? .5 : 0; // main.js sprzed drugiej rundy
     if (we.przod + we.tyl > .1 || this.przod + this.tyl > .25 || Math.abs(this.fi) > (pod ? .85 : .42) || !pod && this.tuck > .5) { pedal = 0; if (!pod) calosc = false; }
     if (this.kolo && !calosc && pedal <= .56 && spadek > -.03) limit = clamp(1 - (v - this.kolo.v - (this.kolo.m - 3.4) * .6) * 1.6, 0, 1);
-    this.calosc = calosc && this.bomba <= 0; this.stojka = this.calosc || !!we.wstan && pedal > 0 && this.bomba <= 0 && v < 9; const bylo = this.nogi; let moc = krecenie(T, this, pedal, calosc, limit, this.oslona * (1 + this.hol), v, dt);
+    this.calosc = calosc && this.bomba <= 0; this.stojka = this.calosc || !!we.wstan && pedal > 0 && this.bomba <= 0 && v < 9; const bylo = this.nogi; let moc = krecenie(this.sila > 1 ? this.mocny(T) : T, this, pedal, calosc, limit, this.oslona * (1 + this.hol), v, dt);
     // Świeżość: kto jechał lekko i bez osłony, ten potem dłużej wytrzymuje mocne tempo i szybciej odzyskuje siły.
     this.swiezosc = clamp(this.swiezosc + dt * (moc < T.tempo * .8 && this.oslona < .4 && this.bomba <= 0 && spadek > .02 ? (1 - moc / T.tempo / .8) / 16 : moc > T.tempo * 1.02 ? -1 / 32 : -1 / 150), 0, 1);
     if (this.swiezosc > 0) { const d = this.nogi - bylo; this.nogi = clamp(this.nogi + d * (d < 0 ? -.45 : 1) * this.swiezosc, 0, this.sufit); if (pedal >= .5 && moc > 20 && spadek > .02) moc += T.tempo * .05 * this.swiezosc; }
@@ -139,6 +139,8 @@ export class Rower {
     if (this.oslona > .6) this.zaKolem += dt; else if (this.oslona < .35) { if (this.zaKolem > 2 - 1.4 * this.pogon) this.proca = (spadek > .02 ? 2.5 : spadek < -.02 && v > 9 ? 3.2 : 0) * (1 + this.pogon); this.zaKolem = 0; }
     if (this.proca > 0) { this.proca -= dt; if (moc > 20 && spadek > .02) moc += T.tempo * .12; } return moc;
   }
+  // `sila`: ile razy mocniejszy jest gracz w siodle niż Zaręba w transmisji. Więcej napędu za ten sam wysiłek, mocniejsze stukanie i dłuższy zapas nóg. `moc` zostaje miarą wysiłku, więc progi ataku i licznik działają bez zmian.
+  mocny(T) { if (this.zT !== T || this.zS !== this.sila) { this.zT = T; this.zS = this.sila; this.silny = { ...T, mocniej: T.mocniej + .10, zapas: T.zapas * 1.3 }; } return this.silny; }
   padnij(co, rada, strona = 0) { this.upadek = { co, rada, strona, v: this.v, t: 0 }; }
 }
 

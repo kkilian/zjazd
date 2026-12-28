@@ -4,7 +4,7 @@ Gra w przeglądarce: oglądasz królewski etap jak w telewizji i w dowolnej chwi
 
 Graj: https://kkilian.github.io/zjazd/
 
-Sterowanie: spacja wchodzi w siodło, T wraca do transmisji. Strzałka w górę to tempo, Shift atak, strzałki w bok skręt, E wzywa kolegę z drużyny. Na zjeździe spacja hamuje przodem, strzałka w dół tyłem, Shift to pozycja. Przytrzymane Q pokazuje całą grupę z góry. Po mecie można obejrzeć powtórkę. R od nowa, M cisza. Na telefonie lewy kciuk skręca, prawy pedałuje i hamuje. Działa też pad.
+Sterowanie: spacja wchodzi w siodło, T wraca do transmisji. Przytrzymana strzałka w górę to tempo, szybkie stukanie w nią daje więcej mocy, Shift to atak, strzałki w bok skręt, E wzywa kolegę z drużyny. Na zjeździe spacja hamuje przodem, strzałka w dół tyłem, Shift to pozycja. Przytrzymane Q pokazuje całą grupę z góry. Po mecie można obejrzeć powtórkę. R od nowa, M cisza. Na telefonie lewy kciuk skręca, prawy pedałuje i hamuje. Działa też pad.
 
 ## Źródła
 

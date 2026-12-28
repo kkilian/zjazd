@@ -128,11 +128,12 @@ let odd = 0; function oddech(dt) { // im mniej nóg i im mocniej pod górę, tym
 }
 // za metą rower toczy się sam jeszcze kawałek, kamera zostaje i patrzy, jak dojeżdżają następni
 function zaMeta(dt) { bike.v = Math.max(0, bike.v - (bike.v > 9 ? 5 : 2.6) * dt); bike.s = Math.min(dr.n - 40, bike.s + bike.v * dt); bike.off += (1.2 - bike.off) * dt; const p = dr.punkt(bike.s, bike.off, bike.p); bike.x = p.px; bike.y = p.py; bike.z = p.pz; bike.th = p.th; bike.spadek = p.spadek; bike.fi *= 1 - Math.min(1, dt * 4); bike.przod = bike.tyl = bike.moc = 0; }
+const MOJA_SILA = 1.05; // o tyle mocniejszy jest Zaręba, gdy jedzie nim gracz, a nie automat w transmisji
 const pom = { n: 0, t: 0, fps: 0 }; let ost = performance.now(), akum = 0, zegar = 0;
 // finisz na styk: ostatnie metry płyną wolniej (zegar wyścigu też, więc nikt na tym nie traci)
 function tempo() { if (tv?.nurkuje) return .7; if (skup?.m > 0) return skup.tempo; if (!wys || stan !== 'jazda' || spokojnie || bike.upadek) return 1; const d = dr.meta - bike.s; if (d > 16 || d < 0) return 1; return wys.jada.some(r => !r.gracz && !r.pomocnik && r.t === null && Math.abs(r.s - bike.s) < 7) ? .42 : 1; }
 function klatka(now) {
-  requestAnimationFrame(klatka); const surowe = (now - ost) / 1000; if (skup && stan !== 'pauza') skup.licz(Math.min(.05, surowe), stan === 'jazda' && !tv.nurkuje && !bike.upadek); if (skup) { dz.skupienie?.(skup.e); tv.skup = skup.e; } const dt = Math.min(.05, surowe) * tempo() * (['jazda', 'tv'].includes(stan) ? SZYBKO : 1); ost = now; zegar += dt; if (!bike || buduje) return;
+  requestAnimationFrame(klatka); const surowe = (now - ost) / 1000; if (skup && stan !== 'pauza') skup.licz(Math.min(.05, surowe), stan === 'jazda' && !tv.nurkuje && !bike.upadek); if (skup) { dz.skupienie?.(skup.e); tv.skup = skup.e; } const dt = Math.min(.05, surowe) * tempo() * (['jazda', 'tv'].includes(stan) ? SZYBKO : 1); ost = now; zegar += dt; if (!bike || buduje) return; bike.sila = stan === 'jazda' && !tv?.nurkuje ? MOJA_SILA : 1;
   if (stan === 'przejscie') { akum = Math.min(.12, akum + dt); while (akum >= 1 / 120 && bike.s < dr.n - 60) { wys.tyk(bike, we, tv.pilot); akum -= 1 / 120; } }
   if (zywo()) {
     if (bike.upadek && stan === 'jazda' && !tv?.nurkuje) { bike.upadek.t += dt; czas += dt; if (wys) { akum += dt; while (akum >= 1 / 120) { wys.tyk(bike, we); akum -= 1 / 120; } czas = wys.czas; } if (bike.upadek.t > 1.5) { const s = Math.max(4, bike.s); if (wys) wys.wstan(bike); else { bike.reset(s, .8); bike.v = Math.max(5, Math.min(11, vBezp(dr, s) * .7)); } tyl.a = null; tyl.m = 0; bike.duch = 2; prz.wznow(s); gl.roll = 0; gl.yaw = 0; pokaz('#gleba', false); } }
