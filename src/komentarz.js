@@ -144,6 +144,7 @@ export class Komentarz {
     if (M.dl && M.przerwane) this.odloz(M, M.ciecia.filter(c => Math.abs(c) <= this.rz - M.od + M.skad).length); // radio albo coś innego ucięło w pół zdania: wracamy do początku tej wypowiedzi
   }
   get zajety() { return !!this.mowa && !this.mowa.dl && this.mowa.w >= 8; } // krzyczą: dyrektor za metą czeka, aż skończą
+  get spina() { return !!this.mowa && this.mowa === this.skr?.M && this.rz < this.mowa.do; } // kończą zdanie z przewijania: dyrektor czeka te parę sekund
   // --- rozmowa: w każdym cięciu wolno ją przerwać, a trzeba, gdy przestała być prawdą albo zaraz będzie kreska ---
   rozmowa(M, x) {
     const p = this.rz - M.od + M.skad, c = M.ciecia[M.i], doC = c === undefined ? M.sek - p : Math.abs(c) - p, naj = this.kandydat(x, M); if (naj && naj.q.w >= 7 && doC > (naj.q.w >= 8 ? .25 : .9)) { this.odloz(M, M.i); this.utnij(); return this.powiedz(naj.q, naj.v, x); }

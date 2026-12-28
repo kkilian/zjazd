@@ -94,7 +94,7 @@ export class Tlum {
     const pod = .5 + .28 * sin(t * .37) + .22 * sin(t * .83 + 1.3) * sin(t * .19), po = (1 - las) ** 1.5 * (.10 + .22 * pod * pod) * (1 + .5 * m.pust); for (const q of this.po) { u(q.x.gain, po * (1 + .35 * q.k * sin(t * .29)), .6); u(q.fl.frequency, 420 + 1500 * pod * pod, .6); } u(this.li.gain, las * (.012 + .03 * pod * pod), .6);
     // ptaki: dopiero gdy grupa odjedzie i nikt nie krzyczy
     const cisza = max(0, 1 - 3 * m.g) * max(0, 1 - 2.5 * max(E.hL || 0, E.hP || 0)); u(this.pt.gain, (m.siodlo ? .5 : .25) * las * cisza ** 2, 2.5);
-    if (m.nap > .08 && m.siodlo) E.serce(.2 + .75 * m.nap, 112 + 56 * m.nap);
+    if (m.nap > .08 && m.siodlo) E.serce(.15 + .55 * m.nap, 112 + 56 * m.nap);
   }
   // Kto jest najbliżej, dostaje własny łańcuch, oddech i bębenek; zostaje na swoim miejscu, dopóki nie wypadnie wyraźnie dalej.
   osoby(m, t) {

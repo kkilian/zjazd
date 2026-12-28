@@ -106,11 +106,11 @@ export class EkranWyscigu {
     { const c = this.n.classList, suf = Math.min(1, bike.sufit ?? 1), st = bo > 0 ? 'odciecie' : gl > 0 ? 'rezerwa' : cal ? 'atak' : n < .2 ? 'malo' : kolo ? 'kolo' : '', L = kolo && osoba({ id: bike.naKoleId, nazwa: bike.naKole }); for (const k of ['odciecie', 'rezerwa', 'atak', 'malo', 'kolo']) c.toggle(k, k === st); this.suf.style.width = suf < .995 ? (100 - suf * 100).toFixed(1) + '%' : '0';
       napisz(this.st, bo > 0 ? `odcięcie, ${Math.ceil(bo)} s` : gl > 0 ? 'na rezerwie' : L ? 'koło ' + (druzyna(bike.naKole)?.nazwa || L.nazwisko) : moc > (T.tempo || 420) * 1.06 ? 'ponad progiem' : n < .2 ? 'zapas na końcówce' : `zapas ${Math.round(n * 100)}%`); }
     for (const w of this.win) { w.e.classList.toggle('jest', !!wol); if (wol) { w.e.classList.toggle('ciagnie', !!W.ciagnie); napisz(w.m, wyscig.tlum ? W.ciagnie && W.nazwa || 'Pomoc' : 'Sartori'); napisz(w.s, W.ciagnie ? `${Math.ceil(W.sek || 0)} s` : String(W.zostalo)); } }
-    if (wyscig.tlum) { this.tlum(wyscig); if (this.rT > 0 || pyta) return; const r = wyscig.radio(); if (r) this.mow(r.tekst); return; }
+    if (wyscig.tlum) { this.tlum(wyscig); if (this.rT > 0 || pyta || this.czekaj?.()) return; const r = wyscig.radio(); if (r) this.mow(r.tekst); return; }
     const m = wyscig.miejsce; this.nowe = m === this.kand ? this.nowe + 1 : 0; this.kand = m; if (m !== this.m && (!this.m || this.nowe >= 2)) { napisz(this.ja.b, m + '.'); this.m = m; } napisz(this.ja.s, nazwisko()); // koło w koło miejsce miga: pokazuje się dopiero ustalone
     if (m === this.m) { this.sasiad(this.p, wyscig.przod, 'nikogo z przodu'); this.sasiad(this.t, wyscig.tyl, 'nikogo z tyłu'); } // sąsiedzi razem z miejscem, inaczej za ostatnim ktoś jeszcze jedzie
     { const p = wyscig.peloton; napisz(this.pel.b, 'Peleton'); napisz(this.pel.s, p.zlapal ? 'dojechał' : roznica(p.sek)); this.pel.e.classList.toggle('blisko', p.zlapal || p.sek < 10); }
-    if (this.rT > 0 || pyta) return; const r = wyscig.radio(); if (r) this.mow(r.tekst);
+    if (this.rT > 0 || pyta || this.czekaj?.()) return; const r = wyscig.radio(); if (r) this.mow(r.tekst);
   }
   // Oficjalne wyniki. Porównanie z transmisją i udział w etapie dopisuje studio.
   meta(wynik, czas, rekord) {

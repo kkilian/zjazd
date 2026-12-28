@@ -30,7 +30,7 @@ export class Skupienie {
   get tempo() { return 1 - (1 - WOLNO) * this.e; }
   // zegar ścienny: zwolnienie nie może spowalniać samego siebie
   licz(dt, wolno) {
-    this.dt = dt; if (!wolno) this.trzyma = false; if (this.trzyma && !this.on && this.zapas > .12) { this.on = true; this.nowe = this.m === 0; } if (!this.trzyma || this.zapas <= 0) { if (this.on && this.zapas <= 0) this.trzyma = false; this.on = false; }
+    this.dt = dt; /* trzymane w locie do siodła albo po upadku czeka i działa, gdy tylko wolno */ if (this.trzyma && wolno && !this.on && this.zapas > .12) { this.on = true; this.nowe = this.m === 0; } if (!this.trzyma || !wolno || this.zapas <= 0) { if (this.on && this.zapas <= 0) this.trzyma = false; this.on = false; }
     this.m = og(this.m + (this.on ? dt / WEJSCIE : -dt / ZEJSCIE), 0, 1); this.zapas = og(this.zapas + (this.on ? -dt / PELNE : wolno ? dt / POWROT : 0), 0, 1); this.t += dt;
     this.kl.classList.toggle('jest', wolno); this.kl.classList.toggle('pusto', this.zapas < .12); this.kl.style.setProperty('--z', this.zapas.toFixed(3));
   }

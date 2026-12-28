@@ -162,8 +162,9 @@ export const UJECIA_TLUMU = {
   // próba: ilu kolarzy naprawdę widać w kolejnych chwilach odjazdu; najgorsza chwila waży najwięcej
   probaOdlotu(X) {
     const g = this.gro, kon = this.dr.n - 18, P = nC, Q = nQ2, c = this.zrodlo.kam?.aspect || 1.78, L = X.bl; let suma = 0, dno = 9; if (!L?.length) return 0;
-    for (const t of [.35, .8, 1.3, 1.9, 2.6, 3.4]) { const f = tan(this.kadrOdlotu(X, t, X.s + X.v * t, P, Q) * RAD / 2) * .93; nQ3.copy(Q).conjugate(); let n = 0; if (!this.Z.wDrzewie(P.x, P.y, P.z)) for (const i of L) { const s = g.S[i] + g.V[i] * t; if (s > kon) continue; const q = this.dr.punkt(max(1, s), g.O[i], this.q2); nB.set(q.px, q.py + 1.1, q.pz).sub(P).applyQuaternion(nQ3); if (nB.z > -1 || abs(nB.y) > -nB.z * f || abs(nB.x) > -nB.z * f * c) continue; if (this.Z.czysto(P.x, P.y, P.z, q.px, q.py + 1.2, q.pz, 1.2)) n++; } const o = min(1, n / 5); suma += o; dno = min(dno, o); }
-    return suma / 6 + dno;
+    for (const t of [.35, .8, 1.3, 1.9, 2.6, 3.4]) { const f = tan(this.kadrOdlotu(X, t, X.s + X.v * t, P, Q) * RAD / 2) * .93; nQ3.copy(Q).conjugate(); let n = 0, m = 0; if (!this.Z.wDrzewie(P.x, P.y, P.z)) for (const i of L) { const s = g.S[i] + g.V[i] * t; if (s > kon) continue; const q = this.dr.punkt(max(1, s), g.O[i], this.q2); nB.set(q.px, q.py + 1.1, q.pz).sub(P).applyQuaternion(nQ3); if (nB.z > -1 || abs(nB.y) > -nB.z * f || abs(nB.x) > -nB.z * f * c) continue; m++; if (this.Z.czysto(P.x, P.y, P.z, q.px, q.py + 1.2, q.pz, .8)) n++; } const o = min(1, n / 5) * min(1, n / max(1, m) / .7); suma += o; dno = min(dno, o); }
+    let lisc = 0; if (this.Z.kor) for (let t = .15; t < 2.6; t += .12) { this.kadrOdlotu(X, t, X.s + X.v * t, P, Q); if (this.Z.wDrzewie(P.x, P.y, P.z) || this.Z.wDrzewie(P.x + 1, P.y, P.z + 1) || this.Z.wDrzewie(P.x - 1, P.y, P.z - 1)) lisc++; }
+    return suma / 6 + dno - min(1.2, lisc * .3);
   },
   // kogo pokazać: 45 m drogi, na których w pobliżu gracza jedzie najwięcej ludzi; potem kamera trzyma się właśnie ich
   wybierz(b) {
@@ -201,13 +202,20 @@ export class LotWTlum {
   // kilkadziesiąt torów na sucho; koszt: ile razy zawadza, potem im niżej i prościej, tym lepiej
   szukaj(g, L, malo = false) {
     const ja = g.ktory({ id: 'ty' }), P = nB; let jn = 1e9, naj = null; for (const Hx of malo ? [0] : [0, 3, 8, 16, 28]) for (const kk of malo ? [.8] : [.8, .52]) for (const L0 of [7, 12]) for (const bok of [0, .9, -.9]) for (const luk of malo ? [0] : [0, 4, 12]) { if (jn < .03) break; this.w = { Hx, kk, L0, bok, luk }; let j = Hx * .012 + luk * .02 + abs(bok) * .05 + (kk < .7 ? .15 : 0) + (L0 > 8 ? .02 : 0); for (let i = 1; i < 26 && j < jn; i++) { const w = i / 26, t = this.czas(w) * this.dl; this.punkt(w, P, null, this.b.v * t); const gr = this.Z.gora(P.x, P.z); if (P.y < gr + .45) j += 2 + (gr - P.y) * .2; else if (w > .06 && w < .8 && P.y < gr + 3.6 && !this.nadDroga(P)) j += .55; /* na poboczu stoją ludzie i kampery */ if (this.Z.wDrzewie(P.x, P.y, P.z)) j += 1; const o = g.blisko(P.x, P.y, P.z, t, ja); if (o < .55) j += w > .95 ? .3 : 3; else if (o < .8 && w < .9) j += .6; if (L && w < .95 && this.Z.blisko(L, P.x, P.y, P.z, .6)) j += 1.5; if (this.Z.kor) for (const e of [.34, .67]) { this.punkt(w - e / 26, P, null, this.b.v * t); if (this.Z.wDrzewie(P.x, P.y, P.z)) j += .8; } } if (j < jn) { jn = j; naj = this.w; } }
+    if (jn > .06 && !malo) { const q = this.dr.rzut(this.p.x, this.p.z, this.b.s + (this.przed ? 24 : -6), 90), o = this.dr.punkt(max(1, q.s), 0, {}); if (abs(q.off) < this.dr.wez(q.s, nR).hw + 5 && this.p.y - o.py < 9 && this.p.y > o.py) { this.sK = q.s; this.oK = q.off; this.hK = this.p.y - o.py; for (const H of [3.1, 3.8, 4.8]) for (const L0 of [7, 11]) for (const bok of [0, .9, -.9]) { const w0 = { Hx: 0, kk: .86, L0, bok, luk: 0, H }, j = this.proba(w0, .06 + H * .004 + abs(bok) * .02, jn, g, L, ja); if (j < jn) { jn = j; naj = w0; } } } }
     this.w = naj; this.koszt = jn;
+  }
+  proba(tor, j, jn, g, L, ja) {
+    const P = nB; this.w = tor; for (let i = 1; i < 34 && j < jn; i++) { const w = i / 34, t = this.czas(w) * this.dl; this.punkt(w, P, null, this.b.v * t); const gr = this.Z.gora(P.x, P.z); if (P.y < gr + .45) j += 2; if (this.Z.wDrzewie(P.x, P.y, P.z)) j += .8; const o = g.blisko(P.x, P.y, P.z, t, ja); if (o < .55) j += w > .95 ? .3 : 3; else if (o < .8 && w < .9) j += .6; if (L && w < .95 && this.Z.blisko(L, P.x, P.y, P.z, .6)) j += 1.5; } return j;
   }
   nadDroga(P) { const q = this.dr.rzut(P.x, P.z, this.b.s + (this.przed ? 24 : -6), 60); return abs(q.off) < this.dr.wez(q.s, nR).hw + .4; }
   czas(w) { let a = 0, b = 1; for (let i = 0; i < 12; i++) { const m = (a + b) / 2; if (this.tempo(m) < w) a = m; else b = m; } return (a + b) / 2; }
   tempo(u) { return u ** 1.22; } // rusza od razu; miękkie siadanie daje sam tor
   // tor w układzie drogi: ile metrów za plecami i jak wysoko; początek przechodzi płynnie z miejsca, w którym była kamera
   punkt(w, P, S = null, ds = 0) {
+    if (this.w.H) { // korytarz: wzdłuż drogi, nad głowami, pod gałęziami; dopiero na końcu w dół między plecy
+      const { b, dr } = this, { H, kk, L0, bok } = this.w, e = 1 - w, l = L0 * e ** 1.65, h = 1.42 + .72 * (1 - exp(-l / .32)) + .15 * l, k = gladko(0, kk, w), u = gladko(.55, 1, w), q = dr.punkt(max(1, mix(this.sK, b.s + ds - l, k)), mix(this.oK, b.off + bok * gladko(.08, .6, e), gladko(0, kk * .7, w)), this.sg), y = mix(mix(this.hK, H, gladko(0, .3, w)), h, gladko(.55, .92, w)), r = dr.punkt(b.s + ds, b.off, nR); return P.set(q.px + ((S ? S.x : r.px) - r.px) * u, q.py + y + ((S ? S.y : r.py + 1.42) - r.py - 1.42) * u, q.pz + ((S ? S.z : r.pz) - r.pz) * u);
+    }
     const { b, p, dr } = this, { Hx, kk, L0, bok, luk } = this.w, e = 1 - w, l = L0 * e ** 1.65, h = 1.42 + .72 * (1 - exp(-l / .32)) + .15 * l + Hx * gladko(.16, .8, e), q = dr.punkt(max(1, b.s + ds - l), b.off + bok * gladko(.08, .6, e), this.sg), k = gladko(0, kk, w), u = gladko(.55, 1, w), r = this.dr.punkt(b.s + ds, b.off, nR), sx = S ? S.x : r.px, sy = S ? S.y : r.py + 1.42, sz = S ? S.z : r.pz; let x = q.px + (sx - r.px) * u, y = q.py + h + (sy - r.py - 1.42) * u, z = q.pz + (sz - r.pz) * u;
     return P.set(mix(p.x, x, k), mix(p.y, y, k) + luk * sin(PI * k ** .62), mix(p.z, z, k));
   }

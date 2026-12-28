@@ -29,9 +29,9 @@ pr = []; [pr.append(rowno(p, .7)) for g, p in osm(ID) if len(p) > 1 and ('buildi
 we = lambda M, x, z: map_coordinates(M, [(z-z0)/dx, (x-x0)/dx], order=1, mode='constant', cval=60.)
 sz = fbm(gx.shape, 9, 31); wsz = lambda x, z: map_coordinates(sz, [(z-gz[0, 0])/2, (x-gx[0, 0])/2], order=1, mode='nearest')
 n = 130000; X = r.uniform(gx[0, 0]+4, gx[0, -1]-4, n); Z = r.uniform(gz[0, 0]+4, gz[-1, 0]-4, n); d = tR.query(np.c_[X, Z])[0]; c = wC(X, Z); ee = we(e, X, Z); ee = np.where(ee > 59, d-3, ee); dp = tP.query(np.c_[X, Z])[0]; ds = we(dw, X, Z)
-poza = (X < x0+3) | (X > x0+nx-4) | (Z < z0+3) | (Z > z0+nz-4); od = np.where(d < 75, 3.5 if not GAV else 4.2, np.where(d < 190, 6.2, 9.0)); od = np.where(poza, 12., od)*(1.45-.55*c) # odstęp między pniami
+poza = (X < x0+3) | (X > x0+nx-4) | (Z < z0+3) | (Z > z0+nz-4); od = np.where(d < 75, 3.5 if not GAV else 4.2, np.where(d < 190, 6.0, 7.6)); od = np.where(poza, 9.5, od)*(1.45-.55*c) # odstęp między pniami
 p = c**1.3+(.012 if GAV else .006); jest = r.random(n) < p; iglak = wsz(X, Z)+r.normal(0, .55, n)
-if GAV: G = s2('B03', X, Z, 1); modrz = (G-.052)/.012+wsz(X, Z)*.8+r.normal(0, .8, n) > 0; gat = np.where(modrz, 1, 0)
+if GAV: G = s2('B03', X, Z, 1); modrz = (G-.0515)/.009+wsz(X, Z)*.6+r.normal(0, .6, n) > 0; gat = np.where(modrz, 1, 0)
 else: alt = map_coordinates(H2, [(Z-z2)/d2, (X-x2)/d2], order=1); gat = np.where(iglak+(alt-1010)/160 > .05, 0, 2); gat = np.where((gat == 0) & (r.random(n) < .10), 1, gat)
 wys = {0: (18, 4.5), 1: (17, 3.6), 2: (17.5, 3.4)}; h = np.array([r.normal(*wys[g]) for g in gat]) if GAV else np.array([r.normal(wys[g][0]+(3.5 if g == 0 else 0), wys[g][1]) for g in gat]); h = np.clip(h*(.72+.28*c), 5, 29); mlode = r.random(n) < (.20 if GAV else .14); h = np.where(mlode, h*r.uniform(.22, .55, n), h)
 minE = np.where(gat == 2, .95, np.where(h < 9, 1.5, 2.3)) if not GAV else np.where(h < 7, 1.7, 2.9); jest &= (ee > minE) & (dp > 3.2) & (ds > 1.6)
