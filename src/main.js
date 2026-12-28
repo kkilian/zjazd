@@ -11,7 +11,7 @@ import { EkranWyscigu, wybor } from './ekran.js';
 import { wczytajKibicow } from './kibice.js';
 import { Tv, ziarnoDnia } from './tv.js';
 import { Skupienie } from './skupienie.js';
-import { Zapis, Powtorka } from './powtorka.js';
+import { Zapis, Powtorka, zdjecie } from './powtorka.js';
 import { wczytajKolarza, zrobKolarza } from './kolarz.js';
 import { TRASY, KOLEJ, ZASTEPCZY } from './trasy.js';
 import { Pamiec } from './pamiec.js';
@@ -20,7 +20,7 @@ function clamp0(x) { return Math.min(16, Math.max(1, x)); }
 const $ = q => document.querySelector(q), par = new URLSearchParams(location.search), telefon = matchMedia('(pointer: coarse)').matches || par.has('dotyk'), SZYBKO = ['127.0.0.1', 'localhost'].includes(location.hostname) ? clamp0(+par.get('szybko') || 1) : 1, /* przyspieszony czas tylko w testach na tym komputerze */ clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 document.title = 'Etap'; let nr = clamp((+par.get('akt') || (par.get('trasa') === 'ucieczka' ? 3 : 1)) - 1, 0, 2), tr = TRASY[KOLEJ[nr]]; // akt: 0 Gavia, 1 Mortirolo, 2 Stelvio
 if (telefon) document.body.classList.add('dotyk'); if (tr.wyscig) document.body.classList.add('wyscig');
-const plotno = $('canvas#gra'), R = new THREE.WebGLRenderer({ canvas: plotno, antialias: true, powerPreference: 'high-performance' });
+const plotno = $('canvas#gra'), R = new THREE.WebGLRenderer({ canvas: plotno, antialias: telefon || par.has('bezpost'), /* na komputerze wygładza bufor w post.js, płótno dostaje jeden prostokąt */ powerPreference: 'high-performance' });
 R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .92; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
 let scena = new THREE.Scene(); const kam = new THREE.PerspectiveCamera(66, 1, .06, 42000); kam.rotation.order = 'YXZ';
 const post = telefon || par.has('bezpost') ? null : new Post();
@@ -144,7 +144,7 @@ function klatka(now) {
   if (stan === 'powtorka') { pow.scena(dt, { wys, rw, kolarz, kib, pel, kam }); if (pow.koniec) poSkrocie(); else tv.studio.chwila?.(pow.chwila); if (kib) dz.tlum(kib.halasL || 0, kib.halasP || 0); } else {
   kamera(stan === 'pauza' ? 0 : dt); rw.dlonie.zegnij(bike.przod, bike.tyl); prz.klatka(stan === 'pauza' ? 0 : dt, bike, kam, fw, stan === 'jazda'); if (wys) { const d = stan === 'pauza' ? 0 : dt; wys.klatka(d, bike, czas, zywo() || stan === 'meta' || stan === 'przejscie'); if (wys.tlum) pel.klatka(d, wys.tlum, wys, kam); else pel.klatka(d, wys.peloton.s, wys.peloton.v || 0, kam); kib?.klatka(d, bike, kam, wys); for (const r of wys.wsz) if (r.k?.g.visible && k1.copy(r.k.g.position).setY(r.k.g.position.y + 1).distanceToSquared(kam.position) < (stan === 'tv' || stan === 'przejscie' ? .5 : tyl.m > .3 || lot.m > .3 || skup?.m > .1 ? 6.5 : .2)) r.k.g.visible = false; /* nikt nie wchodzi w obiektyw */ if (stan === 'jazda') { ekr.klatka(d, wys, bike, dr); podjazd(); } oddech(d); }
   if (zap && (zywo() && tv.tryb !== 'zapowiedz' || stan === 'meta' && poMecie < 2.5)) zap.probka(czas, wys, bike, stan === 'jazda'); }
-  strz.klatka(dt, bike, stan === 'jazda' && !bike.upadek); if (bike.upadek && !bike.upadek.zgl) gleba(); rw.lic.rysuj(zegar, bike, T.S); swiat.klatka(kam, fw, zegar, stan === 'tv' || stan === 'powtorka' || stan === 'przejscie' ? tv.real.cel : undefined); if (las) { las.klatka(kam, zegar, stan === 'jazda' || stan === 'meta' ? undefined : tv?.real.cel); dz.poziom('ptaki', stan === 'jazda' ? .5 : .25); } dz.klatka(bike, stan === 'jazda' && !bike.upadek); try { dz.peleton?.(wys, bike, T, kam); } catch (e) { if (!dz.zle) { dz.zle = true; console.warn('dźwięk peletonu', e.message); } } /* dźwięk nigdy nie zatrzymuje obrazu */ if (stan === 'jazda' && !bike.upadek) mijanie(dt); if (post) post.rysuj(R, scena, kam, bike, stan === 'jazda' && !tv?.nurkuje && !(skup?.m > 0), tyl.m); else R.render(scena, kam);
+  strz.klatka(dt, bike, stan === 'jazda' && !bike.upadek); if (bike.upadek && !bike.upadek.zgl) gleba(); rw.lic.rysuj(zegar, bike, T.S); swiat.klatka(kam, fw, zegar, stan === 'tv' || stan === 'powtorka' || stan === 'przejscie' ? tv.real.cel : undefined); if (las) { las.klatka(kam, zegar, stan === 'jazda' || stan === 'meta' ? undefined : tv?.real.cel); dz.poziom('ptaki', stan === 'jazda' ? .5 : .25); } dz.klatka(bike, stan === 'jazda' && !bike.upadek); try { dz.peleton?.(wys, bike, T, kam, pel?.wlasny); } catch (e) { if (!dz.zle) { dz.zle = true; console.warn('dźwięk peletonu', e.message); } } /* dźwięk nigdy nie zatrzymuje obrazu */ if (stan === 'jazda' && !bike.upadek) mijanie(dt); if (post) post.rysuj(R, scena, kam, bike, stan === 'jazda' && !tv?.nurkuje && !(skup?.m > 0), tyl.m); else R.render(scena, kam);
   pom.n++; pom.t += surowe; if (pom.t > 1) { pom.fps = pom.n / pom.t; pom.n = pom.t = 0; if (!par.has('dpr') && document.hasFocus()) { if (pom.proba) { if (pom.fps < pom.proba.fps * 1.07) { dpr = pom.proba.dpr; pom.stop = true; rozmiar(); } pom.proba = null; } else if (pom.fps < 48 && dpr > dprMin && !pom.stop) { pom.proba = { fps: pom.fps, dpr }; dpr = Math.max(dprMin, dpr * .88); rozmiar(); } /* niższa ostrość nie pomaga (np. limit 30 klatek na baterii): wraca pełna */ } }
 }
 // --- przełęcze: jedna naraz w pamięci ---
@@ -160,16 +160,18 @@ async function przesiadz(i) {
 }
 // zerwana sieć: próbuje dalej coraz rzadziej, bo za przewijaniem i tak nic nie widać
 async function cierpliwie(co) { for (let n = 1; ; n++) try { return await co(); } catch (e) { if (n > 6 || !/fetch|network|load|^teren /i.test(e.message)) throw e; /* błąd w kodzie: czekanie nie pomoże */ console.warn('wczytywanie, próba', n, e.message); await new Promise(r => setTimeout(r, 700 * n)); } }
+// akt znika z pamięci razem ze swoją górą: zostaje po nim jedno zdjęcie na końcową tablicę
+const zdjecia = []; function pamiatka() { try { zdjecia[nr] = zdjecie(zap, dr, tv.real, wys.dziennik, { wys, rw, kolarz, kib, pel, kam, R, scena, post, swiatlo: K => { swiat.klatka(K, 0, 0, tv.real.cel); las?.klatka?.(K, 0); } }); } catch (e) { zdjecia[nr] = null; console.warn('zdjęcie z przełęczy', e.message); } tv.zdjecia = zdjecia; }
 // koniec granego kawałka: nudne kilometry lecą w skrócie, a pod spodem wymienia się świat
 async function dalej() {
-  const jechal = stan === 'jazda'; stan = 'przejscie'; kl.clear(); skup?.zgas?.(); pokaz('#hud', false); pokaz('#dotyk', false); pokaz('#gleba', false); dz.zamilknij?.('radio', .4); const po = poAkcie(et, wys), i = nr + 1, z = tv.ziarno; tv.ustaw('przewijanie');
+  const jechal = stan === 'jazda'; stan = 'przejscie'; kl.clear(); skup?.zgas?.(); pokaz('#hud', false); pokaz('#dotyk', false); pokaz('#gleba', false); dz.zamilknij?.('radio', .4); const po = poAkcie(et, wys), i = nr + 1, z = tv.ziarno; pamiatka(); tv.ustaw('przewijanie');
   try {
     const p = prze.graj({ akt: nr, nastepny: i, stan: po, wybory: wybory(po), kronika: w => { const k = miedzy(po, w).kronika; tv.kom.poWyborze?.(w, k); return k; }, auto: !jechal }); await prze.zaslona; await przesiadz(i); prze.gotowe(); const { wybor } = await p; etWej = miedzy(po, wybor).stan;
-    czas = 0; upadki = 0; akum = 0; bieg.gong = false; tv.ustaw('tv'); stan = 'tv'; naStart(start0, z); tv.nowy(z); kib?.odNowa?.(); if (jechal) wejdz();
+    czas = 0; upadki = 0; akum = 0; bieg.gong = false; tv.ustaw('tv'); stan = 'tv'; naStart(start0, z); tv.nowy(z); kib?.odNowa?.(); if (jechal) wejdz(); tv.zdjecia = zdjecia;
   } catch (e) { blad(e); }
 }
 // menu: etap od wybranej przełęczy, z typowym stanem na wejściu
-async function odAktu(i, ziarno = tv.ziarno) { stan = 'laduje'; pokaz(MET, false); pokaz('#hud', false); pokaz('#dotyk', false); etWej = i ? stanDla(i, ziarno, typ) : nowyEtap(ziarno, typ); try { if (i !== nr || !A) await przesiadz(i); tv.ziarno = ziarno; zapowiedz(); } catch (e) { blad(e); } }
+async function odAktu(i, ziarno = tv.ziarno) { stan = 'laduje'; zdjecia.length = 0; pokaz(MET, false); pokaz('#hud', false); pokaz('#dotyk', false); etWej = i ? stanDla(i, ziarno, typ) : nowyEtap(ziarno, typ); try { if (i !== nr || !A) await przesiadz(i); tv.ziarno = ziarno; zapowiedz(); } catch (e) { blad(e); } }
 function blad(e) { console.error(e); window.__blad = String(e.stack || e); pokaz('#start', true); $('#ladunek').textContent = 'Nie udało się wczytać: ' + e.message; }
 (async () => {
   try {

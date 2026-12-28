@@ -126,7 +126,7 @@ export function zrobKolarza(rodzic, stroj = null, { lekki = false, numer = 0, ro
     widok(kam, siodlo, wzrok, gleba = false) {
       { const u = (rodzic.parent || rodzic).userData; (u.oko ??= new THREE.Vector3()).copy(kam.position); } // rywale wiedzą, skąd się na nich patrzy
       zewn = true; gdzie.z = kam.position.distanceTo(siodlo); if (gleba || gdzie.z < CIECIE) gdzie.z = 0; gdzie.gleba = !!gleba; if (!gdzie.z && !gleba) { kam.position.copy(siodlo); kam.quaternion.copy(wzrok); }
-      rodzic.updateMatrixWorld(); odw.copy(g.matrixWorld).invert(); gdzie.oko = okoW.copy(siodlo).applyMatrix4(odw).toArray(); pomoc.set(0, 0, -1).applyQuaternion(kam.quaternion).transformDirection(odw); gdzie.wzrok = clamp(Math.atan2(pomoc.x, -pomoc.z), -1.2, 1.2); przelicz();
+      rodzic.updateMatrixWorld(); odw.copy(g.matrixWorld).invert(); { const e = g.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1, u = (rodzic.parent || rodzic).userData.gracz ??= {}; u.x = e[12]; u.z = e[14]; u.c = -e[8] / l; u.s = -e[10] / l; } /* gdzie naprawdę stoi rower gracza: tłum omija jego obrys */ gdzie.oko = okoW.copy(siodlo).applyMatrix4(odw).toArray(); pomoc.set(0, 0, -1).applyQuaternion(kam.quaternion).transformDirection(odw); gdzie.wzrok = clamp(Math.atan2(pomoc.x, -pomoc.z), -1.2, 1.2); przelicz();
     },
     klatka(dt, s, pod = false) {
       kr.klatka(dt, s.v || 0, s.spadek ?? s.p?.spadek ?? 0, s); if (!g.visible) return; if (!gracz) { const G = W.siatki[wid > .4 && !telefon ? 0 : odl > 42 && wid < .12 ? 2 : wid < .34 || telefon ? 1 : siatki[0].geometry === W.siatki[0] ? 0 : 1]; if (siatki[0].geometry !== G) siatki[0].geometry = G; }

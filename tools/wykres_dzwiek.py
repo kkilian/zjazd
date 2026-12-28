@@ -15,6 +15,15 @@ def wykres(d, X, Y, W, H, x0, x1, y0, y1, serie, tytul, siatka, pion=()):
         for a, b in zip(P, P[1:]):
             if a and b: d.line((*a, *b), fill=kol, width=2)
         d.text((X + W - 330 + 110 * (k % 3), Y - 15 - 12 * (k // 3)), naz, fill=kol)
+if sys.argv[1] == 'mija': # prawdziwe mijania: NAZWA ZNAK mija1,mija2 (chwila mijania w 5. sekundzie okna)
+    _, _, naz, zn, okna = sys.argv; pas = lambda x, a, b: sg.sosfilt(sg.butter(4, [a, b], 'bandpass', fs=hz, output='sos'), x, axis=0)
+    print('warstwa mijania minus reszta tła (dB): 3-1,2 s przed / ±0,25 s / 1,2-3 s po')
+    for o in okna.split(','):
+        hz, m = wf.read(O + f'{naz}-{o}-{zn}.mijani.wav'); _, c = wf.read(O + f'{naz}-{o}-{zn}.tlo.wav'); m = m / 32768; c = c / 32768; n = min(len(m), len(c)); m, c = m[:n], c[:n]; k = hz // 4; r = c.copy() # radio ścisza tło: ile warstwy naprawdę zostało, liczone co 0,25 s
+        for i in range(0, n, k): g = min(1, max(0, (c[i:i + k] * m[i:i + k]).sum() / ((m[i:i + k] ** 2).sum() + 1e-9))); m[i:i + k] *= g; r[i:i + k] -= m[i:i + k]
+        w = lambda x, a, b: (x[int((5 + a) * hz):int((5 + b) * hz)] ** 2).mean(); Q = [(-3, -1.2), (-.25, .25), (1.2, 3)]
+        e = (m[int(4.75 * hz):int(5.25 * hz)] ** 2).mean(0); print(o, ' | '.join(f"{p}: " + ' / '.join(f'{db(w(pas(m, *f), *q)) - db(w(pas(r, *f), *q)):+.1f}' for q in Q) for p, f in [('2-6 kHz', (2000, 6000)), ('80-400 Hz', (80, 400)), ('całość', (60, 14000))]), '| panorama w chwili', f'{(e[1] - e[0]) / (e.sum() + 1e-12):+.2f}')
+    sys.exit()
 if sys.argv[1] == 'mijanie':
     zn = sys.argv[2]; hz, m = wf.read(O + f'mijanie-calosc-{zn}.mijani.wav'); _, c = wf.read(O + f'mijanie-calosc-{zn}.tlo.wav'); m = m / 32768; c = c / 32768; n = min(len(m), len(c)); m, c = m[:n], c[:n]; r = c - m # warstwa mijania i cała reszta tła
     Q = json.load(open(O + 'mijanie.json')); od = Q['okna']['calosc'][0]; k = int(hz * .05); N = n // k; T = od + (np.arange(N) + .5) * .05

@@ -114,7 +114,7 @@ export class Komentarz {
   cisza() { this.mowa = null; this.odp = null; this.wroc = null; this.napis = null; this.ostKon = this.rz; this.dz?.zamilknij?.('tv'); }
 
   zdarzenie(z, wys, bike) {
-    if (z.co === 'pociag' || z.co === 'zmiana') z = { ...z, kto: skrotDruz(z.kto) }; else if (z.co === 'pytanie') this.kPyt[skrotDec(z.kto)] = this.zeg; else if (z.co === 'decyzja') this.dec[skrotDec(z.kto)] = { wybor: z.komu, zeg: this.zeg, akt: this.akt }; else if (z.co === 'oddanie' || z.co === 'przejecie') this.kPyt = {};
+    if (z.co === 'bokiem') z = { ...z, komu: wys.korS }; /* którą stroną drogi */ if (z.co === 'pociag' || z.co === 'zmiana') z = { ...z, kto: skrotDruz(z.kto) }; else if (z.co === 'pytanie') this.kPyt[skrotDec(z.kto)] = this.zeg; else if (z.co === 'decyzja') this.dec[skrotDec(z.kto)] = { wybor: z.komu, zeg: this.zeg, akt: this.akt }; else if (z.co === 'oddanie' || z.co === 'przejecie') this.kPyt = {};
     this.zd.push({ co: z.co, kto: z.kto, komu: z.komu, ile: z.ile, zeg: this.zeg }); if (z.co === 'oddanie') this.przej = null; if (z.co === 'wyprzedzenie' && z.kto === 'ty') { const r = wys.jada.find(r => r.id === z.komu); this.wewn = r ? Math.sign(wys.dr.wez(wys.ja.s, {}).k) * Math.sign(wys.ja.off - r.off) : 0; }
     if (z.co === 'przejecie') { this.przej = { zeg: this.zeg, m: wys.miejsce, poz: wys.pozycja, klasa: wys.klasa, sek: this.x.sek || 0 }; this.odp = this.wroc = null; if (this.mowa && this.mowa.w < 8) this.cisza(); }
   }

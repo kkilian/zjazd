@@ -47,7 +47,9 @@ export class Studio {
   }
   ustaw(o) { Object.assign(this, { dr: o.dr, start: o.start ?? 0, szczyt: o.szczyt, meta: o.meta ?? o.dr?.meta, akt: o.akt ?? 2 }); this.prz = PRZELECZE[this.akt]; if (this.e) this.e.dataset.akt = this.akt + 1; }
   // następna przełęcz: ta sama grafika, nowa droga
-  przesiadka(o) { this.ustaw(o); this.sprzatnij(); this.nowyWyscig(); this.pas.textContent = ''; if (this.dr) this.profil(); wybranyAkt(this.akt); }
+  przesiadka(o) { this.tv = o; this.ustaw(o); this.sprzatnij(); this.nowyWyscig(); this.pas.textContent = ''; if (this.dr) this.profil(); wybranyAkt(this.akt); }
+  // gdzie na tej przełęczy skończył numer 73 z transmisji: wyścig ma to już policzone, trzeba zapytać, zanim zniknie razem z górą
+  zTv() { const w = this.wysc, i = this.akt, H = this.hisTv ||= []; H[i] = null; w?.wersje?.get?.(w.nr + w.typ?.id)?.then?.(v => { if (v?.miejsce) H[i] = { akt: i, miejsce: v.miejsce }; }).catch?.(() => 0); }
   km(s) { return kmEtapu(this.akt, s, this.meta); }
   // przewijany wyścig sypie wydarzeniami hurtem i żadne nie dotyczy już tego, co widać; kto ogląda od szczytu, dostaje wynik premii
   async rozdzial(r) { this.mysz = -9; this.sprzatnij(); this.nowyWyscig(); this.skok = r; try { await this.a.rozdzial?.(r); } finally { this.skok = null; this.odPremii = r === 'zjazd' ? 2 : null; } }
@@ -57,7 +59,7 @@ export class Studio {
 
   tryb(t) {
     const byl = this.t, B = document.body.classList; this.t = t; this.e.dataset.t = t; this.odst = 0; clearTimeout(this.tW); B.toggle('wjazd', t === 'jazda'); if (t === 'jazda') this.tW = setTimeout(() => B.remove('wjazd'), 1700);
-    B.toggle('ztv', t === 'meta' && byl === 'tv'); if (t === 'zapowiedz') this.nowyWyscig(); // kto oglądał do końca, widzi najpierw kolejnych na mecie, a tablicę z wynikami po chwili
+    B.toggle('ztv', t === 'meta' && byl === 'tv'); if (t === 'przewijanie') this.zTv(); if (t === 'zapowiedz') this.nowyWyscig(); // kto oglądał do końca, widzi najpierw kolejnych na mecie, a tablicę z wynikami po chwili
     napisz(this.zywo, t === 'powtorka' ? 'POWTÓRKA' : t === 'przewijanie' ? 'SKRÓT' : 'NA ŻYWO'); if (t !== byl && !(t === 'meta' && byl === 'tv')) this.sprzatnij(); this.odd.classList.toggle('jest', t === 'jazda'); if (t === 'jazda') this.tOdd = 6;
     if (t === 'tv' && byl === 'zapowiedz' && this.obraz.naturalWidth && !matchMedia('(prefers-reduced-motion: reduce)').matches) { this.mapT = 0; this.e.classList.add('mapa'); this.pokaz = { e: this.mp, ile: 99, pri: 9 }; this.mapa(0); this.mp.classList.add('jest'); } else if (t === 'tv') this.odst = 1.6;
   }
@@ -188,6 +190,6 @@ export class Studio {
   // Wynik z transmisji kontra przejazd gracza. ile: jaka część końcówki była w siodle (0..1).
   wynik(wynik, tv, ile = 1) {
     const e = $('#wmeta'), widz = ile < .03; e.classList.toggle('por', !!tv); e.classList.toggle('widz', widz); napisz($('#wm-rew'), widz ? 'Wchodzę' : 'Jeszcze raz'); if (tv) { const b = tv.blad?.rodzaj || tv.blad; napisz(e.querySelector('.tv b'), tv.miejsce + '.'); napisz(e.querySelector('.tv span'), tv.miejsce === 1 ? 'zwycięstwo' : ['+' + roznica(tv.strata), PO_BLEDZIE[b]].filter(Boolean).join(', ')); }
-    tabela(wynik, widz ? null : tv?.tab); przebieg(wynik, widz ? null : tv, this.wysc?.stan); napisz($('#wm-ile'), ile < .97 && !widz ? `W siodle ${lb(ile * (this.meta - this.start) / 1000)} z ${lb((this.meta - this.start) / 1000)} km końcówki, reszta jak w transmisji.` : '');
+    tabela(wynik, widz ? null : tv?.tab); przebieg(wynik, widz ? null : { historia: (this.hisTv || []).filter(Boolean) }, this.wysc?.stan, this.tv?.zdjecia); napisz($('#wm-ile'), ile < .97 && !widz ? `W siodle ${lb(ile * (this.meta - this.start) / 1000)} z ${lb((this.meta - this.start) / 1000)} km końcówki, reszta jak w transmisji.` : '');
   }
 }

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { obraz } from './obraz.js';
 export class Post {
   constructor() {
-    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); this.k = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.sc = new THREE.Scene(); this.v = new THREE.Vector3(); this.sila = 0; obraz.post = this;
+    this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, resolveDepthBuffer: false }); this.k = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.sc = new THREE.Scene(); this.v = new THREE.Vector3(); this.sila = 0; obraz.post = this;
     this.m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: this.rt.texture }, c: { value: new THREE.Vector2(.5, .5) }, s: { value: 0 }, asp: { value: 1.6 }, rol: { value: 0 }, tv: { value: 0 }, px: { value: new THREE.Vector2() }, ogn: { value: new THREE.Vector2(1, 0) }, z: { value: 0 }, nas: { value: 1.10 }, jas: { value: 1 } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy,0.,1.); }', fragmentShader: `varying vec2 u; uniform sampler2D t; uniform vec2 c; uniform float s, asp, rol, tv, z, nas, jas; uniform vec2 px, ogn;
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main(){ vec2 d = u-c; float r = length(d*vec2(asp,1.)); vec2 q = (u-vec2(.5,-.05))*vec2(asp*.95,1.05); float reka = smoothstep(.30,.52,length(q)); float w = smoothstep(.16,.95,r)*s*reka;

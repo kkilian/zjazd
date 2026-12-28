@@ -29,6 +29,7 @@ export class Autopilot {
   los() { return (this.z = this.z * 16807 % 2147483647) / 2147483647; }
   ok(a, b) { return a + (b - a) * this.los(); }
   nowy(ziarno, typ) {
+    this.dec = null; this.decNr = -1; this.wola = 'b'; this.decT = 0;
     this.z = 1 + (Math.abs(Math.floor(ziarno)) * 48271 + 11) % 2147483645; for (let i = 0; i < 4; i++) this.los();
     const sz = this.szczyt, me = this.meta, rodzaj = BLEDY[Math.floor(this.los() * 4)], id = typeof typ === 'string' ? typ : typ?.id;
     const s = { wczesnie: sz - this.ok(600, 690), tunel: sz - 290, zjazd: sz + this.ok(900, 1900), finisz: me - this.ok(640, 760) }[rodzaj];
@@ -50,7 +51,7 @@ export class Autopilot {
   // Akty 1 i 2: w peletonie jedzie tak, jak pojechałby na jego miejscu każdy zawodowiec (podpowiada to sam model grupy), a na pytania odpowiada z ziarna.
   wPeletonie(dt, bike, wys, we, p, v) {
     wys.radz = true; const R = wys.podp, A = wys.A, J = wys.J, T = bike.typ, D = wys.decyzja; if (!R) { we.pedal = .5; return; }
-    if (D && D !== this.dec) { this.dec = D; this.wola = this.los() < ({ zwezenie: .6, ucieczka: .25, atak: .5, kontra: .35, sartori: .3 }[D.id] ?? .4) && bike.nogi > .3 ? 'a' : 'b'; this.decT = 0; } if (D && D.wybor === null && this.wola === 'a') { this.decT += dt; if (D.id === 'sartori' && this.decT > 2) wys.pomoc(); }
+    if (D) this.dec = D; if (D && D.nr !== this.decNr) { this.decNr = D.nr; this.wola = this.los() < ({ zwezenie: .6, ucieczka: .25, atak: .5, kontra: .35, sartori: .3 }[D.id] ?? .4) && bike.nogi > .3 ? 'a' : 'b'; this.decT = 0; } if (D && D.wybor === null && this.wola === 'a') { this.decT += dt; if (D.id === 'sartori' && this.decT > 2) wys.pomoc(); }
     const rwie = this.wola === 'a' && this.dec && this.dec.wybor !== 'b' && this.dec.id !== 'sartori' && this.dec.id !== 'zwezenie' && this.dec.zostalo > 0 && this.decT > 1; A.rk[J] = this.dec?.id === 'zwezenie' && this.wola === 'a' ? 22 : wys.akt === 1 ? 38 : 9;
     const i = Math.min(this.dr.n - 2, Math.floor(bike.s)), kr = Math.min(p.hw, this.dr.wez(bike.s + 10, this.q2 ||= {}).hw) - .55, H = wys.pomocnik.ciagnie && wys.im.find(r => r.id === wys.w2), cel = clamp(H && H.s > bike.s + .8 && H.s < bike.s + 9 ? H.off : R.off, -kr, kr) - this.tor[i], a = clamp((cel - this.dev) * 3.2 - 3.4 * this.vd, -2.6, 2.6); this.vd = clamp(this.vd + a * dt, -1.1, 1.1); this.dev += this.vd * dt; this.steruj(bike, v, p, we);
     let f = R.p / Math.max(1, T.tempo / T.waga); if (rwie) f = 1.3; if (bike.pusto) f = Math.min(f, .95); const ped = f <= 1 ? f * .5 : .5 + (f - 1) / T.mocniej * .5; this.ped += (clamp(ped, 0, 1) - this.ped) * Math.min(1, dt * 5); we.pedal = clamp(this.ped, 0, 1); if (v > R.vl + .25) this.hamuj(bike, (v - R.vl) * 1.6, we);

@@ -8,7 +8,7 @@ export class Gromada {
   // co klatkę: tablice tłumu i lista nazwanych { id, s, off, v }; `skok`: nowy wyścig albo powtórka, bez wygładzania
   klatka(dt, tl, L, wys, skok = false) {
     const m = this.m = tl.n, n = m + L.length; this.tl = tl; this.L = L; if (n !== this.n) { this.n = n; for (const k of ['S', 'O', 'V']) this[k] = new Float32Array(n); this.ord = Array.from({ length: n }, (_, i) => i); skok = true; }
-    const { S, O, V, ord } = this; S.set(tl.s); O.set(tl.off); V.set(tl.v); for (let i = 0; i < L.length; i++) { S[m + i] = L[i].t != null ? -1e4 : L[i].s; O[m + i] = L[i].off; V[m + i] = L[i].v; }
+    const { S, O, V, ord } = this; S.set(tl.s); O.set(tl.off); V.set(tl.v); for (let i = 0; i < L.length; i++) { S[m + i] = L[i].t != null && !this.zMety ? -1e4 : L[i].s; /* zMety: w pożegnaniu liczą się też ci, którzy minęli już premię, z 73 włącznie */ O[m + i] = L[i].off; V[m + i] = L[i].v; }
     if (skok) ord.sort((a, b) => S[b] - S[a]); else for (let i = 1; i < n; i++) { const x = ord[i], s = S[x]; let k = i - 1; while (k >= 0 && S[ord[k]] < s) { ord[k + 1] = ord[k]; k--; } ord[k + 1] = x; }
     // grupy liczone z samych odstępów
     const G = this.grupy; let g = 0, a = 0; for (let i = 1; i <= n; i++) if (i === n || S[ord[i - 1]] - S[ord[i]] > DZIURA) { const o = G[g++] ||= {}; o.a = a; o.b = i; o.ile = i - a; o.s = S[ord[a]]; o.t = S[ord[i - 1]]; o.cs = S[ord[a + (o.ile > 3 ? 1 : 0)]]; o.ob = null; a = i; if (i < n && S[ord[i]] < 0) break; } G.length = g;

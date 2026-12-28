@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { Droga } from './fizyka.js';
+import { szumTekstura, SZUM_T } from './szum.js';
 import { brzegStelvio, murki, tablice } from './mury.js';
 import { sciany, hotele } from './przelecz.js';
 import { terenLod } from './siatka.js';
@@ -22,6 +23,8 @@ export function wypiecz(mat, vert = '', frag = {}, uni = {}, klucz = '') {
     let f = podmien(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec2 vL; float gCien = 1., gAo = 1.;' + ' varying float vCh;' + (frag.dekl || ''));
     f = podmien(f, '#include <lights_fragment_begin>', podmien(C.lights_fragment_begin, 'getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= vL.x * gCien * vCh;'));
     f = podmien(f, '#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vL.y * gAo; reflectedLight.indirectSpecular *= vL.y * vL.y * gAo;');
+    // matowa ziemia: rozmyte odbicie nieba to prawie to samo co jego średnia, którą cieniowanie i tak zna, a osobne odbicie kosztowało na terenie 3,5 ms
+    if (frag.matowe) f = podmien(f, '#include <lights_fragment_maps>', '#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )\n { vec3 ni = getIBLIrradiance( geometryNormal ); irradiance += ni; radiance += ni*RECIPROCAL_PI; }\n#endif');
     if (frag.kolor) f = podmien(f, '#include <map_fragment>', frag.kolor);
     if (frag.normalna) f = podmien(f, '#include <normal_fragment_maps>', frag.normalna);
     s.fragmentShader = f;
@@ -57,27 +60,31 @@ function normalna(H, nx, nz, i, j, d, r, out, o) {
 }
 const geo = (pos, nor, l, idx) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, nor instanceof Int8Array ? 4 : 3, nor instanceof Int8Array)); g.setAttribute('aL', new THREE.BufferAttribute(l, 2, true)); g.setIndex(idx); g.computeBoundingSphere(); return g; };
 
-const SZUM = `
+const HASZ = `
 float h21(vec2 p){ p=fract(p*vec2(123.34,345.45)); p+=dot(p,p+34.345); return fract(p.x*p.y); }
+`, SZUM = HASZ + `
 float sz(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
 float fb(vec2 p){ return sz(p)*.5+sz(p*2.13+7.1)*.28+sz(p*4.3-3.7)*.15+sz(p*9.1)*.07; }
-vec3 nm(vec4 t){ return t.xyz*2.-1.; }`;
+vec3 nm(vec4 t){ return t.xyz*2.-1.; }`, SZUM_L = HASZ + SZUM_T + 'vec3 nm(vec4 t){ return t.xyz*2.-1.; }';
 
 // Kolor ziemi ze zdjęcia lotniczego: blisko 0,75 m na piksel, szeroko 5 m. Przezroczystość = poza zdjęciem.
 const ORT = `uniform float uOrt; uniform sampler2D tO0,tO1; uniform vec4 uO0,uO1;
 vec4 ortM(vec2 p){ vec2 a=(p-uO0.xy)*uO0.zw, b=(p-uO1.xy)*uO1.zw; vec4 c=texture2D(tO0,vec2(a.x,1.-a.y)), d=texture2D(tO1,vec2(b.x,1.-b.y)); vec2 e=min(a,1.-a), f=min(b,1.-b); d.a*=smoothstep(0.,.02,min(f.x,f.y)); return mix(d,c,smoothstep(0.,.02,min(e.x,e.y))*c.a); }
 const vec3 AT=vec3(0.1710,0.1240,0.0273), AP=vec3(0.2990,0.2238,0.1516), AS=vec3(0.2320,0.1461,0.0839);
-float szcz(vec2 u){ return dot(texture2D(tSkala,u).rgb,vec3(1.))/dot(AS,vec3(1.)); }`;
+float szcz(vec2 u){ return dot(texture2D(tSkala,u).rgb,vec3(1.))/dot(AS,vec3(1.)); }
+// drobna warstwa skały tylko tam, gdzie ją widać
+vec3 skN(vec2 p, float b){ vec3 q = nm(texture2D(nSkala,p*.021))*.8; if (b > .004) q += nm(texture2D(nSkala,p*.115))*b; return q; }
+float skB(vec2 p, float b){ float q = szcz(p*.021); if (b > .004) q *= szcz(p*.115)*b+1.-b; return q; }`;
 
 export function budujSwiat(T, tex, scena, opcje) {
   const swiat = {}, j = T.j, plac = j.plac?.nx > 8 ? j.plac : null, /* nowe przełęcze mają w pliku pustą zaślepkę 4 × 4 */ dr = T.droga, tr = opcje.tr, las = !!(tr.las && T.d.drzewa), wLesie = las ? { ZIEMIA: 1 } : { BEZ_LASU: 1 }, tM = new THREE.DataTexture(new Uint8Array(1), 1, 1, THREE.RedFormat); tM.needsUpdate = true; if (!las) bezLasu();
   const O = j.ort && tex.ort0, uO = { uOrt: { value: O ? 1 : 0 }, tO0: { value: tex.ort0 || tM }, tO1: { value: tex.ort1 || tM }, uO0: { value: new THREE.Vector4() }, uO1: { value: new THREE.Vector4() } }; if (O) j.ort.forEach(([x, z, w, h], i) => uO['uO' + i].value.set(x, z, 1 / w, 1 / h));
   const zegar = { value: 0 }, uLu = { value: 1 }, sz = j.szczegol ? szczegol(T, opcje.cien < 2048) : null; powietrze(T, opcje.post); obraz.nasycenie = 1.26;
   // ---------- materiał terenu ----------
-  const uT = { tTrawa: { value: tex.trawa }, nTrawa: { value: tex.trawaN }, tSkala: { value: tex.skala }, nSkala: { value: tex.skalaN }, tPiarg: { value: tex.piarg }, nPiarg: { value: tex.piargN }, uS: { value: T.S }, uLu, tLisc: { value: tex.lisc || tex.piarg }, nLisc: { value: tex.liscN || tex.piargN }, ...uO, ...sz?.uni }; if (plac) { const g = plac, m = new THREE.DataTexture(T.d.plac, g.nx, g.nz, THREE.RedFormat); m.minFilter = m.magFilter = THREE.LinearFilter; m.unpackAlignment = 1; m.needsUpdate = true; uT.tLas = { value: m }; uT.tLisc = { value: tex.asfalt }; uT.nLisc = { value: tex.asfaltN }; uT.uPG = { value: new THREE.Vector4(g.x, g.z, 1 / (g.nx * g.d), 1 / (g.nz * g.d)) }; } // bez lasu te trzy miejsca na tekstury są wolne
+  const uT = { tTrawa: { value: tex.trawa }, nTrawa: { value: tex.trawaN }, tSkala: { value: tex.skala }, nSkala: { value: tex.skalaN }, tPiarg: { value: tex.piarg }, nPiarg: { value: tex.piargN }, uS: { value: T.S }, uLu, tLisc: { value: tex.lisc || tex.piarg }, nLisc: { value: tex.liscN || tex.piargN }, ...uO, ...sz?.uni }, uSzum = las ? { tSzum: { value: szumTekstura(opcje.cien < 2048) } } : {}; Object.assign(uT, uSzum); if (plac) { const g = plac, m = new THREE.DataTexture(T.d.plac, g.nx, g.nz, THREE.RedFormat); m.minFilter = m.magFilter = THREE.LinearFilter; m.unpackAlignment = 1; m.needsUpdate = true; uT.tLas = { value: m }; uT.tLisc = { value: tex.asfalt }; uT.nLisc = { value: tex.asfaltN }; uT.uPG = { value: new THREE.Vector4(g.x, g.z, 1 / (g.nx * g.d), 1 / (g.nz * g.d)) }; } // bez lasu te trzy miejsca na tekstury są wolne
   const matTeren = wypiecz(new THREE.MeshStandardMaterial({ roughness: .95, metalness: 0 }), '\nvW = position; vNW = normal;', {
     deklV: 'varying vec3 vW; varying vec3 vNW;',
-    dekl: `varying vec3 vW; varying vec3 vNW; uniform sampler2D tTrawa,nTrawa,tSkala,nSkala,tPiarg,nPiarg,tLisc,nLisc; uniform float uS, uLu; vec3 gN;` + SZUM + ORT + (plac ? ` uniform sampler2D tLas;\nuniform vec4 uPG; float placM(vec2 p){ vec2 q=(p-uPG.xy)*uPG.zw; return step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.)*smoothstep(.35,.65,texture2D(tLas,q).r); }` : '') + (sz ? sz.glsl : ''),
+    dekl: `varying vec3 vW; varying vec3 vNW; uniform sampler2D tTrawa,nTrawa,tSkala,nSkala,tPiarg,nPiarg,tLisc,nLisc; uniform float uS, uLu; vec3 gN;` + (las ? SZUM_L : SZUM) + ORT + (plac ? ` uniform sampler2D tLas;\nuniform vec4 uPG; float placM(vec2 p){ vec2 q=(p-uPG.xy)*uPG.zw; return step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.)*smoothstep(.35,.65,texture2D(tLas,q).r); }` : '') + (sz ? sz.glsl : ''),
     kolor: `
       vec3 N = normalize(vNW); float dl = vFogDepth*uLu, alt = vW.y/uS;
       float m1 = fb(vW.xz*.011), m2 = fb(vW.xz*.09+4.), m3 = sz(vW.xz*.0023);
@@ -94,16 +101,16 @@ export function budujSwiat(T, tex, scena, opcje) {
         kol += mix(vec3(.60,.585,.56),vec3(.70,.66,.59),m2)*s*2.05*wP; nor += nm(texture2D(nPiarg, uv*.29))*wP*blisko*1.2; }
       vec3 pertT = vec3(nor.x,0.,nor.y);
       if (wS > .01) { vec3 w = pow(abs(N), vec3(5.)); w /= w.x+w.y+w.z; float k1=.115,k2=.021; vec3 c1=vec3(0.),c2=vec3(0.),p=vec3(0.);
-        if(w.x>.05){ c1+=texture2D(tSkala,vW.zy*k1).rgb*w.x; c2+=texture2D(tSkala,vW.zy*k2).rgb*w.x; vec3 q=nm(texture2D(nSkala,vW.zy*k1))*blisko+nm(texture2D(nSkala,vW.zy*k2))*.8; p+=vec3(0.,q.y,q.x)*w.x; }
-        if(w.y>.05){ c1+=texture2D(tSkala,vW.xz*k1).rgb*w.y; c2+=texture2D(tSkala,vW.xz*k2).rgb*w.y; vec3 q=nm(texture2D(nSkala,vW.xz*k1))*blisko+nm(texture2D(nSkala,vW.xz*k2))*.8; p+=vec3(q.x,0.,q.y)*w.y; }
-        if(w.z>.05){ c1+=texture2D(tSkala,vW.xy*k1).rgb*w.z; c2+=texture2D(tSkala,vW.xy*k2).rgb*w.z; vec3 q=nm(texture2D(nSkala,vW.xy*k1))*blisko+nm(texture2D(nSkala,vW.xy*k2))*.8; p+=vec3(q.x,q.y,0.)*w.z; }
+        if(w.x>.05){ c1+=texture2D(tSkala,vW.zy*k1).rgb*w.x; c2+=texture2D(tSkala,vW.zy*k2).rgb*w.x; vec3 q=skN(vW.zy,blisko); p+=vec3(0.,q.y,q.x)*w.x; }
+        if(w.y>.05){ c1+=texture2D(tSkala,vW.xz*k1).rgb*w.y; c2+=texture2D(tSkala,vW.xz*k2).rgb*w.y; vec3 q=skN(vW.xz,blisko); p+=vec3(q.x,0.,q.y)*w.y; }
+        if(w.z>.05){ c1+=texture2D(tSkala,vW.xy*k1).rgb*w.z; c2+=texture2D(tSkala,vW.xy*k2).rgb*w.z; vec3 q=skN(vW.xy,blisko); p+=vec3(q.x,q.y,0.)*w.z; }
         vec3 c = mix(c2, c1*(.35+c2*2.4), .3+.55*blisko); float g = dot(c,vec3(.333)); c = mix(c, vec3(g)*vec3(1.02,1.,.97), .62);
         c *= mix(vec3(1.22,1.13,1.02), vec3(.92,.95,1.), smoothstep(.35,.65,fb(vec2(vW.y*.055, m1*3.)+vW.xz*.004)));
         kol += c*1.75*wS; pertT += p*wS; }
       if (ort.a > .005) { // zdjęcie daje barwę, tekstury tylko drobny rysunek pod kołami
         vec3 c = ort.rgb; float gz = smoothstep(.34,.60,(c.g-c.b)/(c.g+.02)), sk = smoothstep(.30,.50,st)*(1.-.75*gz); vec3 d = vec3(1.), po = vec3(0.);
         if (blisko > .01) { vec3 dT = texture2D(tTrawa,uv*.23).rgb/AT*(.45+.55*texture2D(tTrawa,uv*.057+.3).rgb/AT), dP = texture2D(tPiarg,uv*.31).rgb/AP*(.4+.6*texture2D(tPiarg,uv*.083+.6).rgb/AP); d = mix(dP,dT,gz); d = mix(pow(mix(vec3(dot(d,vec3(.35,.5,.15))),d,.35),vec3(1.2)),vec3(1.),sk); po = mix(nm(texture2D(nPiarg,uv*.31))*1.2, nm(texture2D(nTrawa,uv*.23)), gz)*(1.-sk)*blisko; po = vec3(po.x,0.,po.y); }
-        if (sk > .01) { vec3 w = pow(abs(N), vec3(5.)); w /= w.x+w.y+w.z; float k1=.115,k2=.021,e=0.,bs=1.-smoothstep(250.,1300.,dl); if(w.x>.05){ e+=(szcz(vW.zy*k1)*bs+1.-bs)*szcz(vW.zy*k2)*w.x; vec3 q=nm(texture2D(nSkala,vW.zy*k1))*blisko+nm(texture2D(nSkala,vW.zy*k2))*.8; po+=vec3(0.,q.y,q.x)*w.x*sk; } if(w.y>.05){ e+=(szcz(vW.xz*k1)*bs+1.-bs)*szcz(vW.xz*k2)*w.y; vec3 q=nm(texture2D(nSkala,vW.xz*k1))*blisko+nm(texture2D(nSkala,vW.xz*k2))*.8; po+=vec3(q.x,0.,q.y)*w.y*sk; } if(w.z>.05){ e+=(szcz(vW.xy*k1)*bs+1.-bs)*szcz(vW.xy*k2)*w.z; vec3 q=nm(texture2D(nSkala,vW.xy*k1))*blisko+nm(texture2D(nSkala,vW.xy*k2))*.8; po+=vec3(q.x,q.y,0.)*w.z*sk; } d *= mix(1.,clamp(e,.35,1.9),sk*.85); }
+        if (sk > .01) { vec3 w = pow(abs(N), vec3(5.)); w /= w.x+w.y+w.z; float e=0.,bs=1.-smoothstep(250.,1300.,dl); if(w.x>.05){ e+=skB(vW.zy,bs)*w.x; vec3 q=skN(vW.zy,blisko); po+=vec3(0.,q.y,q.x)*w.x*sk; } if(w.y>.05){ e+=skB(vW.xz,bs)*w.y; vec3 q=skN(vW.xz,blisko); po+=vec3(q.x,0.,q.y)*w.y*sk; } if(w.z>.05){ e+=skB(vW.xy,bs)*w.z; vec3 q=skN(vW.xy,blisko); po+=vec3(q.x,q.y,0.)*w.z*sk; } d *= mix(1.,clamp(e,.35,1.9),sk*.85); }
 ${j.albedo ? `        float sg = ${sz ? 'szczegol(vW.xz)' : '1.'}; c *= sg; // zdjęcie to już gotowe albedo\n` : `        // lipiec w południe: skała szara, każda trawa, także ta wypłowiała na zdjęciu z jesieni, zielona i nasycona
         float sg = ${sz ? 'szczegol(vW.xz)' : '1.'}, jc = dot(c,vec3(.3,.6,.1)), br = (max(c.r,c.g)-c.b)/(max(c.r,c.g)+.02), zi = smoothstep(.16,.42,br)*(1.-.55*smoothstep(.40,.62,st)); vec3 tr = vec3(jc)*mix(vec3(.90,1.06,.38), vec3(.58,1.14,.28), smoothstep(-.06,.10,(c.g-c.r)/(c.g+.02))); c = mix(mix(vec3(jc), c, .75)*vec3(1.03,1.,.97), mix(tr, c*vec3(.88,1.08,.72), .35), zi); c *= pow(clamp(jc/.30,.36,1.9), .86)*mix(.50,.58,zi)*sg; c += vec3(.050,.048,.043)*smoothstep(.13,.0,jc);
 `}        kol = mix(kol, max(c,vec3(.006))*mix(vec3(1.),pow(clamp(d,.18,2.6),vec3(1.3)),.30+.62*blisko)*(.86+.28*m2), ort.a); pertT = mix(pertT, po, ort.a); }
@@ -113,7 +120,7 @@ ${j.albedo ? `        float sg = ${sz ? 'szczegol(vW.xz)' : '1.'}; c *= sg; // z
       float sn = smoothstep(2920.,3120., alt+(m1-.5)*420.+(m2-.5)*140. - N.z*120.)*(1.-smoothstep(.30,.52,st+(m2-.5)*.25)); kol = mix(kol, vec3(.86,.90,.96), sn); pertT *= 1.-.85*max(sn,las);
 ${plac ? `      float pc = placM(vW.xz); if (pc > .01) { vec3 a = texture2D(tLisc, uv*.36).rgb, b = texture2D(tLisc, uv*.057+.4).rgb; float g = dot(a,vec3(.333)), gb = dot(b,vec3(.333)); vec3 q = vec3(.245,.243,.24)*mix(1., (.45+g*2.6)*(.6+gb*1.9), .75)*(.84+.30*fb(uv*.11)); float pk = abs(sz(uv*.42+fb(uv*1.7)*1.3)-.5); q = mix(q, vec3(.035), (1.-smoothstep(.004,.012,pk))*step(.56,sz(uv*.07+9.))*(1.-smoothstep(10.,42.,dl))*.35); kol = mix(kol, q, pc); pertT = mix(pertT, vec3(nm(texture2D(nLisc, uv*.36)).xy*.9*(1.-smoothstep(20.,70.,dl)),0.).xzy, pc); }\n` : ''}${las ? `      { float os = koronyM(vW.xz).r, ws = smoothstep(.22,.62,os+(m2-.5)*.45+(sz(vW.xz*1.7)-.5)*.25)*(1.-smoothstep(.52,.76,st))*${(j.sciolka ?? 1).toFixed(3)}; // pod drzewami zdjęcie z góry pokazuje korony, więc na ziemi leży ściółka: igły, liście, mech
         if (ws > .01) { vec3 a = texture2D(tLisc, uv*.31).rgb, b = texture2D(tLisc, uv*.047+.2).rgb, SR = vec3(.138,.096,.034), q = vec3(.074,.056,.034)*mix(vec3(1.), a/SR, .25+.70*blisko)*(.55+.45*dot(b,vec3(.333))/.089); float me = smoothstep(.52,.72,fb(uv*.23+3.)*.6+fb(uv*1.1)*.4); q = mix(q, vec3(.060,.085,.028)*(.5+q.g*4.), me*.75); kol = mix(kol, q, ws); pertT = mix(pertT, vec3(nm(texture2D(nLisc, uv*.31)).xy*blisko*1.3,0.).xzy, ws); } }\n` : ''}      diffuseColor.rgb = kol; gN = normalize(N + pertT*.95);`,
-    normalna: 'normal = normalize((viewMatrix*vec4(gN,0.)).xyz);',
+    normalna: 'normal = normalize((viewMatrix*vec4(gN,0.)).xyz);', matowe: 1,
   }, uT, 'teren' + !!plac + !!sz + las + !!j.albedo + (j.sciolka ?? 1)); matTeren.defines = { ...matTeren.defines, ...wLesie };
 
   // ---------- bliski teren w kaflach ----------
@@ -132,28 +139,28 @@ ${plac ? `      float pc = placM(vW.xz); if (pc > .01) { vec3 a = texture2D(tLis
   // ---------- asfalt ----------
   const osie = j.osie?.length ? j.osie : [[-9, -8]], matDroga = wypiecz(new THREE.MeshStandardMaterial({ roughness: .86 }), '\nvW = position; vNW = normal; vD = aD; vP = aP;', {
     deklV: 'attribute vec3 aD; varying vec3 vD; varying vec3 vW; varying vec3 vNW; attribute float aP; varying float vP;',
-    dekl: `varying float vP; uniform vec2 uOs[${osie.length}];` + 'varying vec3 vD; varying vec3 vW; varying vec3 vNW; uniform sampler2D tAsf,nAsf,tPiarg,nPiarg,tLisc; uniform float uLin, uKr; vec3 gN; float gR;' + SZUM,
+    dekl: `varying float vP; uniform vec2 uOs[${osie.length}];` + 'varying vec3 vD; varying vec3 vW; varying vec3 vNW; uniform sampler2D tAsf,nAsf,tPiarg,nPiarg,tLisc; uniform float uLin, uKr; vec3 gN; float gR;' + (las ? SZUM_L : SZUM), matowe: 1,
     kolor: `
       float off = vD.x, s = vD.y, hw = vD.z+uKr, ao = abs(off), dl = vFogDepth; vec2 uv = vW.xz;
       vec3 a = texture2D(tAsf, uv*.36).rgb, b = texture2D(tAsf, uv*.057+.4).rgb; float g = dot(a,vec3(.333)), gb = dot(b,vec3(.333));
-      float mk = fb(uv*.35), md = fb(vec2(off*.5, s*.045)), bl = 1.-smoothstep(10.,42.,dl);
+      float md = fb(vec2(off*.5, s*.045)), bl = 1.-smoothstep(10.,42.,dl);
       vec3 kol = vec3(.245,.243,.24)*mix(1., (.45+g*2.6)*(.6+gb*1.9), .75);
       kol *= .86+.30*md; float slad = exp(-pow((ao-1.65-sign(ao-1.65)*.0)/.95,2.)); kol *= 1.-.10*slad;
       // łaty i spękania zalane smołą
       vec2 kom = floor(vec2((off+9.)/1.9, s/6.5)); float lat = step(.945, h21(kom+3.1))*(uKr > 0. ? .3 : 1.); vec2 fk = fract(vec2((off+9.)/1.9, s/6.5)); float br = min(min(fk.x,1.-fk.x)*1.9, min(fk.y,1.-fk.y)*6.5);
       kol = mix(kol, kol*.66, lat*smoothstep(.02,.06,br)); kol = mix(kol, vec3(.03), lat*(1.-smoothstep(.02,.05,br))*.8);
-      float pk = abs(sz(uv*.42+fb(uv*1.7)*1.3)-.5); kol = mix(kol, vec3(.035), (1.-smoothstep(.004,.012,pk))*step(.56,sz(uv*.07+9.))*bl*(uKr > 0. ? .35 : .85));
+      if (bl > .004 && sz(uv*.07+9.) > .56) { float pk = abs(sz(uv*.42+fb(uv*1.7)*1.3)-.5); kol = mix(kol, vec3(.035), (1.-smoothstep(.004,.012,pk))*bl*(uKr > 0. ? .35 : .85)); }
       // linie
       float zuz = smoothstep(.28,.52, fb(uv*2.6)+.12), aa = fwidth(off)*.8+.008;
       float kr = 1.-smoothstep(.055+uKr*.03,.055+uKr*.03+aa, abs(ao-(hw-.30))); float sr = uKr > 0. ? 0. : (1.-smoothstep(.05,.05+aa, ao))*step(fract(s/7.5),.42); if (uKr > 0.) zuz = .55+.45*zuz;
       { float wOs = 0.; for (int i = 0; i < ${osie.length}; i++) wOs = max(wOs, step(uOs[i].x, s)*step(s, uOs[i].y)); sr = wOs*(1.-smoothstep(.065,.065+aa, ao)); kr *= mix(1., step(fract(s*.5),.5), step(.5, vP)); }
       kol = mix(kol, vec3(.74,.735,.71), max(kr,sr)*zuz*.92*step(uLin, s));
       // postrzępiony brzeg w żwir
-      float kraw = smoothstep(${j.albedo ? '-.02,.16' : '-.16,.10'}, ao-hw+(fb(uv*3.1)-.5)*.55); kraw *= 1.-smoothstep(.4,.6,vP); vec3 zw = texture2D(tPiarg, uv*.33).rgb; zw = mix(zw, vec3(dot(zw,vec3(.333))), .6)*${j.albedo ? '.8' : '1.5'}; kol = mix(kol, zw*vec3(1.,.97,.92), kraw);
-${las ? `      { float os = koronyM(uv).r, li = smoothstep(.25,.7,os)*smoothstep(-1.5,.0,ao-hw+(fb(uv*.6)-.5)*1.3)*smoothstep(.50,.60,fb(uv*5.)); vec3 sc = texture2D(tLisc, uv*.31).rgb; kol = mix(kol, sc*vec3(.60,.60,.75), max(li*.85, kraw*smoothstep(.3,.6,os))); kol *= 1.-.22*smoothstep(.4,.9,os)*(.6+.4*fb(uv*.5)); } // igły i liście zbite na poboczu, asfalt pod koronami nigdy do końca nie wysycha\n` : ''}      vec3 n1 = nm(texture2D(nAsf, uv*.36)), n2 = nm(texture2D(nPiarg, uv*.33)); vec2 np = mix(n1.xy*.9, n2.xy*1.1, kraw)*(1.-smoothstep(20.,70.,dl));
+      float kraw = smoothstep(${j.albedo ? '-.02,.16' : '-.16,.10'}, ao-hw+(fb(uv*3.1)-.5)*.55); kraw *= 1.-smoothstep(.4,.6,vP); if (kraw > .004) { vec3 zw = texture2D(tPiarg, uv*.33).rgb; zw = mix(zw, vec3(dot(zw,vec3(.333))), .6)*${j.albedo ? '.8' : '1.5'}; kol = mix(kol, zw*vec3(1.,.97,.92), kraw); }
+${las ? `      float os = koronyM(uv).r; if (os > .25) { float li = smoothstep(.25,.7,os)*smoothstep(-1.5,.0,ao-hw+(fb(uv*.6)-.5)*1.3)*smoothstep(.50,.60,fb(uv*5.)); vec3 sc = texture2D(tLisc, uv*.31).rgb; kol = mix(kol, sc*vec3(.60,.60,.75), max(li*.85, kraw*smoothstep(.3,.6,os))); kol *= 1.-.22*smoothstep(.4,.9,os)*(.6+.4*fb(uv*.5)); } // igły i liście zbite na poboczu, asfalt pod koronami nigdy do końca nie wysycha\n` : ''}      vec2 np = vec2(0.); if (dl < 70.) { np = nm(texture2D(nAsf, uv*.36)).xy*.9; if (kraw > .004) np = mix(np, nm(texture2D(nPiarg, uv*.33)).xy*1.1, kraw); np *= 1.-smoothstep(20.,70.,dl); }
       diffuseColor.rgb = kol; gN = normalize(normalize(vNW)+vec3(np.x,0.,np.y));`,
     normalna: 'normal = normalize((viewMatrix*vec4(gN,0.)).xyz);',
-  }, { uOs: { value: osie.map(q => new THREE.Vector2(...q)) }, uKr: { value: j.kraw ?? .48 }, uLin: { value: j.linie ?? -1 }, tAsf: { value: tex.asfalt }, nAsf: { value: tex.asfaltN }, tPiarg: uT.tPiarg, nPiarg: uT.nPiarg, tLisc: uT.tLisc }, 'droga' + osie.length + las + !!j.albedo); matDroga.defines = { ...matDroga.defines, ...wLesie };
+  }, { uOs: { value: osie.map(q => new THREE.Vector2(...q)) }, uKr: { value: j.kraw ?? .48 }, uLin: { value: j.linie ?? -1 }, tAsf: { value: tex.asfalt }, nAsf: { value: tex.asfaltN }, tPiarg: uT.tPiarg, nPiarg: uT.nPiarg, tLisc: uT.tLisc, ...uSzum }, 'droga' + osie.length + las + !!j.albedo); matDroga.defines = { ...matDroga.defines, ...wLesie };
   const brzeg = j.mury ? brzegStelvio(T) : { '-1': new Uint8Array(dr.n), '1': new Uint8Array(dr.n) }; // 0 nic, 1 murek, 2 bariera, 3 mur oporowy
   { const mr = (st, s) => j.mury && brzeg[st][s] === 1, pr = (h, s) => [-h - (mr(-1, s) ? .62 : 1.35), -h - .5, -h, -h / 2, 0, h / 2, h, h + .5, h + (mr(1, s) ? .62 : 1.35)], n = 9, KW = 120, p = {}, na = (j.placy || []).reduce((o, [st, a, b]) => { o[st].fill(1, a, b); return o; }, { '-1': new Uint8Array(dr.n), '1': new Uint8Array(dr.n) });
     for (let s0 = 0; s0 < dr.n - 2; s0 += KW) {
@@ -225,10 +232,11 @@ ${las ? `      { float os = koronyM(uv).r, li = smoothstep(.25,.7,os)*smoothstep
   swiat.zegar = zegar; return swiat;
 }
 
+let nieboOdb = null; // odbicie nieba liczone raz na całą grę: jest wspólne dla aktów, a robione od nowa zostawało w pamięci karty po każdym z nich
 export async function wczytajTekstury(renderer, postep, telefon, tr) {
   const L = new THREE.TextureLoader(), an = Math.min(telefon ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), o = {};
   const lista = { trawa: 'aerial_grass_rock_Diffuse', trawaN: 'aerial_grass_rock_nor_gl', skala: 'rock_face_03_Diffuse', skalaN: 'rock_face_03_nor_gl', piarg: 'rocky_trail_Diffuse', piargN: 'rocky_trail_nor_gl', asfalt: 'asphalt_01_Diffuse', asfaltN: 'asphalt_01_nor_gl', niebo: 'niebo', ...(tr.murki ? { mur: 'mur_stelvio_Diffuse', murN: 'mur_stelvio_nor_gl' } : {}), ...(tr.las ? { lisc: 'sciolka', liscN: 'sciolka_n', kora: 'kora', drzewa: 'drzewa' } : {}) };
   (tr.ort || []).forEach((f, i) => { lista['ort' + i] = f; });
-  await Promise.all(Object.entries(lista).map(async ([k, f]) => { const t = await L.loadAsync(`t/${f}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; if (!k.endsWith('N')) t.colorSpace = THREE.SRGBColorSpace; if (k.startsWith('ort')) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; if (k === 'niebo') { t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } o[k] = t; postep(); }));
-  const h = await new HDRLoader().loadAsync('t/niebo_1k.hdr'); h.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(renderer); o.env = pm.fromEquirectangular(h).texture; h.dispose(); pm.dispose(); postep(); return o;
+  await Promise.all(Object.entries(lista).map(async ([k, f]) => { const t = await L.loadAsync(`t/${f}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = tr.las ? Math.min(an, /^asfalt$/.test(k) ? 8 : /^(asfaltN|ort)/.test(k) ? 4 : 2) : an; if (!k.endsWith('N')) t.colorSpace = THREE.SRGBColorSpace; if (k.startsWith('ort')) t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; if (k === 'niebo') { t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } o[k] = t; postep(); }));
+  if (!nieboOdb) { const h = await new HDRLoader().loadAsync('t/niebo_1k.hdr'); h.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(renderer); nieboOdb = pm.fromEquirectangular(h).texture; h.dispose(); pm.dispose(); } o.env = nieboOdb; postep(); return o;
 }

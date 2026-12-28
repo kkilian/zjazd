@@ -16,13 +16,16 @@ export class Sluch {
     for (let j = 0; j < D.length; j += 4) for (let a = -14; a <= 14; a += 14) for (let b = -14; b <= 14; b += 14) { const P = K.get(kl(D[j] + a, D[j + 1] + b)); if (P) for (let q = 0; q < P.length; q += 3) if ((P[q + 1] - D[j]) ** 2 + (P[q + 2] - D[j + 1]) ** 2 < 196) L[P[q]] += min(1.4, D[j + 2] / 12); }
     for (let i = 0; i < m; i++) if (i % 4 === 0) L[i] = (1 - exp(-L[i] / 7)) * (wys.id === 'gavia' ? .5 : 1); /* Gavia: rzadkie modrzewie, nad nimi otwarta dolina */ for (let i = 0; i < m; i++) { const a = i - i % 4, b = min(a + 4, m - 1 - (m - 1) % 4); L[i] = L[a] + (L[b] - L[a]) * (i % 4) / 4; }
   }
-  goniacy({ peloton: P }, bike) {
-    if (!P || !(abs(P.s - bike.s) < 60)) return this.psN ? Object.assign(this.ps, { ukryty: true }) : PUSTY; const n = this.psN = RZEDY.length, F = () => new Float32Array(n), p = this.ps ??= { n, s: F(), off: F(), v: F(), kad: F().fill(84), moc: F(), stan: F() }; p.ukryty = false;
-    for (let i = 0; i < n; i++) { p.s[i] = P.s - RZEDY[i]; p.off[i] = i ? (i % 2 ? 1 : -1) * (.7 + .8 * hasz(i)) : 0; if (abs(p.s[i] - bike.s) < 3 && abs(p.off[i] - bike.off) < .8) p.off[i] = bike.off + (p.off[i] < bike.off ? -.8 : .8); p.v[i] = P.v || 0; p.moc[i] = (P.v || 0) > 13 ? 0 : 330; } return p;
+  // pogoń w finale: `wid` to tabela narysowanych kolarzy (pel.wlasny), więc słychać dokładnie tych, których widać. Bez niej samo czoło z RZEDY.
+  goniacy({ peloton: P }, bike, wid, t) {
+    const n = this.psN = wid?.n || this.psN || 0; if (!P || !(P.s > bike.s - 60 && P.s < bike.s + 60 + (wid?.dl || 16))) return n ? Object.assign(this.ps?.n === n ? this.ps : this.tab(n), { ukryty: true }) : PUSTY;
+    const N = n || (this.psN = RZEDY.length), p = this.ps?.n === N ? this.ps : this.tab(N), v = P.v || 0, moc = v > 13 ? 0 : 330, f = min(1, max(0, t - this.t) * 3); p.ukryty = false; p.moc.fill(moc); if (wid) { p.s = wid.s; p.off = wid.off; p.v = wid.v; return p; }
+    for (let i = 0; i < N; i++) { p.s[i] = P.s - RZEDY[i]; p.v[i] = v; const o = i ? (i % 2 ? 1 : -1) * (.7 + .8 * hasz(i)) : 0, r = abs(p.s[i] - bike.s); if (r > 9) p.str[i] = 0; else if (!p.str[i]) p.str[i] = o < bike.off ? -1 : 1; /* strona wybrana raz: nikt nie przeskakuje przez gracza */ const cel = r < 6 && (o - bike.off) * p.str[i] < 1 ? bike.off + p.str[i] : o; p.off[i] = r > 40 ? o : p.off[i] + (cel - p.off[i]) * f; } return p;
   }
+  tab(n) { const F = () => new Float32Array(n); return this.ps = { n, s: F(), off: F(), v: F(), kad: F().fill(84), moc: F(), stan: F(), str: F() }; }
   // t: zegar w sekundach; siodlo: słucha gracz na rowerze, inaczej kamera
-  klatka(wys, bike, T, kam, siodlo, t) {
-    const tl = wys.tlum || this.goniacy(wys, bike), W = wys.wsz || [], n = tl.n + W.length, dr = bike.dr; if (dr !== this.dr || n !== this.n || !this.T && T) this.ustaw(wys, dr, T, n);
+  klatka(wys, bike, T, kam, siodlo, t, wid) {
+    const tl = wys.tlum || this.goniacy(wys, bike, wid, t), W = wys.wsz || [], n = tl.n + W.length, dr = bike.dr; if (dr !== this.dr || n !== this.n || !this.T && T) this.ustaw(wys, dr, T, n);
     const nowy = this.nr !== wys.nr || wys.czas < this.cz - 1 || t - this.t > 1.5; this.nr = wys.nr; this.cz = wys.czas; if (nowy && this.mt) this.mt.fill(-9); const dt = nowy ? 0 : ogr(t - this.t, 0, .1); this.t = t; if (nowy) { this.dn = wys.dziennik?.length || 0; this.kolejka.length = 0; this.sr = 0; this.dG = 0; this.dz = null; this.nap = 0; this.pust = 0; }
     const { nach, bg, tz, vs, th, wi, rx, rz, ux, uz, pr, mt, kol, q } = this, m = { zm: [], ham: [], ok: [], mij: [], P: [0, 0], W: [0, 0], O: [0, 0], O2: [0, 0], obok: 0, blisko: 0 }; let lx, ly, lz, fx, fz, px, pz, skala = 1; if (siodlo || !kam) { lx = bike.x; ly = bike.y + 1.2; lz = bike.z; fx = cos(bike.th); fz = sin(bike.th); px = -fz; pz = fx; } else { const e = kam.matrixWorld.elements; lx = e[12]; ly = e[13]; lz = e[14]; fx = -e[8]; fz = -e[10]; px = e[0]; pz = e[2]; skala = .6; /* mikrofon stoi przy drodze, bliżej niż obiektyw */ }
     const skok = nowy || hypot(lx - this.lx, lz - this.lz) > max(2, 60 * dt); this.lx = lx; this.lz = lz; /* cięcie kamery */ for (const k of kol) { k.d = 1e9; k.i = -1; } let tyl = 0, sumE = 0, sv = 0, sk = 0, przed = 1e9; const s0 = bike.s, las = this.lasy[ogr(floor(s0 / 2), 0, this.lasy.length - 1)];

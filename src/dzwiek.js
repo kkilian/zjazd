@@ -63,8 +63,8 @@ export class Dzwiek {
 
   // --- ludzie wokół (dzwiek-tlum.js, dzwiek-mijanie.js) ---
   // raz na klatkę z main.js we wszystkich aktach (mijanie słychać też w finale), także przed pierwszym kliknięciem: po `wys.id` poznaje przełęcz, dociąga jej nagrania, a przed finałem je oddaje
-  peleton(wys, bike, T, kam) {
-    if (wys.id !== this.akt && !(this.akt === null && this.sc === 'przewijanie')) this.przelecz(wys.id); if (!this.e || this.stoi || this.sc === 'przewijanie') return; this.slyszy((this.sluch ??= new Sluch()).klatka(wys, bike, T, kam, this.sc === 'jazda', performance.now() / 1000));
+  peleton(wys, bike, T, kam, wid) { // wid: tabela narysowanej pogoni w finale (pel.wlasny)
+    if (wys.id !== this.akt && !(this.akt === null && this.sc === 'przewijanie')) this.przelecz(wys.id); if (!this.e || this.stoi || this.sc === 'przewijanie') return; this.slyszy((this.sluch ??= new Sluch()).klatka(wys, bike, T, kam, this.sc === 'jazda', performance.now() / 1000, wid));
   }
   slyszy(m) { const e = this.e; if (!e) return; this.probuj('mija', () => e.mija.klatka(m, !!e.tlumA)); if (e.tlumA) this.probuj('tlumA', () => e.tlumA.klatka(m)); }
   // błąd w dźwięku nie może zatrzymać klatki: dziesiąty z rzędu wyłącza tę warstwę
