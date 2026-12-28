@@ -3,7 +3,7 @@ import numpy as np, os, json, math, gzip
 from scipy.ndimage import map_coordinates, binary_dilation, gaussian_filter
 B = os.path.expanduser('~/zjazd/build/'); from droga import K; T = np.load(B+K['teren']+'/teren.npz'); x0, z0, dx, x2, z2, d2, x3, z3, d3, L, S = T['org']
 SIATKI = [(T['H'], x0, z0, dx), (T['H2'], x2, z2, d2), (T['H3'], x3, z3, d3)]
-AZ, EL = K['az'], 46.; a, e = math.radians(AZ), math.radians(EL); sun = np.array([math.sin(a)*math.cos(e), math.sin(e), -math.cos(a)*math.cos(e)])
+AZ, EL = K['az'], K.get('el', 46.); a, e = math.radians(AZ), math.radians(EL); sun = np.array([math.sin(a)*math.cos(e), math.sin(e), -math.cos(a)*math.cos(e)])
 def wys(x, z):
     r = None
     for H, ox, oz, d in reversed(SIATKI):
@@ -24,9 +24,9 @@ def swiatlo(H, ox, oz, d, krok):
 R = T['R']
 def widac(H, ox, oz, d, krok=3):
     h = H[::krok, ::krok]; X, Z = np.meshgrid(ox+np.arange(h.shape[1])*d*krok, oz+np.arange(h.shape[0])*d*krok); w = np.zeros(h.shape, bool)
-    for p in R[np.linspace(0, int(L), K.get('oczu', 16)).astype(int)]:
+    for p, o in [(p, o) for o in (4, *K.get('heli', ())) for p in R[np.linspace(0, int(L), K.get('oczu', 16)).astype(int)]]: # oko: siodło, a w transmisji także śmigłowiec
         i = np.where(~w.ravel())[0]; x, z, y = X.ravel()[i], Z.ravel()[i], h.ravel()[i]+d*.6; ok = np.ones(len(i), bool)
-        for t in 1-np.geomspace(.004, .97, 26): ok &= wys(p[0]+(x-p[0])*t, p[2]+(z-p[2])*t) < p[1]+4+(y-p[1]-4)*t+d*.15
+        for t in 1-np.geomspace(.004, .97, 26): ok &= wys(p[0]+(x-p[0])*t, p[2]+(z-p[2])*t) < p[1]+o+(y-p[1]-o)*t+d*.15
         w.ravel()[i[ok]] = True
     w = binary_dilation(w, iterations=2); return np.repeat(np.repeat(w, krok, 0), krok, 1)[:H.shape[0], :H.shape[1]]
 buf, opis = b'', []
@@ -54,6 +54,7 @@ if os.path.exists(B+K['teren']+'/dod.json'):
     if 'drzewa' in opis_las: dodaj('drzewa', q['drzewa'].astype('<u2')); dodaj('woda', q['woda'])
 if 'plac' in dod: dodaj('plac', np.load(B+K['teren']+'/plac.npy'))
 if os.path.exists(B+K['teren']+'/kolor.json'): dod.update(ort=json.load(open(B+K['teren']+'/kolor.json'))['ort'])
+if os.path.exists(B+K['teren']+'/szczegol.json'): dod.update(json.load(open(B+K['teren']+'/szczegol.json')))
 j = dict(**dod, siatki=zak, sun=sun.tolist(), S=float(S), meta=float(L), agrafki=[int(q) for q in T['ap']], dane=opis)
 h = json.dumps(j).encode(); h += b' '*(-len(h) % 4); raw = np.uint32(len(h)).tobytes()+h+buf
 open(B+'gra/'+K['dat'], 'wb').write(gzip.compress(raw, 9)); print(K['dat'], os.path.getsize(B+'gra/'+K['dat'])//1024, 'KB')

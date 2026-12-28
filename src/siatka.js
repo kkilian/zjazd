@@ -1,6 +1,7 @@
 // Bliski teren, który rzednie z odległością: kwadraty 256 m daleko mają oczko 8 albo 4 m, bliżej rozpadają się na kafle 64 m z oczkiem 1..4 m.
 // Brzegi siatek o różnym oczku zakrywa opuszczony w dół rąbek.
 import * as THREE from 'three';
+import { obraz } from './obraz.js';
 const K = 64, BL = 256;
 export function terenLod(T, scena, mat, normalna, geo, skala = 1) {
   const g = T.j.siatki[0], H = T.H[0], e0 = T.d.e0, l0 = T.d.l0, nx = g.nx, idx = {}, bloki = [];
@@ -19,6 +20,6 @@ export function terenLod(T, scena, mat, normalna, geo, skala = 1) {
     for (let a = i0; a < i0 + di; a += K) for (let b = q0; b < q0 + dq; b += K) { let m = 255; for (let i = 0; i <= K; i += 2) for (let q = 0; q <= K; q += 2) m = Math.min(m, e0[(a + i) * nx + b + q]); const kr = m < 76 ? 1 : m < 180 ? 2 : 4; kafle.push({ i: a, q: b, di: K, dq: K, p: kr === 1 ? [siatka(a, b, K, K, 1), siatka(a, b, K, K, 2)] : [siatka(a, b, K, K, kr)] }); }
     bloki.push({ i: i0, q: q0, di, dq, kafle, p: [siatka(i0, q0, di, dq, 4), siatka(i0, q0, di, dq, 8)], w: 0 }); }
   const R = [110, 250, 850].map(r => r * skala), odl = (b, X, Z) => Math.hypot(Math.max(0, g.x + b.q * g.d - X, X - g.x - (b.q + b.dq) * g.d), Math.max(0, g.z + b.i * g.d - Z, Z - g.z - (b.i + b.di) * g.d)), ust = (l, n) => l.forEach((m, i) => { m.visible = i === n; });
-  return kam => { const { x, z } = kam.position; for (const b of bloki) { const d = odl(b, x, z), s = b.st ?? 9, w = d < R[1] * (s === 0 ? 1.06 : 1) ? 0 : d < R[2] * (s <= 1 ? 1.04 : 1) ? 1 : 2; if (w !== b.st) { b.st = w; ust(b.p, w - 1); if (w) for (const f of b.kafle) { f.st = -1; ust(f.p, -1); } }
-    if (!w) for (const f of b.kafle) { const v = f.p.length > 1 && odl(f, x, z) > R[0] * (f.st === 0 ? 1.08 : 1) ? 1 : 0; if (v !== f.st) { f.st = v; ust(f.p, v); } } } };
+  return kam => { const { x, z } = kam.position, lu = obraz.lupa; for (const b of bloki) { const d = odl(b, x, z) / lu, s = b.st ?? 9, w = d < R[1] * (s === 0 ? 1.06 : 1) ? 0 : d < R[2] * (s <= 1 ? 1.04 : 1) ? 1 : 2; if (w !== b.st) { b.st = w; ust(b.p, w - 1); if (w) for (const f of b.kafle) { f.st = -1; ust(f.p, -1); } }
+    if (!w) for (const f of b.kafle) { const v = f.p.length > 1 && odl(f, x, z) / lu > R[0] * (f.st === 0 ? 1.08 : 1) ? 1 : 0; if (v !== f.st) { f.st = v; ust(f.p, v); } } } };
 }

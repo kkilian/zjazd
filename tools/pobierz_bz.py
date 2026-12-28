@@ -20,6 +20,9 @@ if __name__ == '__main__':
     Z.append(('dtm10.tif', WCS % ('DigitalTerrainModel-2.5m', 610545, 619545, 5147600, 5158600)+'&scaleFactor=0.25'))
     for e in range(610545, 619545, 3000):
         for n in range(5147600, 5158600, 2750): Z.append((f'szer-{e}-{n}.jpg', WMS.replace('width=2000&height=2000', 'width=600&height=550') % (e, n, e+3000, n+2750)))
+    if os.environ.get('TRASA') == 'ucieczka': # zbocza widoczne ze śmigłowca: zdjęcie co 1 m, 6 x 8 km
+        for e in range(610545, 616545, 2000):
+            for n in range(5150600, 5158600, 2000): Z.append((f'sred-{e}-{n}.jpg', WMS % (e, n, e+2000, n+2000)))
     if os.environ.get('SPIS'): print(len(Z)); sys.exit()
     with cf.ThreadPoolExecutor(5) as ex: r = list(ex.map(we, Z))
     print(len(r), 'plików, błędy:', [q for q in r if q[1] == 'BŁĄD'])

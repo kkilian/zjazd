@@ -56,7 +56,7 @@ export class Rower {
   constructor(droga, typ = null) { this.dr = droga; this.p = {}; this.typ = (typeof typ === 'string' ? KOLARZE[typ] : typ) || null; this.reset(4); }
   reset(s, off = 1.4) {
     const nogi = this.typ && this.upadek ? { nogi: this.nogi, sufit: this.sufit } : null; // po upadku nogi zostają takie, jakie były
-    const p = this.dr.punkt(s, off, this.p); Object.assign(this, { x: p.px, y: p.py, z: p.pz, th: p.th, s, off, v: 2, fi: 0, dfi: 0, przod: 0, tyl: 0, tuck: 0, ...swiezy(), puls: 96, poslizg: 0, uniesienie: 0, trzesie: 0, korba: 0, moc: 0, upadek: null, kolo: null, naKole: null, hol: 0, zaKolem: 0, proca: 0, kadencja: 0, stojka: false, stoi: 0, spadek: p.spadek, blokTyl: false, granP: .7, granT: .9, oslona: 0, ster: 0, ax: 0, otarcie: 0, klepie: 0 }, nogi);
+    const p = this.dr.punkt(s, off, this.p); Object.assign(this, { x: p.px, y: p.py, z: p.pz, th: p.th, s, off, v: 2, fi: 0, dfi: 0, przod: 0, tyl: 0, tuck: 0, ...swiezy(), puls: 96, poslizg: 0, uniesienie: 0, trzesie: 0, korba: 0, moc: 0, upadek: null, kolo: null, naKole: null, hol: 0, zaKolem: 0, proca: 0, kadencja: 0, stojka: false, calosc: false, stoi: 0, spadek: p.spadek, blokTyl: false, granP: .7, granT: .9, oslona: 0, ster: 0, ax: 0, otarcie: 0, klepie: 0 }, nogi);
   }
   // we: { skret -1..1, przod 0..1, tyl 0..1, pedal 0..1, tuck bool, calosc bool }
   krok(dt, we) {
@@ -131,7 +131,7 @@ export class Rower {
     const pod = spadek > 0 || v < 6.6; let pedal = clamp(we.pedal, 0, 1), calosc = !!we.calosc, limit = 9; if (we.calosc === undefined) pedal = pedal ? 1 : pod ? .5 : 0; // main.js sprzed drugiej rundy
     if (we.przod + we.tyl > .1 || this.przod + this.tyl > .25 || Math.abs(this.fi) > (pod ? .85 : .42) || !pod && this.tuck > .5) { pedal = 0; if (!pod) calosc = false; }
     if (this.kolo && !calosc && pedal <= .56 && spadek > -.03) limit = clamp(1 - (v - this.kolo.v - (this.kolo.m - 3.4) * .6) * 1.6, 0, 1);
-    this.stojka = calosc && this.bomba <= 0; let moc = krecenie(T, this, pedal, calosc, limit, this.oslona * (1 + this.hol), v, dt);
+    this.calosc = calosc && this.bomba <= 0; this.stojka = this.calosc || !!we.wstan && pedal > 0 && this.bomba <= 0 && v < 9; let moc = krecenie(T, this, pedal, calosc, limit, this.oslona * (1 + this.hol), v, dt);
     // zza koła wychodzi się z rozpędem: w dół robi to opór, pod górę krótka premia
     if (this.oslona > .6) this.zaKolem += dt; else if (this.oslona < .35) { if (this.zaKolem > 2 && spadek > .02) this.proca = 2.5; this.zaKolem = 0; }
     if (this.proca > 0) { this.proca -= dt; if (moc > 20) moc += T.tempo * .12; } return moc;

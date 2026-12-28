@@ -1,21 +1,20 @@
-// Ekran wyścigu: wybór kolarza przed startem, nogi, Winda, miejsce z różnicami, peleton, linijka z radia, czucie wysiłku i plansza końcowa.
-const $ = q => document.querySelector(q), kol = k => '#' + (k ?? 0xf6f3ea).toString(16).padStart(6, '0');
-const lb = (x, m = 1) => x.toFixed(m).replace('.', ','), minuty = t => `${Math.floor(t / 60)}:${lb(t % 60).padStart(4, '0')}`;
-const sek = x => x >= 60 ? `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}` : x >= 20 ? `${Math.round(x)} s` : x < .15 ? 'obok' : `${lb(Math.max(0, x))} s`;
-const napisz = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+// Ekran wyścigu z siodła: wybór numeru 73 przed startem, dane z licznika, różnice, linijka z radia, czucie wysiłku i oficjalne wyniki.
+import { osoba, nazwisko, ustawNazwisko, roznica, kolor } from './obsada.js';
+const $ = q => document.querySelector(q), lb = (x, m = 1) => x.toFixed(m).replace('.', ','), minuty = t => `${Math.floor(t / 60)}:${lb(t % 60).padStart(4, '0')}`;
+const napisz = (e, t) => { if (e.textContent !== t) e.textContent = t; }, dotyk = () => document.body.classList.contains('dotyk');
 
-const KOLEJ = ['goral', 'wszechstronny', 'zjazdowiec'];
+// Numer 73 na pasku, jaki zobaczy telewizja: nazwisko do wpisania i rodzaj kolarza, który zmienia się kliknięciem.
+const KOLEJ = ['wszechstronny', 'goral', 'zjazdowiec'];
 export function wybor(el, KOLARZE, wybrany, naZmiane) {
-  const L = KOLEJ.map(id => KOLARZE[id]).filter(Boolean), pasek = (n, x) => `<span class="pas"><em>${n}</em><i style="--ile:${x}"></i></span>`;
-  el.setAttribute('role', 'radiogroup'); el.setAttribute('aria-label', 'Wybór kolarza'); $('#ruszaj').textContent = 'Jadę w ucieczkę';
-  el.innerHTML = L.map((k, i) => `<button type="button" role="radio" data-id="${k.id}"><kbd>${i + 1}</kbd><b>${k.nazwa}</b><small>${k.opis}</small>${pasek('pod górę', k.gora)}${pasek('w dół', k.dol)}</button>`).join('');
-  const zaznacz = id => { wybrany = id; for (const b of el.children) { const t = b.dataset.id === id; b.setAttribute('aria-checked', t); b.tabIndex = t ? 0 : -1; } }, zmien = id => { if (id === wybrany) return; zaznacz(id); naZmiane?.(id); };
-  zaznacz(KOLARZE[wybrany] ? wybrany : 'wszechstronny');
-  el.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { zmien(b.dataset.id); b.blur(); } }); // blur: spacja ma ruszyć, a nie kliknąć kartę
-  addEventListener('keydown', e => { if (e.repeat || !$('#start').classList.contains('jest')) return; const i = ['1', '2', '3'].indexOf(e.key); if (i >= 0 && L[i]) zmien(L[i].id); });
+  $('#ruszaj').textContent = 'Wchodzę od razu'; if (!KOLARZE[wybrany]) wybrany = 'wszechstronny';
+  el.innerHTML = '<b class="nr">73</b><label><input id="nazwisko" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"><small>nazwisko na pasku</small></label><button type="button"><b></b><small>zmień</small></button>';
+  const pole = el.querySelector('input'), g = el.querySelector('button'), opis = () => { napisz(g.firstChild, KOLARZE[wybrany].nazwa.toLowerCase()); g.title = KOLARZE[wybrany].opis; };
+  pole.value = nazwisko(); opis(); pole.addEventListener('focus', () => pole.select()); pole.addEventListener('input', () => ustawNazwisko(pole.value)); pole.addEventListener('blur', () => { pole.value = nazwisko(); });
+  pole.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); pole.blur(); } });
+  g.addEventListener('click', () => { wybrany = KOLEJ[(KOLEJ.indexOf(wybrany) + 1) % 3]; opis(); g.blur(); naZmiane?.(wybrany); }); // blur: spacja ma ruszyć, a nie kliknąć jeszcze raz
 }
 
-// Co ciało mówi oczom: na kole smugi powietrza po bokach, na całość ciemny tunel w rytm serca, w bombie obraz blaknie i faluje.
+// Co ciało mówi oczom: na kole smugi powietrza po bokach, na całość ciemny tunel w rytm serca, przy odcięciu obraz blaknie.
 class Czucie {
   constructor() {
     this.mrok = $('#mrok'); this.sm = $('#smugi'); this.x = this.sm.getContext('2d'); this.gra = $('#gra'); this.m = this.b = this.o = this.f = this.t = 0; this.filtr = ''; this.spok = matchMedia('(prefers-reduced-motion: reduce)');
@@ -26,7 +25,7 @@ class Czucie {
     const lezy = !!bike.upadek, gl = lezy ? 0 : bike.glebia || 0, spok = this.spok.matches; this.t += dt;
     const cel = lezy ? 0 : gl > 0 ? .55 + .45 * gl : naCalosc(bike) ? .34 : 0; this.m += (cel - this.m) * Math.min(1, dt * (cel > this.m ? 2.4 : 1.5)); this.f += dt * (1.8 + 1.1 * gl);
     { const m = this.m, fr = this.f % 1, ud = spok ? 0 : Math.exp(-8 * fr) + (fr > .27 ? .6 * Math.exp(-8 * (fr - .27)) : 0), s = this.mrok.style; if (m < .01) s.visibility = 'hidden'; else { s.visibility = 'visible'; s.opacity = Math.min(1, m * (1.02 + .2 * ud)).toFixed(3); s.transform = `scale(${(1.36 - .42 * m - .05 * ud * m).toFixed(4)})`; } }
-    this.b += ((bike.bomba > 0 && !lezy ? 1 : 0) - this.b) * Math.min(1, dt * 1.6); { const b = Math.round(this.b * 20) / 20, f = b ? `saturate(${(1 - .64 * b).toFixed(2)}) contrast(${(1 - .12 * b).toFixed(3)}) brightness(${(1 + .05 * b).toFixed(3)})` : '', s = this.gra.style; if (f !== this.filtr) s.filter = this.filtr = f; const t = this.t, w = spok ? 0 : this.b; s.transform = w > .02 ? `scale(${1 + .034 * w}) translate(${(Math.sin(t * 1.3) * .5 * w).toFixed(3)}%,${(Math.sin(t * .9) * .4 * w).toFixed(3)}%) rotate(${(Math.sin(t * 1.1) * .6 * w).toFixed(3)}deg)` : ''; }
+    this.b += ((bike.bomba > 0 && !lezy ? 1 : 0) - this.b) * Math.min(1, dt * 1.6); { const b = Math.round(this.b * 20) / 20, f = b ? `saturate(${(1 - .64 * b).toFixed(2)}) contrast(${(1 - .12 * b).toFixed(3)}) brightness(${(1 + .05 * b).toFixed(3)})` : '', s = this.gra.style; if (f !== this.filtr) s.filter = this.filtr = f; const t = this.t, w = spok ? 0 : this.b; s.transform = w > .02 ? `scale(${1 + .02 * w}) translate(${(Math.sin(t * 1.3) * .3 * w).toFixed(3)}%,${(Math.sin(t * .9) * .25 * w).toFixed(3)}%) rotate(${(Math.sin(t * 1.1) * .3 * w).toFixed(3)}deg)` : ''; }
     const os = lezy || spok ? 0 : (bike.oslona || 0) * Math.min(1, bike.v / 7); this.o += (os - this.o) * Math.min(1, dt * 3); this.rysuj(dt, bike.v);
   }
   rysuj(dt, v) {
@@ -38,45 +37,50 @@ class Czucie {
 }
 const naCalosc = b => !!b.stojka;
 
-// Podpowiedzi pokazują się raz w życiu; co już było, pamięta przeglądarka.
-const PAM = 'zjazd.podp', RADY = { kolo: ['Jedziesz na kole. Nogi wracają.', 0], puste: ['Nogi puste. Puść i siadaj na kole.', 0], winda: ['E: Winda wychodzi na przód i ciągnie.', 'Winda: wychodzi na przód i ciągnie.'] };
+// Klawisze przypominają się w pierwszych sekundach dwóch pierwszych podjazdów i zjazdów, potem już tylko w pauzie.
+const PAM = 'zjazd.klawisze', KL = { pod: '<kbd>↑</kbd>tempo <kbd>shift</kbd>atak <kbd>←</kbd><kbd>→</kbd>skręt <kbd>E</kbd>Sartori', dol: '<kbd>←</kbd><kbd>→</kbd>skręt <kbd>spacja</kbd><kbd>↓</kbd>hamulce <kbd>shift</kbd>pozycja' }, KD = { pod: 'Lewy kciuk w bok: skręt', dol: 'Lewy kciuk w bok: skręt' };
 export class EkranWyscigu {
   constructor({ rewanz, zmien } = {}) {
     const w = id => { const e = $('#w-' + id); return { e, i: e.querySelector('i'), b: e.querySelector('b'), s: e.querySelector('span') }; };
-    this.p = w('przod'); this.ja = w('ja'); this.t = w('tyl'); this.pel = w('pel'); this.n = w('nogi'); this.r = w('radio'); this.zegar = 9; this.rT = 0; this.m = 0; this.nogi = 1; this.s = 0; this.czucie = new Czucie(); this.win = [...document.querySelectorAll('.w-win')].map(e => ({ e, u: [...e.querySelectorAll('u')], s: e.querySelector('strong') }));
-    this.dot = $('#dotyk'); this.pedal = $('#dotyk .p4'); this.odPedalu = 9; this.jazda = 0; this.stoi = 0; try { this.znane = new Set(JSON.parse(localStorage.getItem(PAM) || '[]')); } catch { this.znane = new Set(); } napisz($('#w-start'), document.body.classList.contains('dotyk') ? 'stukaj w pedał' : '↑ pedałuj');
-    $('#wm-rew').addEventListener('click', () => rewanz?.()); $('#wm-zm').addEventListener('click', () => zmien?.());
+    this.p = w('przod'); this.ja = w('ja'); this.t = w('tyl'); this.pel = w('pel'); this.n = $('#w-nogi'); this.r = w('radio'); this.k = $('#w-klaw'); this.zegar = 9; this.rT = this.kT = this.m = this.s = this.wolno = 0; this.czucie = new Czucie();
+    this.pole = Object.fromEntries(['moc', 'kg', 'te', 'ka', 'na'].map(k => [k, this.n.querySelector(`.${k} b`)])); this.zap = this.n.querySelector('.zap i'); this.suf = this.n.querySelector('.zap s'); this.st = this.n.querySelector('.st span'); this.zapas = 1; this.moc = null; this.win = [...document.querySelectorAll('.w-win')].map(e => ({ e, s: e.querySelector('strong') }));
+    this.dot = $('#dotyk'); this.pedal = $('#dotyk .p4'); this.odPedalu = 9; try { this.ile = JSON.parse(localStorage.getItem(PAM)) || {}; } catch { this.ile = {}; }
+    $('#p-klaw').innerHTML = dotyk() ? '' : KL.pod + '<br>' + KL.dol; $('#wm-rew').addEventListener('click', () => rewanz?.());
   }
-  pokaz(tak) { for (const x of [this.n.e, $('#w-kol')]) x.classList.toggle('ukryj', !tak); if (!tak) this.cisza(); }
-  cisza() { this.rT = 0; this.r.e.classList.remove('jest'); this.czucie.zero(); $('#w-start').classList.remove('jest'); }
-  sasiad(w, x, pusto) { napisz(w.b, x ? x.nazwa : pusto); napisz(w.s, x ? sek(x.sek) : ''); w.i.style.background = x ? kol(x.kolor) : 'none'; w.e.classList.toggle('pusto', !x); }
-  zna(k) { if (this.znane.has(k)) return true; this.znane.add(k); try { localStorage.setItem(PAM, JSON.stringify([...this.znane])); } catch { /* trudno */ } return false; }
-  mow(tekst, rada, ile = 4) { napisz(this.r.s, tekst); this.r.e.classList.toggle('rada', rada); this.r.e.classList.add('jest'); this.rT = ile; }
+  pokaz(tak) { for (const x of [this.n, $('#w-kol')]) x.classList.toggle('ukryj', !tak); if (!tak) this.cisza(); }
+  cisza() { this.rT = this.kT = 0; this.r.e.classList.remove('jest'); this.k.classList.remove('jest'); this.czucie.zero(); }
+  sasiad(w, x, pusto) { const o = x && osoba(x); napisz(w.b, o ? o.nazwisko : pusto); napisz(w.s, x ? roznica(x.sek) : ''); w.i.style.background = x ? kolor(x.kolor) : 'none'; w.e.classList.toggle('pusto', !x); }
+  mow(tekst) { napisz(this.r.s, tekst); this.r.e.classList.add('jest'); this.rT = 4; }
+  klawisze(co, ile = 7) { this.k.innerHTML = (dotyk() ? KD : KL)[co]; this.k.classList.add('jest'); this.kT = ile; }
   klatka(dt, wyscig, bike, dr) {
-    if (bike.s < this.s - 60) { this.cisza(); this.m = this.jazda = this.stoi = 0; } const byl = this.s; this.s = bike.s; this.jazda += dt; // nowy start
-    const n = Math.min(1, Math.max(0, bike.nogi)), gl = bike.glebia || 0, bo = bike.bomba || 0; this.nogi += ((gl > 0 && !bo ? 1 - gl : n) - this.nogi) * Math.min(1, dt * 10); this.n.i.style.transform = `scaleX(${this.nogi.toFixed(4)})`; this.czucie.klatka(dt, bike);
+    const pod = document.body.classList.contains('podjazd'), T = bike.typ || wyscig.typ || {}; if (bike.s < this.s - 60) { this.cisza(); this.m = this.wolno = 0; this.czesc = null; } const byl = this.s; this.s = bike.s; // nowy start
+    const n = Math.min(1, Math.max(0, bike.nogi)), gl = bike.glebia || 0, bo = bike.bomba || 0; this.zapas += ((gl > 0 && !bo ? 1 - gl : n) - this.zapas) * Math.min(1, dt * 10); this.zap.style.transform = `scaleX(${this.zapas.toFixed(4)})`; this.moc = this.moc === null ? bike.moc : this.moc + (bike.moc - this.moc) * Math.min(1, dt * 2.2); this.czucie.klatka(dt, bike);
     // układ przycisków na podjazd znika dopiero, gdy kciuk przestaje stukać: hamulec nie może wskoczyć pod palec
-    { const pod = document.body.classList.contains('podjazd'); this.odPedalu = this.pedal.classList.contains('on') ? 0 : this.odPedalu + dt; const u = pod || this.uklad && this.odPedalu < .9; if (u !== this.uklad) this.dot.classList.toggle('pod', this.uklad = u); }
-    // kto jeszcze nigdy nie pedałował, widzi jak
-    if (!this.znane.has('pedal')) { if (bike.moc > 20) { if ((this.krecil = (this.krecil || 0) + dt) > .35) { this.zna('pedal'); $('#w-start').classList.remove('jest'); } } else if ((this.stoi += dt) > .5 && !bike.upadek) $('#w-start').classList.add('jest'); }
+    this.odPedalu = this.pedal.classList.contains('on') ? 0 : this.odPedalu + dt; { const u = pod || this.uklad && this.odPedalu < .9; if (u !== this.uklad) this.dot.classList.toggle('pod', this.uklad = u); }
+    if (this.czesc !== pod && !bike.upadek) { this.czesc = pod; const c = pod ? 'pod' : 'dol'; if ((this.ile[c] || 0) < 2) { this.ile[c] = (this.ile[c] || 0) + 1; try { localStorage.setItem(PAM, JSON.stringify(this.ile)); } catch { /* trudno */ } this.klawisze(c); } }
+    if (this.kT > 0 && (this.kT -= dt) <= 0) this.k.classList.remove('jest');
+    // naprawdę nic się nie dzieje: pod górę, bez pedałowania, prawie w miejscu
+    this.wolno = pod && bike.moc < 20 && bike.v < 3 && !bike.upadek ? this.wolno + dt : 0; if (this.wolno > 2 && this.kT <= 0) { this.k.innerHTML = dotyk() ? 'Przytrzymaj pedał, żeby jechać' : '<kbd>↑</kbd>pedałujesz'; this.k.classList.add('jest'); this.kT = .4; }
     if (this.rT > 0 && ((this.rT -= dt) <= 0 || byl < wyscig.szczyt && bike.s >= wyscig.szczyt)) { this.rT = 0; this.r.e.classList.remove('jest'); } // za szczytem słowa o podjeździe nic już nie znaczą
-    if ((this.zegar += dt) < .12) return; this.zegar = 0; const kolo = !!bike.naKole && (bike.oslona || 0) > .3, W = wyscig.pomocnik, wol = W && !W.odpadl && (W.zostalo > 0 || W.ciagnie), cal = naCalosc(bike);
-    { const c = this.n.e.classList, suf = Math.min(1, bike.sufit ?? 1), ros = n > (this.n0 ?? n) + 1e-4, st = bo > 0 ? 'bomba' : gl > 0 ? 'glebia' : cal ? 'calosc' : n < .25 ? 'malo' : kolo ? 'kolo' : ''; for (const k of ['bomba', 'glebia', 'calosc', 'malo', 'kolo']) c.toggle(k, k === st); c.toggle('zero', st === 'malo' && n < .08); c.toggle('rosnie', ros && !bo && n < suf - .01); this.n0 = n; this.n.e.querySelector('s').style.width = suf < .995 ? (100 - suf * 100).toFixed(1) + '%' : '0';
-      napisz(this.n.b, bo > 0 ? `bomba, ${Math.ceil(bo)} s` : gl > 0 ? 'na rezerwie' : cal ? 'na całość' : n < .08 ? 'nogi puste' : kolo ? 'na kole' : n < .25 ? 'na końcówce' : 'nogi'); }
-    for (const w of this.win) { w.e.classList.toggle('jest', !!wol); if (wol) { w.e.classList.toggle('ciagnie', !!W.ciagnie); w.u.forEach((u, i) => u.classList.toggle('pelna', i < W.zostalo)); napisz(w.s, W.ciagnie ? String(Math.ceil(W.sek || 0)) : ''); } }
-    const m = wyscig.miejsce; this.nowe = m === this.kand ? this.nowe + 1 : 0; this.kand = m; if (m !== this.m && (!this.m || this.nowe >= 3)) { // koło w koło miejsce miga: pokazuje się dopiero ustalone
-      napisz(this.ja.b, m + '.'); napisz(this.ja.s, 'z ' + wyscig.jada.filter(r => !r.pomocnik).length); if (this.m) { const c = m < this.m ? 'awans' : 'spadek', e = this.ja.e; e.classList.remove('awans', 'spadek'); void e.offsetWidth; e.classList.add(c); } this.m = m; }
-    if (m === this.m) { this.sasiad(this.p, wyscig.przod, 'droga wolna'); this.sasiad(this.t, wyscig.tyl, 'pusto za Tobą'); } // sąsiedzi razem z miejscem, inaczej pod „6. z 6” ktoś jeszcze jedzie
-    { const p = wyscig.peloton, z = p.zlapal; napisz(this.pel.b, z ? 'peleton Cię ma' : 'peleton'); napisz(this.pel.s, z ? '' : sek(p.sek)); this.pel.e.classList.toggle('blisko', z || p.sek < 10); }
-    if (W?.ciagnie) this.zna('winda'); this.naK = kolo ? (this.naK || 0) + .12 : 0; if (this.rT > 0) return; const pod = document.body.classList.contains('podjazd');
-    const rada = n < .08 && !gl && !cal ? 'puste' : this.naK > .9 && pod ? 'kolo' : pod && wol && (this.jazda > 14 && n < .7 || this.jazda > 28) ? 'winda' : null; if (rada && !this.zna(rada)) { const [k, d] = RADY[rada]; return this.mow(d && document.body.classList.contains('dotyk') ? d : k, true, 4.5); }
-    const r = wyscig.radio(); if (r) this.mow(r.tekst, false);
+    if ((this.zegar += dt) < .2) return; this.zegar = 0; const kolo = !!bike.naKole && (bike.oslona || 0) > .3, W = wyscig.pomocnik, wol = W && !W.odpadl && (W.zostalo > 0 || W.ciagnie), cal = naCalosc(bike), moc = Math.max(0, this.moc || 0), P = this.pole;
+    napisz(P.moc, String(Math.round(moc / 5) * 5)); napisz(P.kg, lb(moc / (T.waga || 75))); napisz(P.te, String(Math.round(bike.puls || 0))); napisz(P.ka, String(Math.round(moc < 15 ? 0 : bike.kadencja || 0))); napisz(P.na, `${Math.round((bike.spadek || 0) * 100)}%`.replace('-', '\u2212'));
+    { const c = this.n.classList, suf = Math.min(1, bike.sufit ?? 1), st = bo > 0 ? 'odciecie' : gl > 0 ? 'rezerwa' : cal ? 'atak' : n < .2 ? 'malo' : kolo ? 'kolo' : '', L = kolo && osoba({ id: bike.naKoleId, nazwa: bike.naKole }); for (const k of ['odciecie', 'rezerwa', 'atak', 'malo', 'kolo']) c.toggle(k, k === st); this.suf.style.width = suf < .995 ? (100 - suf * 100).toFixed(1) + '%' : '0';
+      napisz(this.st, bo > 0 ? `odcięcie, ${Math.ceil(bo)} s` : gl > 0 ? 'na rezerwie' : L ? 'koło ' + L.nazwisko : moc > (T.tempo || 420) * 1.06 ? 'ponad progiem' : n < .2 ? 'zapas na końcówce' : `zapas ${Math.round(n * 100)}%`); }
+    for (const w of this.win) { w.e.classList.toggle('jest', !!wol); if (wol) { w.e.classList.toggle('ciagnie', !!W.ciagnie); napisz(w.s, W.ciagnie ? `${Math.ceil(W.sek || 0)} s` : String(W.zostalo)); } }
+    const m = wyscig.miejsce; this.nowe = m === this.kand ? this.nowe + 1 : 0; this.kand = m; if (m !== this.m && (!this.m || this.nowe >= 2)) { napisz(this.ja.b, m + '.'); this.m = m; } napisz(this.ja.s, nazwisko()); // koło w koło miejsce miga: pokazuje się dopiero ustalone
+    if (m === this.m) { this.sasiad(this.p, wyscig.przod, 'nikogo z przodu'); this.sasiad(this.t, wyscig.tyl, 'nikogo z tyłu'); } // sąsiedzi razem z miejscem, inaczej za ostatnim ktoś jeszcze jedzie
+    { const p = wyscig.peloton; napisz(this.pel.b, 'Peleton'); napisz(this.pel.s, p.zlapal ? 'dojechał' : roznica(p.sek)); this.pel.e.classList.toggle('blisko', p.zlapal || p.sek < 10); }
+    if (this.rT > 0) return; const r = wyscig.radio(); if (r) this.mow(r.tekst);
   }
+  // Oficjalne wyniki. Porównanie z transmisją i udział w etapie dopisuje studio.
   meta(wynik, czas, rekord) {
-    this.cisza(); const { miejsce, tabela, zdanie, peleton } = wynik, pr = tabela.filter(r => r.tSzczyt != null).sort((a, b) => a.tSzczyt - b.tSzczyt)[0];
-    napisz($('#wm-m b'), miejsce + '.'); napisz($('#wm-m span'), peleton ? 'miejsce, z peletonem' : miejsce === 1 ? 'miejsce, ucieczka udana' : 'miejsce');
-    $('#wm-tab').innerHTML = tabela.map((r, i) => `<tr${r.gracz ? ' class="ja"' : ''}><td>${r.miejsce ?? i + 1}.</td><td><i style="background:${kol(r.kolor)}"></i>${r.nazwa}${r === pr ? '<em>premia górska</em>' : ''}</td><td>${i ? '+' + (r.strata < .15 ? lb(r.strata, 2) + ' s' : sek(r.strata)) : r.t != null ? minuty(r.t) : 'pierwszy'}</td></tr>`).join('');
-    napisz($('#wm-zd'), zdanie || ''); const p = rekord?.przed;
-    $('#wm-czas').innerHTML = `Twój czas <b>${minuty(czas)}</b>` + (p == null ? ', pierwszy zapisany.' : rekord.nowy ? `, rekord lepszy o ${sek(p - czas)}.` : `, do rekordu ${sek(czas - p)}.`);
+    this.cisza(); this.ost = wynik; tabela(wynik); napisz($('#wm-zd'), (wynik.zdanie || '').replace(/(\d) (s|m|W|km)\b/g, '$1\u00a0$2')); $('#wmeta').classList.remove('por'); napisz($('#wm-ile'), ''); const p = rekord?.przed, ja = wynik.tabela.find(r => r.gracz);
+    napisz($('#wm-por .ty b'), wynik.miejsce + '.'); napisz($('#wm-por .ty span'), wynik.miejsce === 1 ? 'zwycięstwo' : '+' + roznica(ja?.strata || 0));
+    napisz($('#wm-czas'), `Ostatnie 5,4 km: ${minuty(czas)}` + (p == null ? '' : rekord.nowy ? `, o ${lb(p - czas)} s szybciej niż dotąd` : `, najlepszy czas ${minuty(p)}`));
   }
+}
+const BAZA = 4 * 3600 + 26 * 60 + 40, hms = t => `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`; // tyle jechali, zanim zaczęła się końcówka
+export function tabela(wynik, tv) {
+  const miejsceTv = r => { const i = tv?.findIndex(x => (x.id || x) === r.id || r.gracz && (x.gracz || x.id === 'ty')); return i >= 0 ? i + 1 + '.' : ''; }, T = $('#wm-tab'); T.classList.toggle('tv', !!tv); T.innerHTML = '<thead><tr><th></th><th>Nr</th><th>Zawodnik</th><th></th><th>Drużyna</th><th>Czas</th><th class="wtv">W TV</th></tr></thead><tbody></tbody>';
+  wynik.tabela.forEach((r, i) => { const o = osoba(r), tr = document.createElement('tr'); if (r.gracz) tr.className = 'ja'; for (const [t, c] of [[(r.miejsce ?? i + 1) + '.'], [o.nr], [o.nazwisko, 'naz'], [o.kraj, 'kraj'], [o.druzyna, 'dr'], [i ? '+' + roznica(r.strata) : r.t != null ? hms(BAZA + r.t) : '', 'cz'], [miejsceTv(r), 'wtv']]) { const td = document.createElement('td'); td.textContent = t; if (c) td.className = c; tr.append(td); } T.tBodies[0].append(tr); });
 }

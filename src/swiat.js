@@ -6,6 +6,9 @@ import { most, woda, tory, slupy } from './dolina.js';
 import { brzegStelvio, murki, tablice } from './mury.js';
 import { sciany, hotele } from './przelecz.js';
 import { terenLod } from './siatka.js';
+import { powietrze, chmury } from './powietrze.js';
+import { obraz, obiektyw } from './obraz.js';
+import { szczegol } from './szczegol.js';
 const C = THREE.ShaderChunk;
 C.fog_fragment = `#ifdef USE_FOG
   float fogFactor = 1.0 - exp( - fogDensity * vFogDepth );
@@ -16,10 +19,10 @@ const podmien = (t, a, b) => { if (!t.includes(a)) throw new Error('shader: brak
 // Każdy materiał dostaje wypieczone słońce (x) i zacienienie otoczenia (y) z atrybutu aL.
 export function wypiecz(mat, vert = '', frag = {}, uni = {}, klucz = '') {
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, uni);
+    Object.assign(s.uniforms, uni, chmury.sa ? { uCh: chmury.uCh } : {});
     s.vertexShader = podmien(podmien(s.vertexShader, '#include <common>', '#include <common>\nattribute vec2 aL; varying vec2 vL;' + (frag.deklV || '')), '#include <begin_vertex>', '#include <begin_vertex>\nvL = aL;' + vert);
     let f = podmien(s.fragmentShader, '#include <common>', '#include <common>\nvarying vec2 vL; float gCien = 1., gAo = 1.;' + (frag.dekl || ''));
-    f = podmien(f, '#include <lights_fragment_begin>', podmien(C.lights_fragment_begin, 'getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= vL.x * gCien;'));
+    f = podmien(f, '#include <lights_fragment_begin>', podmien(C.lights_fragment_begin, 'getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= vL.x * gCien' + (chmury.sa ? ' * chmura(cameraPosition.xz+vFogR.xz)' : '') + ';'));
     f = podmien(f, '#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= vL.y * gAo; reflectedLight.indirectSpecular *= vL.y * vL.y * gAo;');
     if (frag.kolor) f = podmien(f, '#include <map_fragment>', frag.kolor);
     if (frag.normalna) f = podmien(f, '#include <normal_fragment_maps>', frag.normalna);
@@ -75,14 +78,14 @@ export function budujSwiat(T, tex, scena, opcje) {
   const swiat = {}, j = T.j, dr = T.droga, tr = opcje.tr, L0 = j.las, tM = new THREE.DataTexture(L0 ? T.d.las : new Uint8Array(1), L0 ? L0.nx : 1, L0 ? L0.nz : 1, THREE.RedFormat); tM.minFilter = tM.magFilter = THREE.LinearFilter; tM.needsUpdate = true;
   const uL = { uLas: { value: L0 ? 1 : 0 }, tLas: { value: tM }, uLG: { value: L0 ? new THREE.Vector4(L0.x - L0.d / 2, L0.z - L0.d / 2, 1 / (L0.nx * L0.d), 1 / (L0.nz * L0.d)) : new THREE.Vector4() } };
   const O = j.ort && tex.ort0, uO = { uOrt: { value: O ? 1 : 0 }, tO0: { value: tex.ort0 || tM }, tO1: { value: tex.ort1 || tM }, uO0: { value: new THREE.Vector4() }, uO1: { value: new THREE.Vector4() } }; if (O) j.ort.forEach(([x, z, w, h], i) => uO['uO' + i].value.set(x, z, 1 / w, 1 / h));
-  const zegar = { value: 0 };
+  const zegar = { value: 0 }, uLu = { value: 1 }, sz = j.plac ? szczegol(T, opcje.cien < 2048) : null; if (j.plac) powietrze(T, opcje.post);
   // ---------- materiał terenu ----------
-  const uT = { tTrawa: { value: tex.trawa }, nTrawa: { value: tex.trawaN }, tSkala: { value: tex.skala }, nSkala: { value: tex.skalaN }, tPiarg: { value: tex.piarg }, nPiarg: { value: tex.piargN }, uS: { value: T.S }, tLisc: { value: tex.lisc || tex.piarg }, nLisc: { value: tex.liscN || tex.piargN }, ...uL, ...uO }; if (j.plac) { const g = j.plac, m = new THREE.DataTexture(T.d.plac, g.nx, g.nz, THREE.RedFormat); m.minFilter = m.magFilter = THREE.LinearFilter; m.unpackAlignment = 1; m.needsUpdate = true; uT.tLas = { value: m }; uT.tLisc = { value: tex.asfalt }; uT.nLisc = { value: tex.asfaltN }; uT.uPG = { value: new THREE.Vector4(g.x, g.z, 1 / (g.nx * g.d), 1 / (g.nz * g.d)) }; } // bez lasu te trzy miejsca na tekstury są wolne
+  const uT = { tTrawa: { value: tex.trawa }, nTrawa: { value: tex.trawaN }, tSkala: { value: tex.skala }, nSkala: { value: tex.skalaN }, tPiarg: { value: tex.piarg }, nPiarg: { value: tex.piargN }, uS: { value: T.S }, uLu, tLisc: { value: tex.lisc || tex.piarg }, nLisc: { value: tex.liscN || tex.piargN }, ...uL, ...uO, ...sz?.uni }; if (j.plac) { const g = j.plac, m = new THREE.DataTexture(T.d.plac, g.nx, g.nz, THREE.RedFormat); m.minFilter = m.magFilter = THREE.LinearFilter; m.unpackAlignment = 1; m.needsUpdate = true; uT.tLas = { value: m }; uT.tLisc = { value: tex.asfalt }; uT.nLisc = { value: tex.asfaltN }; uT.uPG = { value: new THREE.Vector4(g.x, g.z, 1 / (g.nx * g.d), 1 / (g.nz * g.d)) }; } // bez lasu te trzy miejsca na tekstury są wolne
   const matTeren = wypiecz(new THREE.MeshStandardMaterial({ roughness: .95, metalness: 0 }), '\nvW = position; vNW = normal;', {
     deklV: 'varying vec3 vW; varying vec3 vNW;',
-    dekl: `varying vec3 vW; varying vec3 vNW; uniform sampler2D tTrawa,nTrawa,tSkala,nSkala,tPiarg,nPiarg,tLisc,nLisc; uniform float uS; vec3 gN;` + SZUM + LAS + ORT + (j.plac ? `\nuniform vec4 uPG; float placM(vec2 p){ vec2 q=(p-uPG.xy)*uPG.zw; return step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.)*smoothstep(.35,.65,texture2D(tLas,q).r); }` : ''),
+    dekl: `varying vec3 vW; varying vec3 vNW; uniform sampler2D tTrawa,nTrawa,tSkala,nSkala,tPiarg,nPiarg,tLisc,nLisc; uniform float uS, uLu; vec3 gN;` + SZUM + LAS + ORT + (j.plac ? `\nuniform vec4 uPG; float placM(vec2 p){ vec2 q=(p-uPG.xy)*uPG.zw; return step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.)*smoothstep(.35,.65,texture2D(tLas,q).r); }` : '') + (sz ? sz.glsl : ''),
     kolor: `
-      vec3 N = normalize(vNW); float dl = vFogDepth, alt = vW.y/uS;
+      vec3 N = normalize(vNW); float dl = vFogDepth*uLu, alt = vW.y/uS;
       float m1 = fb(vW.xz*.011), m2 = fb(vW.xz*.09+4.), m3 = sz(vW.xz*.0023);
       float st = 1.-N.y + (m2-.5)*.16 + (fb(vW.xz*.55+2.)-.5)*.30*(1.-smoothstep(80.,300.,dl));
       float wS = smoothstep(.20,.34,st);
@@ -109,8 +112,10 @@ export function budujSwiat(T, tex, scena, opcje) {
         vec3 c = ort.rgb; float gz = smoothstep(.34,.60,(c.g-c.b)/(c.g+.02)), sk = smoothstep(.30,.50,st)*(1.-.75*gz); vec3 d = vec3(1.), po = vec3(0.);
         if (blisko > .01) { vec3 dT = texture2D(tTrawa,uv*.23).rgb/AT*(.45+.55*texture2D(tTrawa,uv*.057+.3).rgb/AT), dP = texture2D(tPiarg,uv*.31).rgb/AP*(.4+.6*texture2D(tPiarg,uv*.083+.6).rgb/AP); d = mix(dP,dT,gz); d = mix(pow(mix(vec3(dot(d,vec3(.35,.5,.15))),d,.35),vec3(1.2)),vec3(1.),sk); po = mix(nm(texture2D(nPiarg,uv*.31))*1.2, nm(texture2D(nTrawa,uv*.23)), gz)*(1.-sk)*blisko; po = vec3(po.x,0.,po.y); }
         if (sk > .01) { vec3 w = pow(abs(N), vec3(5.)); w /= w.x+w.y+w.z; float k1=.115,k2=.021,e=0.,bs=1.-smoothstep(250.,1300.,dl); if(w.x>.05){ e+=(szcz(vW.zy*k1)*bs+1.-bs)*szcz(vW.zy*k2)*w.x; vec3 q=nm(texture2D(nSkala,vW.zy*k1))*blisko+nm(texture2D(nSkala,vW.zy*k2))*.8; po+=vec3(0.,q.y,q.x)*w.x*sk; } if(w.y>.05){ e+=(szcz(vW.xz*k1)*bs+1.-bs)*szcz(vW.xz*k2)*w.y; vec3 q=nm(texture2D(nSkala,vW.xz*k1))*blisko+nm(texture2D(nSkala,vW.xz*k2))*.8; po+=vec3(q.x,0.,q.y)*w.y*sk; } if(w.z>.05){ e+=(szcz(vW.xy*k1)*bs+1.-bs)*szcz(vW.xy*k2)*w.z; vec3 q=nm(texture2D(nSkala,vW.xy*k1))*blisko+nm(texture2D(nSkala,vW.xy*k2))*.8; po+=vec3(q.x,q.y,0.)*w.z*sk; } d *= mix(1.,clamp(e,.35,1.9),sk*.85); }
-        c = mix(vec3(dot(c,vec3(.3,.6,.1))), c, .95-.10*gz)*vec3(1.,.985,1.02); c *= pow(clamp(dot(c,vec3(.3,.6,.1))/.30,.05,2.), .32); kol = mix(kol, c*mix(vec3(1.),clamp(d,.18,2.6),.30+.62*blisko)*(.86+.28*m2)*.66, ort.a); pertT = mix(pertT, po, ort.a); }
-${j.plac ? '      if (ort.a < .995) kol = mix(mix(vec3(dot(kol, vec3(.3,.6,.1))), kol, .45)*vec3(1.06,.97,.80)*.92, kol, ort.a); // poza zdjęciem późne lato, tak samo zgaszone jak na nim\n' : ''}      // daleko: lasy w dolinie, śnieg na graniach
+${j.plac ? `        float sg = ${sz ? 'szczegol(vW.xz)' : '1.'}, jc = dot(c,vec3(.3,.6,.1)), zi = smoothstep(.10,.34,(c.g-c.b)/(c.g+.02))*smoothstep(.98,1.10,c.g/(c.r+.01)); c = mix(vec3(jc), c, 1.12+.30*zi)*mix(vec3(1.02,1.,1.01), vec3(.80,1.05,.74), zi); c *= pow(clamp(jc/.30,.30,2.2), .72)*mix(.45,.60,zi)*sg;
+        kol = mix(kol, max(c,vec3(.006))*mix(vec3(1.),clamp(d,.18,2.6),.30+.62*blisko)*(.86+.28*m2), ort.a); pertT = mix(pertT, po, ort.a); }
+` : `        c = mix(vec3(dot(c,vec3(.3,.6,.1))), c, .95-.10*gz)*vec3(1.,.985,1.02); c *= pow(clamp(dot(c,vec3(.3,.6,.1))/.30,.05,2.), .32); kol = mix(kol, c*mix(vec3(1.),clamp(d,.18,2.6),.30+.62*blisko)*(.86+.28*m2)*.66, ort.a); pertT = mix(pertT, po, ort.a); }
+`}${j.plac ? '      if (ort.a < .995) kol = mix(mix(vec3(dot(kol, vec3(.3,.6,.1))), kol, .45)*vec3(1.06,.97,.80)*.92, kol, ort.a); // poza zdjęciem późne lato, tak samo zgaszone jak na nim\n' : ''}      // daleko: lasy w dolinie, śnieg na graniach
       float las = smoothstep(2230.,2080., alt+(m3-.5)*260.+(m1-.5)*120.)*smoothstep(700.,1500.,dl)*(1.-smoothstep(.34,.5,st))*(1.-ort.a); kol = mix(kol, vec3(.030,.052,.026)*(0.7+m2), las*.92);
       if (uLas > .5) { las = 0.; float ko = wl*smoothstep(230.,420.,dl), ci = wl*(1.-ko); gAo = 1.-.42*ci; if (ko > .01) { float bu = fb(vW.xz*.13); vec2 bq = vW.xz*.16; kol = mix(kol, mix(vec3(.022,.042,.014), vec3(.078,.118,.036), bu)*(.75+.5*m3), ko); pertT = mix(pertT, vec3(sz(bq-vec2(.3,0.))-sz(bq+vec2(.3,0.)), 0., sz(bq-vec2(0.,.3))-sz(bq+vec2(0.,.3)))*1.5, ko); } float cd = ci*smoothstep(38.,58.,dl); if (cd > .01) gCien = mix(1., .16+.84*smoothstep(.52,.72,fb(vW.xz*.30)), cd); }
       float sn = smoothstep(2920.,3120., alt+(m1-.5)*420.+(m2-.5)*140. - N.z*120.)*(1.-smoothstep(.30,.52,st+(m2-.5)*.25)); kol = mix(kol, vec3(.86,.90,.96), sn); pertT *= 1.-.85*max(sn,las);
@@ -227,8 +232,18 @@ ${j.plac ? `      { float wOs = 0.; for (int i = 0; i < ${j.osie.length}; i++) w
   }` });
   const kopula = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), nieboM); kopula.frustumCulled = false; kopula.renderOrder = -1; scena.add(kopula);
   scena.fog = new THREE.FogExp2(0xa9c2de, tr.las ? 1 / 9000 : 1 / 17000);
-  const sun = new THREE.DirectionalLight(0xfff1dc, 3.5); sun.castShadow = true; sun.shadow.mapSize.set(opcje.cien, opcje.cien); const sc = sun.shadow.camera; sc.left = sc.bottom = -38; sc.right = sc.top = 38; sc.near = 1; sc.far = 220; sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; scena.add(sun, sun.target, new THREE.HemisphereLight(0xc4d8f4, 0xb3a58e, 1.25)); swiat.sun = sun;
-  swiat.klatka = (kam, przod, t) => { zegar.value = t; lod?.(kam); const c = sun.target.position; c.copy(kam.position).addScaledVector(przod, 22); c.x = Math.round(c.x * 4) / 4; c.y = Math.round(c.y * 4) / 4; c.z = Math.round(c.z * 4) / 4; sun.position.copy(c).addScaledVector(T.sun, 110); };
+  const sun = new THREE.DirectionalLight(0xfff1dc, 3.5); sun.castShadow = true; sun.shadow.mapSize.set(opcje.cien, opcje.cien); const sc = sun.shadow.camera; sc.left = sc.bottom = -38; sc.right = sc.top = 38; sc.near = 1; sc.far = 220; sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; scena.add(sun, sun.target, j.plac ? new THREE.HemisphereLight(0xb4d0ff, 0xa8a088, 1.75) : new THREE.HemisphereLight(0xc4d8f4, 0xb3a58e, 1.25)); swiat.sun = sun;
+  // cel: na co patrzy realizator (rower gracza albo kolarz w kadrze); bez niego w telewizji szukam ziemi na osi obiektywu
+  const oko = new THREE.Vector3(), naZiemi = (kam, c) => { kam.getWorldDirection(oko); const p = kam.position; let d = 6; for (; d < 1400; d *= 1.06) if (T.wys(p.x + oko.x * d, p.z + oko.z * d) > p.y + oko.y * d - 1) break; c.copy(p).addScaledVector(oko, d); return d; };
+  let pr = 38; const polCienia = r => { if (r === pr) return; pr = r; sc.left = sc.bottom = -r; sc.right = sc.top = r; sc.updateProjectionMatrix(); };
+  swiat.klatka = (kam, przod, t, cel) => {
+    zegar.value = t; if (j.plac) { uLu.value = 1 / obiektyw(kam); chmury.klatka(cel || kam.position, t); } lod?.(kam); const c = sun.target.position;
+    if (obraz.tv) { // cień tam, gdzie patrzy obiektyw, i tak szeroko, jak widzi
+      let d; if (cel) { c.set(cel.x, cel.y, cel.z); d = c.distanceTo(kam.position); } else d = naZiemi(kam, c); const w = d * Math.tan(kam.fov * Math.PI / 360) * Math.max(1, kam.aspect) * 1.25 + 4; polCienia([12, 18, 27, 38, 56, 84].find(r => r > w) || 110);
+    } else { polCienia(38); c.copy(kam.position).addScaledVector(przod, 22); }
+    c.x = Math.round(c.x * 4) / 4; c.y = Math.round(c.y * 4) / 4; c.z = Math.round(c.z * 4) / 4; sun.position.copy(c).addScaledVector(T.sun, 110); };
+  // ujęcia telewizyjne: true przy każdej kamerze poza siodłem
+  swiat.tv = on => { obraz.tv = on ? 1 : 0; }; swiat.obraz = obraz;
   swiat.zegar = zegar; return swiat;
 }
 
