@@ -6,7 +6,7 @@ R = os.path.expanduser('~/zjazd/dane')
 # Każda trasa: środek mapy, łańcuch dróg z OSM (od góry w dół) i liczby do pieczenia terenu.
 KONF = {
  'stelvio': dict(lat=46.5330, lon=10.4700, osm='stelvio.json', dem='dem', teren='teren', dat='teren.dat', start=767626960, S=1., koniec=4420., hw=3.3, spadek=(-.12, -.035), sciana=7.5, nasyp=3.2, szum=1., az=126., delta=True),
- 'ucieczka': dict(lat=46.5330, lon=10.4700, osm='stelvio.json', dem='dem-ucieczka', teren='teren-ucieczka', dat='teren-ucieczka.dat', start=767626960, S=1., az=126., el=37., delta=True, oczu=24, heli=(60, 220)),   # podjazd od Bormio + zjazd ze Stelvio, ten sam układ
+ 'ucieczka': dict(lat=46.5330, lon=10.4700, osm='stelvio.json', dem='dem-ucieczka', teren='teren-ucieczka', dat='teren-ucieczka.dat', start=767626960, S=1., az=185., el=57., delta=True, oczu=24, heli=(60, 220)),   # podjazd od Bormio + zjazd ze Stelvio, ten sam układ
  'rownica': dict(lat=49.7130, lon=18.8450, osm='rownica.json', dem='dem-rownica', teren='teren-rownica', dat='teren-rownica.dat', lancuch=[371686671, 54584092, 13932911, 61896195], S=1.25, koniec=3480., hw=2.95, spadek=(-.15, -.02), sciana=2.6, nasyp=2.4, szum=.45, az=205.),
 }
 TRASA = os.environ.get('TRASA', 'stelvio'); K = KONF[TRASA]

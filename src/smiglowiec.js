@@ -1,9 +1,7 @@
 // Śmigłowiec telewizji nad ucieczką. Tor liczony jest od cienia: co pół minuty przecina on drogę przed kolarzami, a maszyna wisi tam, skąd świeci słońce.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { kolor, pret, mergeGeometries } from './bryla.js';
 const NOC = [.022, .040, .10], BIEL = [.80, .80, .78], ROZ = [.90, .24, .44], SZKLO = [.012, .018, .028], CZARNY = [.03, .03, .035], METAL = [.30, .31, .33];
-const kolor = (g, f) => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); const P = g.attributes.position, C = new Float32Array(P.count * 3), s = [0, 0, 0]; for (let i = 0; i < P.count; i += 3) { for (let k = 0; k < 3; k++) s[k] = (P.getComponent(i, k) + P.getComponent(i + 1, k) + P.getComponent(i + 2, k)) / 3; const c = typeof f === 'function' ? f(...s) : f; for (let k = 0; k < 3; k++) C.set(c, (i + k) * 3); } g.setAttribute('color', new THREE.BufferAttribute(C, 3)); return g; };
-const pret = (a, b, r, r1 = r, n = 7) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), l = A.distanceTo(B), g = new THREE.CylinderGeometry(r1, r, l, n, 1); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize())); return g.translate(...A.add(B).multiplyScalar(.5).toArray()); };
 function kadlub() { // dziób w stronę +x, wymiary jak lekka maszyna obserwacyjna: 11 m, wirnik 10,7 m
   const kab = new THREE.SphereGeometry(1, 40, 28); { const P = kab.attributes.position; for (let i = 0; i < P.count; i++) { let x = P.getX(i), y = P.getY(i), z = P.getZ(i); const t = x < 0 ? 1 - .42 * x * x : 1; P.setXYZ(i, x > 0 ? x * 2.15 : x * 2.5, (y > 0 ? y * 1.0 : y * .86) * t + (x < 0 ? .30 * x * x : -.16 * x * x), z * 1.02 * t); } kab.computeVertexNormals(); }
   const barwa = (x, y, z) => { const szyba = y > -.30 + .10 * x && x > -.75 && y < .86 && (x > 1.0 || Math.abs(z) > .55); if (szyba && !(Math.abs(x - .55) < .05 || Math.abs(x + .30) < .05 || (x > 1 && Math.abs(z) < .035))) return SZKLO; return y < -.52 ? NOC : y < -.40 ? ROZ : BIEL; };

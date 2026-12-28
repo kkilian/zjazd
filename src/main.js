@@ -20,7 +20,7 @@ import { bramki, Slad } from './punkty.js';
 import { Las, domy } from './las.js';
 import { Przeszkody, wczytajModele } from './przeszkody.js';
 const $ = q => document.querySelector(q), par = new URLSearchParams(location.search), telefon = matchMedia('(pointer: coarse)').matches || par.has('dotyk'), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const tr = TRASY[par.get('trasa')] || TRASY.rownica; document.title = 'Zjazd: ' + tr.nazwa; $('#t-nad').textContent = tr.nad; $('#t-naz').textContent = tr.nazwa; $('#t-npm').textContent = tr.npm; $('#t-opis').textContent = tr.opis; $('#trasy').innerHTML = Object.values(TRASY).map(t => `<a href="?trasa=${t.id}"${t === tr ? ' aria-current="page"' : ''}><b>${t.nazwa}</b><span>${t.skrot}</span></a>`).join('');
+const tr = TRASY.ucieczka; document.title = 'Etap';
 if (telefon) document.body.classList.add('dotyk'); if (tr.wyscig) document.body.classList.add('wyscig');
 const plotno = $('canvas#gra'), R = new THREE.WebGLRenderer({ canvas: plotno, antialias: true, powerPreference: 'high-performance' });
 R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .92; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;

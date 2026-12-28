@@ -7,13 +7,13 @@ const L = [
   { id: 'lindner', nr: 86, nazwisko: 'LINDNER', kraj: 'AUT', druzyna: 'Eisenwerk', stare: 'zegarek' },
   { id: 'sartori', nr: 78, nazwisko: 'SARTORI', kraj: 'ITA', druzyna: 'Traguardo', stare: 'winda' },
 ];
-const K = 'zjazd.nazwisko', DOM = 'TRAGUARDO', czyste = t => t.toUpperCase().replace(/[^\p{L} '.-]/gu, '').replace(/\s+/g, ' ').slice(0, 12).trim(), bez = t => String(t || '').toLowerCase().normalize('NFD').replace(/[^a-z]/g, '');
+const K = 'zjazd.nazwisko', DOM = 'ZARĘBA', czyste = t => t.toUpperCase().replace(/[^\p{L} '.-]/gu, '').replace(/\s+/g, ' ').slice(0, 12).trim(), bez = t => String(t || '').toLowerCase().normalize('NFD').replace(/[^a-z]/g, '');
 let moje = DOM; try { moje = czyste(localStorage.getItem(K) || '') || DOM; } catch { /* prywatne okno */ }
 export const nazwisko = () => moje, domyslne = () => moje === DOM;
 export function ustawNazwisko(t) { moje = czyste(t) || DOM; try { if (moje === DOM) localStorage.removeItem(K); else localStorage.setItem(K, moje); } catch { /* trudno */ } }
 // po id, po samej nazwie albo po obiekcie kolarza z wyścigu
 export function osoba(r) {
-  const k = typeof r === 'string' ? r : r?.id ?? r?.nazwa; if (r?.gracz || ['ty', 'gracz', 'ja'].includes(bez(k))) return { id: 'ty', nr: 73, nazwisko: moje, kraj: '', druzyna: 'Traguardo', gracz: true };
+  const k = typeof r === 'string' ? r : r?.id ?? r?.nazwa; if (r?.gracz || ['ty', 'gracz', 'ja'].includes(bez(k))) return { id: 'ty', nr: 73, nazwisko: moje, kraj: 'POL', druzyna: 'Traguardo', gracz: true };
   const b = bez(k), o = L.find(x => x.id === b || x.stare === b); return o || { id: b, nr: '', nazwisko: String(r?.nazwa ?? k ?? '').toUpperCase(), kraj: r?.kraj || '', druzyna: r?.druzyna || '' };
 }
 export const kolor = k => '#' + (k ?? 0xf6f3ea).toString(16).padStart(6, '0');

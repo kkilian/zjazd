@@ -32,7 +32,7 @@ export const KOLARZE = {
 };
 // Jedne nogi dla gracza i rywali. st: { nogi, sufit, glebia, bomba, pusto }, zmieniane w miejscu; zwraca moc w watach.
 // pedal: 0 luz, .5 swoje tempo, 1 najmocniejsze stukanie. calosc: stójka, a po opróżnieniu nóg jeszcze REZERWA sekund na kredyt, za który przychodzi bomba.
-export const REZERWA = 12, OSLONA = .38;
+export const REZERWA = 12, OSLONA = .38, PROCA = .55; // PROCA: w dół wyjście z koła z rozpędem, m/s² przez 3 s
 export const swiezy = () => ({ nogi: 1, sufit: 1, glebia: 0, bomba: 0, pusto: false });
 export function krecenie(T, st, pedal, calosc, limit, oslona, v, dt) {
   let f; const bomba = () => { st.bomba = st.glebia < .04 ? 0 : 4 + (REZERWA - 4) * st.glebia; st.sufit = Math.max(.7, st.sufit - .3 * st.glebia); st.glebia = 0; };
@@ -41,7 +41,7 @@ export function krecenie(T, st, pedal, calosc, limit, oslona, v, dt) {
   else if (calosc) { f = T.calosc; if (st.nogi <= 0) { st.glebia += dt / REZERWA; f -= .3 * st.glebia; if (st.glebia >= 1) { st.glebia = 1; bomba(); } } }
   else { f = pedal <= .5 ? pedal * 2 : 1 + (pedal - .5) * 2 * T.mocniej * (.5 + .5 * Math.min(1, st.nogi / .25)); // na końcówce nóg stukanie daje coraz mniej
     if (st.pusto) f = Math.min(f, .8); }
-  f = Math.min(f, limit) * clamp(1 - (v - T.obroty) / 6, 0, 1); // przy dużej prędkości brakuje przełożenia
+  f = Math.min(f, limit) * clamp(1 - (v - T.obroty - (calosc ? 4 : 0)) / 6, 0, 1); // przy dużej prędkości brakuje przełożenia, w sprincie później
   st.nogi = clamp(st.nogi + dt * (f > 1.01 ? -(((f - 1) / .35) ** 1.3) / T.zapas : .0105 * (1 - f) + .011 * oslona - .0016 * f * (1 - oslona)), 0, st.sufit);
   st.pusto = st.nogi < (st.pusto ? .2 : .004); return f * T.tempo;
 }
@@ -56,7 +56,7 @@ export class Rower {
   constructor(droga, typ = null) { this.dr = droga; this.p = {}; this.typ = (typeof typ === 'string' ? KOLARZE[typ] : typ) || null; this.reset(4); }
   reset(s, off = 1.4) {
     const nogi = this.typ && this.upadek ? { nogi: this.nogi, sufit: this.sufit } : null; // po upadku nogi zostają takie, jakie były
-    const p = this.dr.punkt(s, off, this.p); Object.assign(this, { x: p.px, y: p.py, z: p.pz, th: p.th, s, off, v: 2, fi: 0, dfi: 0, przod: 0, tyl: 0, tuck: 0, ...swiezy(), puls: 96, poslizg: 0, uniesienie: 0, trzesie: 0, korba: 0, moc: 0, upadek: null, kolo: null, naKole: null, hol: 0, zaKolem: 0, proca: 0, kadencja: 0, stojka: false, calosc: false, stoi: 0, spadek: p.spadek, blokTyl: false, granP: .7, granT: .9, oslona: 0, ster: 0, ax: 0, otarcie: 0, klepie: 0 }, nogi);
+    const p = this.dr.punkt(s, off, this.p); Object.assign(this, { x: p.px, y: p.py, z: p.pz, th: p.th, s, off, v: 2, fi: 0, dfi: 0, przod: 0, tyl: 0, tuck: 0, ...swiezy(), puls: 96, poslizg: 0, uniesienie: 0, trzesie: 0, korba: 0, moc: 0, upadek: null, kolo: null, naKole: null, hol: 0, zaKolem: 0, proca: 0, swiezosc: 0, pogon: 0, kadencja: 0, stojka: false, calosc: false, stoi: 0, spadek: p.spadek, blokTyl: false, granP: .7, granT: .9, oslona: 0, ster: 0, ax: 0, otarcie: 0, klepie: 0 }, nogi);
   }
   // we: { skret -1..1, przod 0..1, tyl 0..1, pedal 0..1, tuck bool, calosc bool }
   krok(dt, we) {
@@ -84,7 +84,7 @@ export class Rower {
     let aT = this.tyl * 4.6; const obcT = clamp(1 - aP / (G * .78), .06, 1), limT = mu * G * .46 * obcT;
     const oba = this.przod > .3; this.blokTyl = !oba && aT > limT && v > 1.5 && this.tyl > .1; aT = Math.min(aT, this.blokTyl ? limT * .72 : limT); // oba naraz: tył nie blokuje
     if (aP > limP) { this.nadP = (this.nadP || 0) + dt; aP = limP; } else this.nadP = 0;
-    const a = -G * Math.sin(nach) * (T && nach > 0 ? 1 - .18 * this.hol : 1) + naped - opor - CRR * G * cs * (naPoboczu ? 7 : 1) - (v > .05 ? aP + aT : 0);
+    const a = -G * Math.sin(nach) * (T && nach > 0 ? 1 - .18 * this.hol : 1) + naped - opor - CRR * G * cs * (naPoboczu ? 7 : 1) - (v > .05 ? aP + aT : 0) + (T && nach < 0 && this.proca > 0 && (we.tuck || we.calosc || we.pedal > .6) ? PROCA : 0);
     this.ax = a; this.v = Math.max(T && nach > 0 && this.przod + this.tyl < .1 ? Math.min(1.5, this.v + dt) : 0, this.v + a * dt);
 
     // koło tylne w powietrzu -> OTB
@@ -131,10 +131,13 @@ export class Rower {
     const pod = spadek > 0 || v < 6.6; let pedal = clamp(we.pedal, 0, 1), calosc = !!we.calosc, limit = 9; if (we.calosc === undefined) pedal = pedal ? 1 : pod ? .5 : 0; // main.js sprzed drugiej rundy
     if (we.przod + we.tyl > .1 || this.przod + this.tyl > .25 || Math.abs(this.fi) > (pod ? .85 : .42) || !pod && this.tuck > .5) { pedal = 0; if (!pod) calosc = false; }
     if (this.kolo && !calosc && pedal <= .56 && spadek > -.03) limit = clamp(1 - (v - this.kolo.v - (this.kolo.m - 3.4) * .6) * 1.6, 0, 1);
-    this.calosc = calosc && this.bomba <= 0; this.stojka = this.calosc || !!we.wstan && pedal > 0 && this.bomba <= 0 && v < 9; let moc = krecenie(T, this, pedal, calosc, limit, this.oslona * (1 + this.hol), v, dt);
+    this.calosc = calosc && this.bomba <= 0; this.stojka = this.calosc || !!we.wstan && pedal > 0 && this.bomba <= 0 && v < 9; const bylo = this.nogi; let moc = krecenie(T, this, pedal, calosc, limit, this.oslona * (1 + this.hol), v, dt);
+    // Świeżość: kto jechał lekko i bez osłony, ten potem dłużej wytrzymuje mocne tempo i szybciej odzyskuje siły.
+    this.swiezosc = clamp(this.swiezosc + dt * (moc < T.tempo * .8 && this.oslona < .4 && this.bomba <= 0 && spadek > .02 ? (1 - moc / T.tempo / .8) / 16 : moc > T.tempo * 1.02 ? -1 / 32 : -1 / 150), 0, 1);
+    if (this.swiezosc > 0) { const d = this.nogi - bylo; this.nogi = clamp(this.nogi + d * (d < 0 ? -.45 : 1) * this.swiezosc, 0, this.sufit); if (pedal >= .5 && moc > 20 && spadek > .02) moc += T.tempo * .05 * this.swiezosc; }
     // zza koła wychodzi się z rozpędem: w dół robi to opór, pod górę krótka premia
-    if (this.oslona > .6) this.zaKolem += dt; else if (this.oslona < .35) { if (this.zaKolem > 2 && spadek > .02) this.proca = 2.5; this.zaKolem = 0; }
-    if (this.proca > 0) { this.proca -= dt; if (moc > 20) moc += T.tempo * .12; } return moc;
+    if (this.oslona > .6) this.zaKolem += dt; else if (this.oslona < .35) { if (this.zaKolem > 2 - 1.4 * this.pogon) this.proca = (spadek > .02 ? 2.5 : spadek < -.02 && v > 9 ? 3.2 : 0) * (1 + this.pogon); this.zaKolem = 0; }
+    if (this.proca > 0) { this.proca -= dt; if (moc > 20 && spadek > .02) moc += T.tempo * .12; } return moc;
   }
   padnij(co, rada, strona = 0) { this.upadek = { co, rada, strona, v: this.v, t: 0 }; }
 }

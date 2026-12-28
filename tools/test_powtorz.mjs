@@ -1,0 +1,10 @@
+// Powtarzalność: to samo ziarno to ten sam wyścig, także z klatkami różnej długości i po przewinięciu. Ma być wszędzie „zgodne”. node tools/test_powtorz.mjs [typ]
+import { trasa } from './test_wyscig.mjs'; import { Wyscig, KOLARZE } from '../src/wyscig.js'; import { Autopilot } from '../src/autopilot.js'; import { Rower } from '../src/fizyka.js';
+import { createHash } from 'node:crypto';
+const { dr, szczyt, start } = trasa(), typ = KOLARZE[process.argv[2] || 'wszechstronny'];
+const nowy = z => { const w = new Wyscig(dr, null, { id: 'p', szczyt, typ }), b = new Rower(dr, typ), a = new Autopilot(dr, { szczyt, ziarno: z, typ }), we = {}; b.reset(start); w.nowy(start, b, z, true); return { w, b, a, we }; };
+const skrot = (g, n) => createHash('md5').update(JSON.stringify([g.w.jada.map(r => [r.s, r.v, r.off, r.nogi, r.t, r.tSzczyt]), g.w.w.s, g.b.s, g.b.off, g.b.v, g.w.peloton, g.w.dziennik.slice(0, n)])).digest('hex').slice(0, 10);
+const jedz = (g, doo, kl) => { let i = 0; while (g.b.s < doo && g.w.ja.t === null) { g.w.tyk(g.b, g.we, g.a); if (kl && ++i % kl === 0) { g.w.klatka(kl / 120, g.b, g.w.czas, true); g.w.radio(); } } return g; };
+for (const z of [1, 4, 20261228]) { const A = jedz(nowy(z), 1e9), B = jedz(nowy(z), 1e9, 2), C = jedz(nowy(z), 1e9, 5); console.log('ziarno', z, skrot(A), skrot(B), skrot(C), A.w.ja.t);
+  const G = nowy(z); let t0 = performance.now(); const V = await G.w.wersjaTv(z, typ, 0); const t1 = performance.now(); for (const s of [1200, 1413, 3000, 4833]) { const H = nowy(z); H.w.wersje = G.w.wersje; const t2 = performance.now(); await H.w.przewin(s, H.b, H.a, z); const ms = performance.now() - t2, J = jedz(nowy(z), s); const x = skrot(H), y = skrot(J); jedz(H, 1e9); console.log('  przewin', s, ms.toFixed(0) + 'ms', x === y ? 'zgodne' : 'ROZNE ' + x + ' ' + y, 'do mety', skrot(H) === skrot(A) ? 'zgodne' : 'ROZNE'); }
+  console.log('  wersja', (t1 - t0).toFixed(0) + 'ms', V.miejsce, V.strata, V.blad.rodzaj, V.zrzuty.length, V.tab.map(q => q.nazwa + ' ' + (q.strata ?? q.dt ?? '')).join(', ')); }

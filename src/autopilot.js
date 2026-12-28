@@ -1,4 +1,4 @@
-// Automat za kierownicą numeru 73 w transmisji. Steruje tymi samymi klawiszami co gracz, tylko płynnie: skręt, hamulce, chowanie się, nogi.
+// Automat za kierownicą numeru 73 (Zaręba) w transmisji. Steruje tymi samymi klawiszami co gracz, tylko płynnie: skręt, hamulce, chowanie się, nogi.
 // Jedzie jak zawodowiec, ale raz na wyścig podejmuje złą decyzję (blad). Bez grafiki i bez Math.random: to samo ziarno to ten sam przejazd.
 import { G, wTlumie } from './fizyka.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, f) => a + (b - a) * f, kat = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -52,7 +52,7 @@ export class Autopilot {
     if (wys) for (const o of wys.wsz) { const d = o.s - s; if (o === wys.ja || o === wys.w && wys.w.tryb !== 'ciagnie') continue; if (d > .4 && d < d0) { d0 = d; prz = o; } } this.prz = d0 < 60 ? prz : null; this.d = d0; const T = this.tor[i];
     if (prz && d0 < (pod ? 9 : 5 + bike.v * .35)) { const o0 = prz.off - this.tor[Math.min(this.dr.n - 2, Math.floor(prz.s))];
       if (this.mijam && (pod || Math.abs(this.kt[Math.min(this.dr.n - 1, i + 14)]) < .05)) { if (this.strT <= 0 || !this.str) { const L = prz.off + kr, P = kr - prz.off; this.str = (P >= L ? 1 : -1) * 1; this.strT = 2; } cel = clamp(prz.off + this.str * 1.15, -kr, kr) - T; }
-      else { this.str = 0; cel = pod || d0 < 5 ? o0 : o0 * .5; } } else if (this.strT <= 0) this.str = 0;
+      else { this.str = 0; cel = pod || d0 < 8 && Math.abs(this.kt[i]) < .05 ? o0 : o0 * .5; } } else if (this.strT <= 0) this.str = 0;
     // kto jedzie obok, ten zostaje obok
     if (wys) for (const o of wys.wsz) { if (o === wys.ja) continue; const d = o.s - s, b = bike.off - o.off; if (Math.abs(d) < 2.2 && Math.abs(b) < 1.1) { const g = o.off + (Math.sign(b) || 1) * .95; if (b > 0) cel = Math.max(cel, g - T); else cel = Math.min(cel, g - T); } }
     cel = clamp(T + cel, -kr, kr) - T; const w = pod ? 1.5 : 1.9, a = clamp((cel - this.dev) * w * w - 2 * w * this.vd, -2.2, 2.2); this.vd = clamp(this.vd + a * dt, -1.3, 1.3); this.dev += this.vd * dt;
@@ -75,6 +75,8 @@ export class Autopilot {
     }
     if (B.rodzaj === 'tunel' && B.bylo && s < tu + 60) cel = .46; // przesypia: siedzi z tyłu z pełnymi nogami
     else if (!ucieka && s > tu - 90 && ng > .12) { cel = Math.max(cel, B.rodzaj === 'wczesnie' ? .5 : .82); this.mijam ||= s < tu - 5; }
+    // w telewizji to nie jest jego dzień: na czele nie pracuje i puszcza innych na koła, chyba że właśnie sam ucieka
+    if (wys && !ucieka) { let q = -1e9; for (const r of wys.ry) q = Math.max(q, r.s); if (s > q - 2.5 && s > wys.start + 60) { cel = Math.min(cel, B.rodzaj === 'tunel' && B.bylo ? .36 : .43); this.mijam = false; } else if (B.rodzaj === 'tunel' && B.bylo) this.mijam = false; }
     if (bike.pusto) cel = Math.min(cel, .5); this.ped += (cel - this.ped) * Math.min(1, dt * 2.5); we.pedal = clamp(this.ped, 0, 1); we.calosc = calosc;
     // na stromym co jakiś czas wstaje, tylko dla odmiany mięśni
     this.wstT -= dt; if (this.stoje > 0) { this.stoje -= dt; we.wstan = true; } else if (this.wstT <= 0 && p.spadek > .075 && d > 2.6) { this.stoje = this.ok(3.5, 6); this.wstT = this.stoje + this.ok(14, 24); }
@@ -84,7 +86,7 @@ export class Autopilot {
   zjazd(dt, bike, wys, we, v) {
     const s = bike.s, N = this.dr.n - 1, B = this.blad, i = Math.min(N, Math.floor(s + v * .13)), me = this.meta, T = bike.typ, prz = this.prz, d = this.d; let vt = this.v[i];
     // Bez gracza numer 73 nie wygrywa: gdy prowadzi albo jest tuż za czołem, jedzie zachowawczo, a goniący dostają swoją szansę.
-    if (wys) { let q = -1e9; for (const r of wys.ry) q = Math.max(q, r.t !== null ? 1e4 : r.s); const pr = s - q, kon = s > me - 1300; this.zach += ((pr > 0 ? (kon ? .8 : .88) : pr > -18 ? (kon ? .87 : .93) : pr > -45 ? (kon ? .93 : .97) : pr < -140 ? 1.04 : 1) - this.zach) * Math.min(1, dt * .8); vt *= this.zach; }
+    if (wys) { let q = -1e9; for (const r of wys.ry) q = Math.max(q, r.t !== null ? 1e4 : r.s); const pr = s - q, kon = s > me - 1300; this.zach += ((pr > 0 ? (kon ? .7 : pr > 60 ? .8 : .87) : pr > -18 ? (kon ? .82 : .93) : pr > -45 ? (kon ? .9 : .97) : pr < -140 ? 1.04 : 1) - this.zach) * Math.min(1, dt * .8); vt *= this.zach; }
     // błąd na zjeździe: w kilku agrafkach z rzędu hamuje za wcześnie i za mocno
     const boi = B.rodzaj === 'zjazd' && B.bylo && s < B.s + 1150; if (boi) vt = Math.min(vt, this.v[Math.min(N, Math.floor(s + v * .13 + 14))]) * .84; else if (B.rodzaj === 'zjazd' && B.bylo) B.koniec = true;
     if (this.gotow) vt = Math.min(vt, this.v[Math.min(N, Math.floor(s + v * .9))]) * .94; // zaraz siada gracz: automat zostawia mu zapas
@@ -95,7 +97,7 @@ export class Autopilot {
     const luz = cel - v, prosto = Math.abs(bike.fi) < .3 && Math.abs(this.kt[Math.min(N, i + 6)]) < .06;
     // finisz: w wersji z błędem rusza o wiele za wcześnie i na ostatnich metrach nie ma czym jechać
     const fin = B.rodzaj === 'finisz' && B.bylo, kon = s > me - (B.rodzaj === 'finisz' ? 0 : 330); let ped = 0;
-    if (luz > (this.bieg ? .4 : 1.3) && prosto && v < (T?.obroty || 14) + 1.5 && this.ham < .25) { this.bieg = 1; ped = this.zach < .95 && s > me - 700 && !fin ? .5 : fin || kon ? 1 : bike.nogi > .45 ? .85 : .5; if (fin && bike.nogi > 0 || fin && bike.glebia > 0 && bike.glebia < .9) we.calosc = v < (T?.obroty || 14) + 2; } else this.bieg = 0;
+    if (luz > (this.bieg ? .4 : 1.3) && prosto && v < (T?.obroty || 14) + 1.5 && this.ham < .25) { this.bieg = 1; ped = this.zach < .95 && s > me - 700 ? (this.zach < .8 ? 0 : .5) : fin || kon ? 1 : bike.nogi > .45 ? .85 : .5; if (this.zach > .85 && (fin && bike.nogi > 0 || fin && bike.glebia > 0 && bike.glebia < .9)) we.calosc = v < (T?.obroty || 14) + 2; } else this.bieg = 0;
     this.ped += (ped - this.ped) * Math.min(1, dt * (ped ? 5 : 14)); we.pedal = this.ped > .05 ? this.ped : 0;
     // chowanie się: na prostej, spokojnie, nie na sekundę
     this.chT -= dt; const ch0 = this.chow; if (this.chT <= 0 || vt < v) this.chow = this.chow > 0 ? (luz < .5 || !prosto && Math.abs(bike.fi) > .36 ? 0 : 1) : luz > 1.6 && prosto && v > (T?.obroty || 14) + 1.5 ? 1 : 0; if (this.chow !== ch0) this.chT = 1.3; we.tuck = !!this.chow; if (we.tuck) we.pedal = 0;
